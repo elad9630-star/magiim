@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-insecure-secret-change-me';
 
@@ -74,11 +75,11 @@ function verify(token) {
     return null;
   }
 }
-function setSessionCookie(res, slug) {
+function setSessionCookie(req, res, slug) {
   const token = sign({ slug, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }); // 30 days
   res.set(
     'Set-Cookie',
-    `magiim_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}`
+    `magiim_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${req.secure ? '; Secure' : ''}`
   );
 }
 function clearSessionCookie(res) {
@@ -118,6 +119,30 @@ function slugify(s) {
   );
 }
 
+function normPhoneIL(p) {
+  p = String(p || '').replace(/\D/g, '');
+  if (p.startsWith('972')) p = '0' + p.slice(3);
+  return p;
+}
+// matches accounts saved before phone numbers were normalized
+const PHONE_SQL = "regexp_replace(regexp_replace(phone, '\\D', '', 'g'), '^972', '0')";
+
+// simple in-memory brake on password guessing: 10 failed logins per 15 minutes
+const loginFails = new Map();
+function tooManyFails(key) {
+  const now = Date.now();
+  const rec = loginFails.get(key);
+  if (!rec || now - rec.first > 15 * 60 * 1000) return false;
+  return rec.count >= 10;
+}
+function noteFail(key) {
+  const now = Date.now();
+  const rec = loginFails.get(key);
+  if (!rec || now - rec.first > 15 * 60 * 1000) loginFails.set(key, { first: now, count: 1 });
+  else rec.count++;
+  if (loginFails.size > 5000) loginFails.clear();
+}
+
 const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout']);
 
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
@@ -125,11 +150,13 @@ app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 // --- Auth: signup / login / logout / me ---
 app.post('/api/signup', async (req, res) => {
   try {
-    const { name, phone, password, eventTitle } = req.body || {};
-    if (!name || !phone || !password || password.length < 4) {
+    const { name, password, eventTitle } = req.body || {};
+    const phone = normPhoneIL((req.body || {}).phone);
+    if (!name || !phone || typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'missing_or_weak_fields' });
     }
-    const existing = await pool.query('SELECT 1 FROM event_owners WHERE phone = $1', [phone]);
+    if (!/^0\d{8,9}$/.test(phone)) return res.status(400).json({ error: 'bad_phone' });
+    const existing = await pool.query(`SELECT 1 FROM event_owners WHERE ${PHONE_SQL} = $1`, [phone]);
     if (existing.rows.length) {
       return res.status(409).json({ error: 'phone_taken' });
     }
@@ -169,7 +196,7 @@ app.post('/api/signup', async (req, res) => {
         },
       ]
     );
-    setSessionCookie(res, slug);
+    setSessionCookie(req, res, slug);
     res.json({ ok: true, slug });
   } catch (err) {
     console.error('POST /api/signup error', err);
@@ -179,16 +206,21 @@ app.post('/api/signup', async (req, res) => {
 
 app.post('/api/login', async (req, res) => {
   try {
-    const { phone, password } = req.body || {};
-    if (!phone || !password) return res.status(400).json({ error: 'missing_fields' });
+    const { password } = req.body || {};
+    const phone = normPhoneIL((req.body || {}).phone);
+    if (!phone || typeof password !== 'string' || !password) return res.status(400).json({ error: 'missing_fields' });
+    const key = req.ip + '|' + phone;
+    if (tooManyFails(key)) return res.status(429).json({ error: 'too_many_attempts' });
     const { rows } = await pool.query(
-      'SELECT slug, password_hash FROM event_owners WHERE phone = $1',
+      `SELECT slug, password_hash FROM event_owners WHERE ${PHONE_SQL} = $1`,
       [phone]
     );
     if (!rows.length || !checkPassword(password, rows[0].password_hash)) {
+      noteFail(key);
       return res.status(401).json({ error: 'invalid_credentials' });
     }
-    setSessionCookie(res, rows[0].slug);
+    loginFails.delete(key);
+    setSessionCookie(req, res, rows[0].slug);
     res.json({ ok: true, slug: rows[0].slug });
   } catch (err) {
     console.error('POST /api/login error', err);
@@ -253,16 +285,27 @@ function publicGuest(g) {
   const { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent } = g;
   return { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent };
 }
-function publicView(data, token) {
+function publicView(data, token, withPhotos) {
   const guests = (data && data.guests) || [];
   const me = token ? guests.find((g) => g.token === token) : null;
   return {
     ev: (data && data.ev) || {},
-    photos: (data && data.photos) || [],
+    photos: withPhotos ? (data && data.photos) || [] : [],
     guests: me ? [publicGuest(me)] : [],
   };
 }
 const isPhoto = (p) => typeof p === 'string' && /^data:image\/(png|jpe?g|gif|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/i.test(p);
+
+app.get('/api/state/:slug/version', async (req, res) => {
+  if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
+  try {
+    const { rows } = await pool.query('SELECT updated_at FROM event_state WHERE slug = $1', [req.params.slug]);
+    res.json({ updatedAt: rows.length ? rows[0].updated_at : null });
+  } catch (err) {
+    console.error('GET /api/state/version error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
 
 app.get('/api/state/:slug', async (req, res) => {
   const slug = req.params.slug;
@@ -276,7 +319,7 @@ app.get('/api/state/:slug', async (req, res) => {
     if (isOwner(req, slug)) {
       return res.json({ data: rows[0].data, updatedAt: rows[0].updated_at, owner: true });
     }
-    res.json({ data: publicView(rows[0].data, str(req.query.g, 40)), owner: false });
+    res.json({ data: publicView(rows[0].data, str(req.query.g, 40), req.query.photos === '1'), owner: false });
   } catch (err) {
     console.error('GET /api/state error', err);
     res.status(500).json({ error: 'server_error' });

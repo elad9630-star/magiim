@@ -426,7 +426,7 @@ td.num{font-family:var(--serif);font-size:18px}
 @keyframes seal{to{transform:scale(1.5) rotate(20deg);opacity:0}}
 .genv{position:relative;width:min(90vw,360px);height:250px;margin:36px auto 60px;perspective:1400px}
 .genv-back{position:absolute;inset:0;background:linear-gradient(#bfa985,#a99170);border-radius:6px;z-index:1}
-.genv-card{position:absolute;left:28px;right:28px;top:12px;z-index:2}
+.genv-card{position:absolute;left:28px;right:28px;top:12px;z-index:2}.genv:not(.open) .genv-card{bottom:12px;overflow:hidden}
 .genv.open .genv-card{animation:slide 1.4s .1s cubic-bezier(.2,.8,.2,1) forwards}
 .genv-front{position:absolute;inset:0;z-index:3;background:linear-gradient(160deg,#dcccae,#c9b490);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%);border-radius:6px}
 .genv-flap{position:absolute;left:0;right:0;top:0;height:58%;background:linear-gradient(#d4c19f,#c3ad87);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;z-index:4}
@@ -3484,14 +3484,19 @@ function inviteHTML(e){
 
 /* ---------- navigation ---------- */
 const OWNER_ONLY_VIEWS=new Set(['build','dash','seat','vendors','budget','pricing','admin','checkin']);
+const HIDDEN_VIEWS=new Set(['admin']);
 function go(v){
+ if(HIDDEN_VIEWS.has(v))v=SLUG==='demo'?'landing':'dash';
  if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
  ({build:renderBuilder,guest:renderGuest,dash:renderDash,admin:()=>{renderAdmin();sim()},seat:renderSeat,vendors:renderVendors,pricing:renderPricing,budget:renderBudget,gallery:renderGallery,checkin:renderCheckin}[v]||(()=>{}))();scrollTo(0,0)}
-$$('.demobar button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+$$('.demobar button[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
 function updateNavForAuth(){
  const bar=$('.demobar');
- if(SLUG==='demo'){bar.style.display='';return}
+ const adm=$('.demobar button[data-v=admin]'),out=$('.demobar button[onclick^=logout]');
+ if(adm)adm.style.display='none'; /* platform admin (leads/revenue) is not for visitors or customers */
+ if(out)out.style.display=LOGGED_IN?'':'none';
+ if(SLUG==='demo'){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='מצב הדגמה';return}
  if(IS_OWNER){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='האירוע שלך'}
  else{bar.style.display='none'}
 }
@@ -3845,7 +3850,8 @@ function renderGallery(){
  $('#galGrid').innerHTML=photos.length?photos.filter(isImgData).map(p=>`<div class="galitem"><img src="${esc(p)}"></div>`).join(''):'<p class="side">עדיין אין תמונות - היו הראשונים להעלות</p>';
 }
 const isImgData=p=>typeof p==='string'&&/^data:image\/(png|jpe?g|gif|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/i.test(p);
-$('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=async()=>{const img=r.result;if(!isImgData(img)){toast('אפשר להעלות רק תמונות');return}
+function shrinkImage(dataUrl,max=1600,q=.82){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext&&c.getContext('2d');if(!x){res(dataUrl);return}x.drawImage(im,0,0,c.width,c.height);try{res(c.toDataURL('image/jpeg',q))}catch(e){res(dataUrl)}};im.onerror=()=>res(dataUrl);im.src=dataUrl})}
+$('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=async()=>{const img=await shrinkImage(r.result);if(!isImgData(img)){toast('אפשר להעלות רק תמונות');return}
  if(SLUG!=='demo'){try{const x=await fetch('/api/photos/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img})});if(!x.ok)throw 0}catch(err){toast('ההעלאה נכשלה, נסו שוב');return}}
  photos.push(img);renderGallery()};r.readAsDataURL(f)});e.target.value=''};
 function copyGalleryLink(){const url=galleryURL();
@@ -3967,7 +3973,8 @@ function saveState(){
 async function pullState(){
  if(!LOADED||!IS_OWNER||SLUG==='demo'||_saving)return;
  if(JSON.stringify(snapshot())!==_lastSent)return; /* local edits pending - the save will merge */
- try{const r=await fetch('/api/state/'+encodeURIComponent(SLUG));if(!r.ok)return;const d=await r.json();
+ try{const v=await fetch('/api/state/'+encodeURIComponent(SLUG)+'/version');if(!v.ok)return;const vd=await v.json();if(!vd.updatedAt||vd.updatedAt===_base)return;
+  const r=await fetch('/api/state/'+encodeURIComponent(SLUG));if(!r.ok)return;const d=await r.json();
   if(d&&d.data&&d.updatedAt&&d.updatedAt!==_base&&JSON.stringify(snapshot())===_lastSent){applySnapshot(d.data);_base=d.updatedAt;_lastSent=JSON.stringify(snapshot());renderDash()}}catch(e){}
 }
 function clearDemoEvent(){
@@ -3979,7 +3986,8 @@ async function loadState(){
  if(SLUG==='demo'){try{const raw=localStorage.getItem(LS_KEY);if(raw)applySnapshot(JSON.parse(raw))}catch(e){}LOADED=true;return}
  for(let i=0;i<3;i++){ /* the free server can take a while to wake up */
   try{
-   const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(GTOK&&!IS_OWNER?'?g='+encodeURIComponent(GTOK):''));
+   const q=new URLSearchParams();if(GTOK&&!IS_OWNER)q.set('g',GTOK);if(!IS_OWNER&&location.hash==='#gallery')q.set('photos','1');
+   const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(q.toString()?'?'+q:''));
    if(r.status===404){clearDemoEvent();LOAD_FAILED=true;return}
    if(r.ok){const d=await r.json();if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
   }catch(e){}
@@ -3990,22 +3998,22 @@ async function loadState(){
 window.addEventListener('beforeunload',saveState);
 
 /* ===== owner accounts: signup / login / logout, gating owner-only views per slug ===== */
-let IS_OWNER=false;
+let IS_OWNER=false,LOGGED_IN=false;
 async function checkAuth(){
  try{
   const r=await fetch('/api/me');
-  if(r.ok){const me=await r.json();IS_OWNER=(me.slug===SLUG);return}
+  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);return}
  }catch(e){}
  IS_OWNER=false;
 }
 function showFormError(id,msg){const el=$(id);el.textContent=msg;el.style.display='block'}
 $('#suBtn').onclick=async()=>{
  const name=$('#suName').value.trim(),phone=$('#suPhone').value.trim(),eventTitle=$('#suEvent').value.trim(),password=$('#suPass').value;
- if(!name||!phone||!eventTitle||password.length<4){showFormError('#signupErr','נא למלא את כל השדות (סיסמה: 4 תווים לפחות)');return}
+ if(!name||!phone||!eventTitle||password.length<8){showFormError('#signupErr','נא למלא את כל השדות (סיסמה: 8 תווים לפחות)');return}
  try{
   const r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,password,eventTitle})});
   const d=await r.json();
-  if(!r.ok){showFormError('#signupErr',d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה - נסו להתחבר':'שגיאה, נסו שוב');return}
+  if(!r.ok){showFormError('#signupErr',d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה - נסו להתחבר':d.error==='bad_phone'?'מספר הטלפון לא תקין':d.error==='missing_or_weak_fields'?'נא למלא את כל השדות (סיסמה: 8 תווים לפחות)':'שגיאה, נסו שוב');return}
   location.href='/e/'+d.slug+'/#dash';
  }catch(e){showFormError('#signupErr','שגיאת תקשורת, נסו שוב')}
 };
@@ -4015,7 +4023,7 @@ $('#liBtn').onclick=async()=>{
  try{
   const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password})});
   const d=await r.json();
-  if(!r.ok){showFormError('#loginErr','טלפון או סיסמה שגויים');return}
+  if(!r.ok){showFormError('#loginErr',r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה':'טלפון או סיסמה שגויים');return}
   location.href='/e/'+d.slug+'/#dash';
  }catch(e){showFormError('#loginErr','שגיאת תקשורת, נסו שוב')}
 };
