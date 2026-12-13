@@ -529,6 +529,7 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
  <button data-v="budget">תקציב</button>
  <button data-v="pricing">מחירון</button>
  <button data-v="admin">הניהול שלך</button>
+ <button onclick="logout()" style="margin-right:auto">התנתקות</button>
 </div></div>
 
 <!-- ============ LANDING ============ -->
@@ -536,14 +537,14 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
  <div class="L-hero">
   <header class="L-top wrap"><div class="L-logo">מגיעים<i>.</i></div>
    <nav><a href="#how">איך זה עובד</a><a href="#designs">עיצובים</a><a href="#price">מחיר</a><a href="#faq">שאלות</a></nav>
-   <button class="L-btn sm" onclick="go('build')">פותחים אירוע</button></header>
+   <button class="L-btn sm" onclick="go('signup')">פותחים אירוע</button></header>
   <div class="L-heroin wrap">
    <div class="L-copy">
     <div class="L-kicker rv">הזמנות · אישורי הגעה · הושבה</div>
     <h1 class="rv">ההזמנה<br>שכולם<br><em>עונים לה.</em></h1>
     <div class="L-script rv">בלי לרדוף אחרי אף אחד</div>
     <p class="rv">הזמנה בעיצוב של בית דפוס יוקרתי יוצאת בווטסאפ לכל המוזמנים. הם מאשרים בלחיצה ובוחרים מנה, ואתם רואים הכל בזמן אמת.</p>
-    <div class="L-cta rv"><button class="L-btn" onclick="go('build')">פותחים אירוע ב-3 דקות</button><a class="L-link" href="#L-wa">קבלו הצעה בווטסאפ ←</a></div>
+    <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">פותחים אירוע ב-3 דקות</button><a class="L-link" href="#L-wa">קבלו הצעה בווטסאפ ←</a></div>
    </div>
    <div class="L-stage">
     <div class="L-glow"></div>
@@ -599,7 +600,7 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
    <div class="plan rv">
     <div><div class="eyebrow">החבילה הפופולרית</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
      <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 רשומות. יש גם חבילה קטנה ב-₪149.</p>
-     <button class="L-btn" onclick="go('build')">פותחים אירוע</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
+     <button class="L-btn" onclick="go('signup')">פותחים אירוע</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
     <div class="r"><ul><li>הזמנה מעוצבת, כל 44 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות אוטומטיות</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
   </section>
@@ -634,6 +635,27 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
  <p>נתקלתם בבעיית נגישות? נשמח שתדווחו לנו בפרטי הקשר שבתחתית העמוד, ונטפל בפנייה בהקדם.</p>
  <p style="color:var(--mute);font-size:14px">מסמך זה הוא טיוטה כללית לצורכי הדגמה.</p>
  </div>
+</div></section>
+
+<!-- ============ SIGNUP / LOGIN ============ -->
+<section class="view" id="v-signup"><div class="wrap" style="max-width:420px">
+ <div class="pagehead"><div><div class="eyebrow">פתיחת אירוע חדש</div><h1>יוצרים חשבון</h1></div></div>
+ <div id="signupErr" style="color:var(--no);display:none;margin-bottom:10px"></div>
+ <label>שם מלא</label><input id="suName" placeholder="השם שלך">
+ <label>טלפון (ישמש להתחברות)</label><input id="suPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
+ <label>שם האירוע (לדוגמה: נועה ואיתי)</label><input id="suEvent" placeholder="שם האירוע שלך">
+ <label>סיסמה</label><input id="suPass" type="password" placeholder="לפחות 4 תווים">
+ <button class="send" id="suBtn" style="margin-top:14px">פתיחת האירוע שלי</button>
+ <p style="margin-top:14px;font-size:14px">כבר יש לך אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
+</div></section>
+
+<section class="view" id="v-login"><div class="wrap" style="max-width:420px">
+ <div class="pagehead"><div><div class="eyebrow">כניסת בעלי אירוע</div><h1>התחברות</h1></div></div>
+ <div id="loginErr" style="color:var(--no);display:none;margin-bottom:10px"></div>
+ <label>טלפון</label><input id="liPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
+ <label>סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
+ <button class="send" id="liBtn" style="margin-top:14px">התחברות</button>
+ <p style="margin-top:14px;font-size:14px">עדיין אין לך אירוע? <a href="#" onclick="event.preventDefault();go('signup')">פתיחת אירוע חדש</a></p>
 </div></section>
 
 
@@ -3443,9 +3465,18 @@ function inviteHTML(e){
 }
 
 /* ---------- navigation ---------- */
-function go(v){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+const OWNER_ONLY_VIEWS=new Set(['build','dash','seat','vendors','budget','pricing','admin']);
+function go(v){
+ if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
+ $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
  ({build:renderBuilder,guest:renderGuest,dash:renderDash,admin:()=>{renderAdmin();sim()},seat:renderSeat,vendors:renderVendors,pricing:renderPricing,budget:renderBudget,gallery:renderGallery,checkin:renderCheckin}[v]||(()=>{}))();scrollTo(0,0)}
 $$('.demobar button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+function updateNavForAuth(){
+ const bar=$('.demobar');
+ if(SLUG==='demo'){bar.style.display='';return}
+ if(IS_OWNER){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='האירוע שלך'}
+ else{bar.style.display='none'}
+}
 
 /* ---------- landing ---------- */
 $('#priceTxt').textContent=PRICE;
@@ -3888,10 +3919,47 @@ async function loadState(){
 setInterval(saveState,2000);
 window.addEventListener('beforeunload',saveState);
 
+/* ===== owner accounts: signup / login / logout, gating owner-only views per slug ===== */
+let IS_OWNER=false;
+async function checkAuth(){
+ try{
+  const r=await fetch('/api/me');
+  if(r.ok){const me=await r.json();IS_OWNER=(me.slug===SLUG);return}
+ }catch(e){}
+ IS_OWNER=false;
+}
+function showFormError(id,msg){const el=$(id);el.textContent=msg;el.style.display='block'}
+$('#suBtn').onclick=async()=>{
+ const name=$('#suName').value.trim(),phone=$('#suPhone').value.trim(),eventTitle=$('#suEvent').value.trim(),password=$('#suPass').value;
+ if(!name||!phone||!eventTitle||password.length<4){showFormError('#signupErr','נא למלא את כל השדות (סיסמה: 4 תווים לפחות)');return}
+ try{
+  const r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,phone,password,eventTitle})});
+  const d=await r.json();
+  if(!r.ok){showFormError('#signupErr',d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה - נסו להתחבר':'שגיאה, נסו שוב');return}
+  location.href='/e/'+d.slug+'/#dash';
+ }catch(e){showFormError('#signupErr','שגיאת תקשורת, נסו שוב')}
+};
+$('#liBtn').onclick=async()=>{
+ const phone=$('#liPhone').value.trim(),password=$('#liPass').value;
+ if(!phone||!password){showFormError('#loginErr','נא למלא טלפון וסיסמה');return}
+ try{
+  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password})});
+  const d=await r.json();
+  if(!r.ok){showFormError('#loginErr','טלפון או סיסמה שגויים');return}
+  location.href='/e/'+d.slug+'/#dash';
+ }catch(e){showFormError('#loginErr','שגיאת תקשורת, נסו שוב')}
+};
+async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{});location.href='/'}
+
 (async function init(){
- await loadState();
+ await Promise.all([loadState(),checkAuth()]);
+ updateNavForAuth();
  /* deep-link from a scanned QR: #gallery or #checkin opens straight to that page for guests */
- const h=location.hash.replace('#','');if(['gallery','checkin','guest'].includes(h))go(h);
+ const h=location.hash.replace('#','');
+ if(location.pathname==='/signup'){go('signup')}
+ else if(location.pathname==='/login'){go('login')}
+ else if(SLUG!=='demo'&&!IS_OWNER){go(['gallery','checkin','guest'].includes(h)?h:'guest')}
+ else if(['gallery','checkin','guest','dash'].includes(h))go(h);
 })();
 </script>
 </body>
