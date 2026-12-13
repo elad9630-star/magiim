@@ -547,6 +547,70 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
 @media(max-width:480px){.row2{grid-template-columns:1fr}.fonts{grid-template-columns:repeat(2,1fr)}.L-env,.genv{transform:scale(.88);transform-origin:top center}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
  .rv{opacity:1;transform:none}}
+
+/* ===== v7: classic cream-white theme (light everywhere, soft gold accent, calm contrast) ===== */
+:root{--paper:#fbf8f2;--paper2:#f4eee3;--card:#ffffff;--ink:#2a251f;--mute:#675e52;--line:#e7dece;
+ --crimson:#8a6a3c;--clay:#8a6a3c;--green:#8a6a3c;--gold:#b8955a;--night:#fbf8f2;--soft:#f7f2e9;
+ --sh:0 1px 2px rgba(80,60,30,.04),0 14px 34px -22px rgba(80,60,30,.28)}
+body{background:var(--paper);color:var(--ink)}
+body::after{opacity:.18}
+.demobar{background:#fffdf9;color:var(--ink);border-bottom:1px solid var(--line)}
+.demobar b{color:var(--crimson)}.demobar button{color:var(--mute)}.demobar button.on{background:var(--ink);color:#fff}
+/* landing */
+.L-hero{background:linear-gradient(180deg,#fffdf9 0%,#f6f0e5 100%);color:var(--ink)}
+.L-hero::before{opacity:.25}
+.L-top nav{color:var(--mute)}
+.L-logo i{color:var(--gold)}
+.L-kicker{color:var(--crimson)}
+.L-hero h1 em,.L-em{-webkit-text-stroke:1.2px var(--ink)}
+.L-script{color:var(--crimson)}
+.L-copy p{color:var(--mute)}
+.L-link{color:var(--ink)}
+.L-btn{background:var(--ink);box-shadow:0 12px 26px -14px rgba(42,37,31,.55)}
+.L-btn:hover{box-shadow:0 16px 32px -14px rgba(42,37,31,.6)}
+.L-glow{background:radial-gradient(circle,rgba(184,149,90,.22),transparent 65%)}
+.L-scroll{color:var(--mute)}
+.L-marq{background:var(--soft);color:var(--crimson);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.L-marq #strip span:nth-child(even){-webkit-text-stroke:1px var(--crimson)}
+.L-deck{background:var(--soft);color:var(--ink)}
+.L-deck .sec-head p{color:var(--mute)}
+.L-deck figcaption{color:var(--ink)}.L-deck figcaption span{color:var(--mute)}
+.L-foot{background:var(--paper2);color:var(--mute);border-top:1px solid var(--line)}.L-foot .L-logo{color:var(--ink)}
+.feat>div{background:var(--card);border-radius:20px;box-shadow:var(--sh)}
+.step .n{color:var(--gold)}
+/* app pages */
+.pagehead{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh)}
+.pagehead::before{background:radial-gradient(circle,rgba(184,149,90,.16),transparent 65%)}
+.pagehead p{color:var(--mute)}.pagehead .eyebrow{color:var(--crimson)}
+.pagehead .btn.ghost{border-color:var(--line);color:var(--ink)}
+.pagehead .btn.ghost:hover{background:var(--soft)}
+.btn:not(.ghost):not(.green){background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.green{background:var(--crimson);border-color:var(--crimson);color:#fff;box-shadow:0 10px 22px -14px rgba(138,106,60,.7)}
+.btn.ghost{border-color:var(--line);color:var(--ink);background:var(--card)}
+.stepper button.on,.type.on,.font.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.type.on span,.font.on small{color:#e6dccb}
+.stepper button b{color:var(--gold)}
+.kpi:first-child{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gold),var(--sh)}
+.kpi:first-child small,.kpi:first-child span{color:var(--mute)}
+.kpi b{font-weight:600}
+th{background:var(--soft);color:var(--ink);font-weight:600}
+td{border-color:var(--line)}
+#v-guest{background:linear-gradient(180deg,#fffdf9,#f3ecdf);background-image:none}
+#v-guest .viewas{color:var(--mute)}
+#v-guest .inv{box-shadow:0 30px 60px -30px rgba(80,60,30,.35)}
+.hall{background:var(--soft);border:1px solid var(--line)}
+.tbl{background:#fff}
+.stage{background:var(--ink)}
+.cartbar{background:var(--ink)}
+.toast{background:var(--ink);color:#fff}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tier.on{background:var(--ink);color:#fff}
+.countdown{color:var(--crimson)}
+.goal i{background:var(--crimson)}.goal.miss i{background:#c9a46a}
+.gcountdown b{color:var(--crimson)}
+.demo-note{background:#f6efe0;color:#5e4a22}
+.modal{background:rgba(42,37,31,.35)}
+.bootspin{border-top-color:var(--gold)}
 </style>
 </head>
 <body>
