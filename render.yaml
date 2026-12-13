@@ -11,9 +11,11 @@ services:
         fromDatabase:
           name: magiim-db
           property: connectionString
-      - key: PREVIEW_USER
+      - key: SESSION_SECRET
         sync: false
-      - key: PREVIEW_PASS
+      - key: ADMIN_USER
+        sync: false
+      - key: ADMIN_PASS
         sync: false
 
 databases:

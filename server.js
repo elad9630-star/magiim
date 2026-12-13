@@ -24,6 +24,8 @@ const pool = new Pool({
     : false
 });
 
+// session version per owner: logout bumps it so every older cookie stops working
+const sessionVer = new Map();
 async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS event_state (
@@ -41,6 +43,9 @@ async function initDb() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
   `);
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS session_ver INTEGER NOT NULL DEFAULT 0');
+  const sv = await pool.query('SELECT slug, session_ver FROM event_owners');
+  sv.rows.forEach((r) => sessionVer.set(r.slug, r.session_ver));
   await pool.query(`
     CREATE TABLE IF NOT EXISTS event_photos (
       id BIGSERIAL PRIMARY KEY,
@@ -177,7 +182,7 @@ function verify(token) {
   }
 }
 function setSessionCookie(req, res, slug) {
-  const token = sign({ slug, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }); // 30 days
+  const token = sign({ slug, v: sessionVer.get(slug) || 0, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }); // 30 days
   res.set(
     'Set-Cookie',
     `magiim_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${req.secure ? '; Secure' : ''}`
@@ -188,7 +193,9 @@ function clearSessionCookie(res) {
 }
 function currentSlug(req) {
   const session = verify(parseCookies(req).magiim_session);
-  return session ? session.slug : null;
+  if (!session || typeof session.slug !== 'string') return null;
+  if ((session.v || 0) !== (sessionVer.get(session.slug) || 0)) return null;
+  return session.slug;
 }
 
 function hashPassword(password) {
@@ -333,8 +340,20 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-app.post('/api/logout', (req, res) => {
+app.post('/api/logout', async (req, res) => {
+  const slug = currentSlug(req);
   clearSessionCookie(res);
+  if (slug) {
+    try {
+      const { rows } = await pool.query(
+        'UPDATE event_owners SET session_ver = session_ver + 1 WHERE slug = $1 RETURNING session_ver',
+        [slug]
+      );
+      if (rows[0]) sessionVer.set(slug, rows[0].session_ver);
+    } catch (err) {
+      console.error('POST /api/logout error', err);
+    }
+  }
   res.json({ ok: true });
 });
 
@@ -572,9 +591,9 @@ app.post('/api/rsvp/:slug', async (req, res) => {
       // A shared-link answer must not rename a guest the owner put on the list.
       matchedByPhone = !!g && !g.selfAdded;
     }
-    if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
     if (data.ev && data.ev.date && data.ev.date < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_passed' }); }
+    if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
     if (!g && !str(b.name, 80).trim()) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'name_required' }); }
     if (!g && data.guests.length >= 2000) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
     if (!g) {
