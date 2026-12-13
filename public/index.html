@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>מגיעים · אישורי הגעה לאירועים</title>
+<title id="pageTitle">__OG_TITLE__</title>
+<meta property="og:type" content="website">
+<meta property="og:title" id="ogTitle" content="__OG_TITLE__">
+<meta property="og:description" id="ogDesc" content="__OG_DESC__">
+<meta property="og:image" content="https://images.unsplash.com/photo-1519741497674-611481863552?w=1200&h=630&fit=crop">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/400.css">
@@ -3935,7 +3940,8 @@ function saveState(){
  if(_saving){_dirty=true;return}
  _saving=true;
  fetch('/api/state/'+encodeURIComponent(SLUG),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot())})
-  .catch(()=>{}).finally(()=>{_saving=false;if(_dirty){_dirty=false;saveState()}});
+  .then(r=>r.ok?r.json():null).then(d=>{if(d&&d.data){applySnapshot(d.data);if(typeof renderDash==='function'&&IS_OWNER)renderDash()}}).catch(()=>{})
+  .finally(()=>{_saving=false;if(_dirty){_dirty=false;saveState()}});
 }
 async function loadState(){
  try{

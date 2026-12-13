@@ -1,5 +1,6 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 const { Pool } = require('pg');
 
@@ -118,7 +119,7 @@ function slugify(s) {
 
 const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout']);
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // --- Auth: signup / login / logout / me ---
 app.post('/api/signup', async (req, res) => {
@@ -230,20 +231,74 @@ app.get('/api/state/:slug', async (req, res) => {
 });
 
 // Note: left open (no auth) so guest actions (RSVP, gallery upload, design
-// requests, check-in) keep working without an account. Real hardening
-// (splitting guest-writable fields from owner-only fields) is a follow-up.
+// requests, check-in) keep working without an account.
+//
+// Every browser tab (the owner's dashboard and every guest's invite page)
+// periodically saves its own full local copy of the event. Several people
+// can have the page open at once, each with a different local copy. A
+// naive "overwrite the whole blob" save means whichever tab's autosave
+// timer fires LAST wins - silently erasing every other guest's RSVP that
+// happened in between. We merge the two fields guests actually write to
+// concurrently (guests: RSVP + check-in, photos: gallery uploads) instead
+// of blindly replacing them.
+function mergeGuests(serverGuests, incomingGuests) {
+  const byId = new Map((serverGuests || []).map(g => [g.id, g]));
+  for (const inc of (incomingGuests || [])) {
+    const cur = byId.get(inc.id);
+    if (!cur) { byId.set(inc.id, inc); continue; }
+    let merged = { ...cur };
+    // RSVP fields: take whichever side answered most recently (never regress to an older answer)
+    if ((inc.at || 0) >= (cur.at || 0)) {
+      merged = { ...merged, status: inc.status, count: inc.count, msg: inc.msg,
+        meals: inc.meals, mealNote: inc.mealNote, consent: inc.consent, at: inc.at };
+      if (inc.name) merged.name = inc.name;
+      if (inc.phone) merged.phone = inc.phone;
+    }
+    // Check-in: take whichever side checked in most recently
+    if (inc.arrivedAt && (!cur.arrivedAt || inc.arrivedAt >= cur.arrivedAt)) {
+      merged.arrived = inc.arrived; merged.arrivedAt = inc.arrivedAt;
+    }
+    // Owner-side bookkeeping (roster edits, reminders, invite-sent flag): take incoming,
+    // it only changes from the owner's own dashboard anyway.
+    for (const k of ['side','invited','reminded','invSent','calledAt']) {
+      if (inc[k] !== undefined) merged[k] = inc[k];
+    }
+    byId.set(inc.id, merged);
+  }
+  return [...byId.values()];
+}
+function mergePhotos(serverPhotos, incomingPhotos) {
+  const set = new Set(serverPhotos || []);
+  for (const p of (incomingPhotos || [])) set.add(p);
+  return [...set];
+}
 app.put('/api/state/:slug', async (req, res) => {
+  const client = await pool.connect();
   try {
-    await pool.query(
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT data FROM event_state WHERE slug = $1 FOR UPDATE',
+      [req.params.slug]
+    );
+    const incoming = req.body || {};
+    const current = rows[0] && rows[0].data;
+    const merged = current
+      ? { ...incoming, guests: mergeGuests(current.guests, incoming.guests), photos: mergePhotos(current.photos, incoming.photos) }
+      : incoming;
+    await client.query(
       `INSERT INTO event_state (slug, data, updated_at)
        VALUES ($1, $2, now())
        ON CONFLICT (slug) DO UPDATE SET data = $2, updated_at = now()`,
-      [req.params.slug, req.body]
+      [req.params.slug, merged]
     );
-    res.json({ ok: true });
+    await client.query('COMMIT');
+    res.json({ ok: true, data: merged });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('PUT /api/state error', err);
     res.status(500).json({ error: 'server_error' });
+  } finally {
+    client.release();
   }
 });
 
@@ -257,9 +312,37 @@ app.delete('/api/state/:slug', async (req, res) => {
   }
 });
 
-// SPA routes: bare /, /signup, /login, and /e/<slug>/... all serve the same page
-app.get(['/', '/signup', '/login', '/e/:slug', '/e/:slug/*'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+// SPA routes: bare /, /signup, /login, and /e/<slug>/... all serve the same page,
+// with the og:title/og:description swapped in per event so a WhatsApp link to an
+// invitation shows a real preview card (name, date, venue) instead of a bare link.
+const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+const DEFAULT_OG_TITLE = 'מגיעים · אישורי הגעה לאירועים';
+const DEFAULT_OG_DESC = 'אישורי הגעה, סידורי הושבה ותקציב - הכל במקום אחד.';
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function renderIndex(title, desc) {
+  return INDEX_HTML.replace(/__OG_TITLE__/g, escapeHtml(title)).replace(/__OG_DESC__/g, escapeHtml(desc));
+}
+app.get(['/', '/signup', '/login'], (req, res) => {
+  res.send(renderIndex(DEFAULT_OG_TITLE, DEFAULT_OG_DESC));
+});
+app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
+  let title = DEFAULT_OG_TITLE, desc = DEFAULT_OG_DESC;
+  try {
+    const { rows } = await pool.query('SELECT data FROM event_state WHERE slug = $1', [req.params.slug]);
+    const ev = rows[0] && rows[0].data && rows[0].data.ev;
+    if (ev && ev.hosts) {
+      title = `הזמנה מ${ev.hosts}`;
+      const parts = [];
+      if (ev.date) { try { parts.push(new Date(ev.date + 'T12:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })); } catch (e) {} }
+      if (ev.venue) parts.push(ev.venue);
+      desc = (parts.length ? parts.join(' · ') + ' - ' : '') + 'לחצו לאישור הגעה';
+    }
+  } catch (err) {
+    console.error('og lookup error', err);
+  }
+  res.send(renderIndex(title, desc));
 });
 
 initDb()
