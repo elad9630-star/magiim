@@ -64,7 +64,8 @@ function verify(token) {
   const [body, mac] = token.split('.');
   if (!body || !mac) return null;
   const expected = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
-  if (!crypto.timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+  const a = Buffer.from(mac), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, 'base64url').toString());
     if (payload.exp && Date.now() > payload.exp) return null;
@@ -215,84 +216,133 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
-// --- API: shared event state, scoped by slug ---
+// --- API: event state, scoped by slug ---
+//
+// Security model:
+//  * The event owner (signed-in session for this slug) reads and writes the full event.
+//  * Everyone else (guests) gets only the public invitation (ev + gallery photos), plus
+//    their OWN guest record when they open their personal link (?g=<token>).
+//  * Guests never write the whole event. They write only through narrow endpoints:
+//    POST /api/rsvp/:slug (their own answer) and POST /api/photos/:slug (gallery upload).
+//  * The "demo" slug is never stored on the server (the demo lives in the visitor's browser).
+
+function isOwner(req, slug) {
+  return !!slug && slug !== 'demo' && currentSlug(req) === slug;
+}
+function newToken() {
+  return crypto.randomBytes(9).toString('base64url');
+}
+function normPhone(p) {
+  p = String(p || '').replace(/\D/g, '');
+  if (p.startsWith('972')) p = '0' + p.slice(3);
+  return p;
+}
+function str(v, max) {
+  return v == null ? '' : String(v).slice(0, max);
+}
+function ensureTokens(guests) {
+  const seen = new Set();
+  for (const g of guests || []) {
+    if (!g.token || seen.has(g.token)) g.token = newToken();
+    seen.add(g.token);
+  }
+  return guests;
+}
+function publicGuest(g) {
+  if (!g) return null;
+  const { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent } = g;
+  return { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent };
+}
+function publicView(data, token) {
+  const guests = (data && data.guests) || [];
+  const me = token ? guests.find((g) => g.token === token) : null;
+  return {
+    ev: (data && data.ev) || {},
+    photos: (data && data.photos) || [],
+    guests: me ? [publicGuest(me)] : [],
+  };
+}
+const isPhoto = (p) => typeof p === 'string' && /^data:image\/(png|jpe?g|gif|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/i.test(p);
+
 app.get('/api/state/:slug', async (req, res) => {
+  const slug = req.params.slug;
+  if (slug === 'demo') return res.json({ data: null });
   try {
     const { rows } = await pool.query(
       'SELECT data, updated_at FROM event_state WHERE slug = $1',
-      [req.params.slug]
+      [slug]
     );
-    if (!rows.length) return res.json({ data: null });
-    res.json({ data: rows[0].data, updatedAt: rows[0].updated_at });
+    if (!rows.length) return res.status(404).json({ data: null });
+    if (isOwner(req, slug)) {
+      return res.json({ data: rows[0].data, updatedAt: rows[0].updated_at, owner: true });
+    }
+    res.json({ data: publicView(rows[0].data, str(req.query.g, 40)), owner: false });
   } catch (err) {
     console.error('GET /api/state error', err);
     res.status(500).json({ error: 'server_error' });
   }
 });
 
-// Note: left open (no auth) so guest actions (RSVP, gallery upload, design
-// requests, check-in) keep working without an account.
-//
-// Every browser tab (the owner's dashboard and every guest's invite page)
-// periodically saves its own full local copy of the event. Several people
-// can have the page open at once, each with a different local copy. A
-// naive "overwrite the whole blob" save means whichever tab's autosave
-// timer fires LAST wins - silently erasing every other guest's RSVP that
-// happened in between. We merge the two fields guests actually write to
-// concurrently (guests: RSVP + check-in, photos: gallery uploads) instead
-// of blindly replacing them.
-function mergeGuests(serverGuests, incomingGuests) {
-  const byId = new Map((serverGuests || []).map(g => [g.id, g]));
-  for (const inc of (incomingGuests || [])) {
-    const cur = byId.get(inc.id);
-    if (!cur) { byId.set(inc.id, inc); continue; }
-    let merged = { ...cur };
-    // RSVP fields: take whichever side answered most recently (never regress to an older answer)
-    if ((inc.at || 0) >= (cur.at || 0)) {
-      merged = { ...merged, status: inc.status, count: inc.count, msg: inc.msg,
-        meals: inc.meals, mealNote: inc.mealNote, consent: inc.consent, at: inc.at };
-      if (inc.name) merged.name = inc.name;
-      if (inc.phone) merged.phone = inc.phone;
+// Owner's dashboard save. Guests' answers can arrive on the server while the owner's
+// tab holds an older copy, so for each guest we keep whichever RSVP is newer.
+// A guest missing from the owner's copy was deleted by the owner - unless the guest
+// was created on the server (self-RSVP through the shared link) after the copy the
+// owner's tab last loaded (baseUpdatedAt), in which case the owner hasn't seen it yet.
+const RSVP_FIELDS = ['status', 'count', 'msg', 'meals', 'mealNote', 'consent', 'at', 'name', 'phone'];
+function mergeGuests(serverGuests, incomingGuests, baseMs) {
+  const byIdServer = new Map((serverGuests || []).map((g) => [g.id, g]));
+  const out = [];
+  const incomingIds = new Set();
+  for (const inc of incomingGuests || []) {
+    incomingIds.add(inc.id);
+    const cur = byIdServer.get(inc.id);
+    if (!cur) { out.push(inc); continue; }
+    const merged = { ...inc };
+    if ((cur.at || 0) > (inc.at || 0)) {
+      for (const k of RSVP_FIELDS) merged[k] = cur[k];
     }
-    // Check-in: take whichever side checked in most recently
-    if (inc.arrivedAt && (!cur.arrivedAt || inc.arrivedAt >= cur.arrivedAt)) {
-      merged.arrived = inc.arrived; merged.arrivedAt = inc.arrivedAt;
-    }
-    // Owner-side bookkeeping (roster edits, reminders, invite-sent flag): take incoming,
-    // it only changes from the owner's own dashboard anyway.
-    for (const k of ['side','invited','reminded','invSent','calledAt']) {
-      if (inc[k] !== undefined) merged[k] = inc[k];
-    }
-    byId.set(inc.id, merged);
+    if (cur.token && !merged.token) merged.token = cur.token;
+    out.push(merged);
   }
-  return [...byId.values()];
+  for (const g of serverGuests || []) {
+    if (!incomingIds.has(g.id) && (g.createdAt || 0) > baseMs) out.push(g);
+  }
+  return ensureTokens(out);
 }
 function mergePhotos(serverPhotos, incomingPhotos) {
   const set = new Set(serverPhotos || []);
-  for (const p of (incomingPhotos || [])) set.add(p);
+  for (const p of incomingPhotos || []) if (isPhoto(p)) set.add(p);
   return [...set];
 }
+
 app.put('/api/state/:slug', async (req, res) => {
+  const slug = req.params.slug;
+  if (!isOwner(req, slug)) return res.status(401).json({ error: 'not_authenticated' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
       'SELECT data FROM event_state WHERE slug = $1 FOR UPDATE',
-      [req.params.slug]
+      [slug]
     );
-    const incoming = req.body || {};
-    const current = rows[0] && rows[0].data;
-    const merged = current
-      ? { ...incoming, guests: mergeGuests(current.guests, incoming.guests), photos: mergePhotos(current.photos, incoming.photos) }
-      : incoming;
-    await client.query(
+    const body = req.body || {};
+    const incoming = body.data && typeof body.data === 'object' ? body.data : {};
+    const baseMs = Date.parse(body.baseUpdatedAt) || 0;
+    const current = (rows[0] && rows[0].data) || {};
+    const merged = {
+      ...incoming,
+      guests: mergeGuests(current.guests, incoming.guests, baseMs),
+      photos: mergePhotos(current.photos, incoming.photos),
+    };
+    const up = await client.query(
       `INSERT INTO event_state (slug, data, updated_at)
        VALUES ($1, $2, now())
-       ON CONFLICT (slug) DO UPDATE SET data = $2, updated_at = now()`,
-      [req.params.slug, merged]
+       ON CONFLICT (slug) DO UPDATE SET data = $2, updated_at = now()
+       RETURNING updated_at`,
+      [slug, merged]
     );
     await client.query('COMMIT');
-    res.json({ ok: true, data: merged });
+    res.json({ ok: true, data: merged, updatedAt: up.rows[0].updated_at });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     console.error('PUT /api/state error', err);
@@ -303,11 +353,91 @@ app.put('/api/state/:slug', async (req, res) => {
 });
 
 app.delete('/api/state/:slug', async (req, res) => {
+  if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
   try {
     await pool.query('DELETE FROM event_state WHERE slug = $1', [req.params.slug]);
     res.json({ ok: true });
   } catch (err) {
     console.error('DELETE /api/state error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
+// Guest RSVP. With a personal token it updates only that guest. Without one (a shared
+// link), it updates the guest with the same phone number, or adds a new guest.
+app.post('/api/rsvp/:slug', async (req, res) => {
+  const slug = req.params.slug;
+  if (slug === 'demo') return res.status(400).json({ error: 'demo' });
+  const b = req.body || {};
+  const status = b.status === 'yes' || b.status === 'no' ? b.status : null;
+  if (!status || b.consent !== true) return res.status(400).json({ error: 'invalid' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [slug]);
+    if (!rows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_found' }); }
+    const data = rows[0].data;
+    data.guests = data.guests || [];
+    const token = str(b.token, 40);
+    const phone = str(b.phone, 20).trim();
+    let g = token ? data.guests.find((x) => x.token === token) : null;
+    let matchedByPhone = false;
+    if (!g && !token && normPhone(phone).length >= 9) {
+      g = data.guests.find((x) => normPhone(x.phone) === normPhone(phone));
+      // A shared-link answer must not rename a guest the owner put on the list.
+      matchedByPhone = !!g && !g.selfAdded;
+    }
+    if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
+    if (!g) {
+      const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
+      g = { id: maxId + 1, name: '', phone: '', side: '', invited: 1, status: 'pending', count: 0,
+            reminded: 0, token: newToken(), createdAt: Date.now(), selfAdded: true };
+      data.guests.push(g);
+    }
+    const name = matchedByPhone ? '' : str(b.name, 80).trim();
+    const meals = Array.isArray(b.meals) ? b.meals.slice(0, 20).map((m) => str(m, 40)) : null;
+    let count = status === 'yes' ? Math.round(+b.count || 1) : 0;
+    count = Math.max(0, Math.min(20, count));
+    Object.assign(g, {
+      name: name || g.name,
+      phone: matchedByPhone ? g.phone : phone || g.phone,
+      msg: str(b.msg, 500),
+      meals: status === 'yes' ? meals : null,
+      mealNote: str(b.mealNote, 200),
+      status,
+      count,
+      consent: true,
+      at: Date.now(),
+    });
+    if (g.selfAdded && status === 'yes') g.invited = Math.max(g.invited || 1, count);
+    await client.query('UPDATE event_state SET data = $2, updated_at = now() WHERE slug = $1', [slug, data]);
+    await client.query('COMMIT');
+    res.json({ ok: true, guest: publicGuest(g) });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/rsvp error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally {
+    client.release();
+  }
+});
+
+// Gallery upload (guests and owner). Images only, one at a time.
+app.post('/api/photos/:slug', async (req, res) => {
+  const slug = req.params.slug;
+  if (slug === 'demo') return res.status(400).json({ error: 'demo' });
+  const img = (req.body || {}).img;
+  if (!isPhoto(img) || img.length > 6 * 1024 * 1024) return res.status(400).json({ error: 'invalid_image' });
+  try {
+    const { rowCount } = await pool.query(
+      `UPDATE event_state SET data = jsonb_set(data, '{photos}', COALESCE(data->'photos', '[]'::jsonb) || to_jsonb($2::text)), updated_at = now()
+       WHERE slug = $1`,
+      [slug, img]
+    );
+    if (!rowCount) return res.status(404).json({ error: 'not_found' });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('POST /api/photos error', err);
     res.status(500).json({ error: 'server_error' });
   }
 });

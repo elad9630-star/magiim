@@ -3413,7 +3413,8 @@ const ev={type:'wedding',pre:TYPES[0].pre,hosts:TYPES[0].hosts,date:'2027-06-17'
  customImg:null,customNoText:true,waSrc:'invite',waImg:null,waText:'{שם} יקרים,\nנשמח מאוד לראותכם בשמחה שלנו 🤍\nלאישור הגעה בלחיצה אחת:'};
 DESIGNS.push({id:'custom',n:'העיצוב שלי',kind:'custom',cat:'העיצוב שלי'});
 let gid=0;
-const G=(name,phone,side,invited,status,count,rem,ago)=>({id:++gid,name,phone,side,invited,status,count:status==='yes'?count:0,reminded:rem||0,at:ago!=null?Date.now()-ago*3600e3:null});
+const G=(name,phone,side,invited,status,count,rem,ago)=>({id:++gid,name,phone,side,invited,status,count:status==='yes'?count:0,reminded:rem||0,at:ago!=null?Date.now()-ago*3600e3:null,token:newGuestToken()});
+function newGuestToken(){const a=new Uint8Array(9);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 let guests=[
  G('דודה רחל','0521234567','כלה',2,'yes',2,0,2),G('משפחת אברהם','0549876543','חתן',4,'yes',3,1,5),G('יוסי לוי','0503334455','חתן',2,'no',0,0,9),
  G('שרית ואבי','0527771122','כלה',2,'pending'),G('סבתא מרים','0537654321','כלה',1,'yes',1,0,30),G('צוות העבודה - דנה','0582223344','כלה',1,'pending',0,1),
@@ -3438,7 +3439,7 @@ function fmtDate(d,opt){if(!d)return'';const x=new Date(d+'T12:00');return x.toL
 function intlPhone(p){p=String(p).replace(/\D/g,'');return p.startsWith('0')?'972'+p.slice(1):p}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400)}
 function ago(ts){if(!ts)return'';const h=Math.round((Date.now()-ts)/36e5);return h<1?'עכשיו':h<24?`לפני ${h} שע׳`:`לפני ${Math.round(h/24)} ימים`}
-const guestLink=g=>`${location.origin}/e/${SLUG}/#guest`;
+const guestLink=g=>g&&g.token?`${location.origin}/e/${SLUG}/?g=${encodeURIComponent(g.token)}#guest`:`${location.origin}/e/${SLUG}/#guest`;
 
 /* ---------- invitation renderer ---------- */
 function ornament(t){
@@ -3482,7 +3483,7 @@ function inviteHTML(e){
 }
 
 /* ---------- navigation ---------- */
-const OWNER_ONLY_VIEWS=new Set(['build','dash','seat','vendors','budget','pricing','admin']);
+const OWNER_ONLY_VIEWS=new Set(['build','dash','seat','vendors','budget','pricing','admin','checkin']);
 function go(v){
  if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -3571,7 +3572,10 @@ function daysLeft(){return Math.ceil((new Date(ev.date+'T00:00')-new Date().setH
 function countdownHTML(){const d=daysLeft();if(isNaN(d))return'';
  return `<div class="gcountdown">${d>0?`<b>${d}</b> ${d===1?'יום':'ימים'} לאירוע`:d===0?'<b>היום!</b> מתרגשים לראותכם':'האירוע כבר מאחורינו, תודה שהייתם'}</div>`}
 function renderGuest(){
- if(!asId||!guests.find(g=>g.id===asId))asId=(guests.find(g=>g.status==='pending')||guests[0]).id;
+ if(LOAD_FAILED){$('#guestInv').innerHTML='<p class="genv-hint">לא הצלחנו לטעון את ההזמנה. נסו לרענן את הדף בעוד רגע.</p>';$('#rsvpCard').innerHTML='';$('.viewas').style.display='none';return}
+ $('.viewas').style.display=GUEST_MODE?'none':'';
+ if(!guests.length){if(GUEST_MODE)guests.push({id:0,name:'',phone:'',side:'',invited:1,status:'pending',count:0,reminded:0});else{$('#guestInv').innerHTML='<p class="genv-hint">עוד אין מוזמנים ברשימה</p>';$('#rsvpCard').innerHTML='';return}}
+ if(!asId&&asId!==0||!guests.find(g=>g.id===asId))asId=GUEST_MODE?guests[0].id:(guests.find(g=>g.status==='pending')||guests[0]).id;
  $('#asGuest').innerHTML=guests.map(g=>`<option value="${g.id}" ${g.id===asId?'selected':''}>${esc(g.name)}</option>`).join('');
  $('#asGuest').onchange=e=>{asId=+e.target.value;draft=null;envOpened=false;renderGuest()};
  if(!envOpened){
@@ -3605,12 +3609,19 @@ function renderGuest(){
  box.querySelector('#rvSend').onclick=submitRsvp;
  box.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>{draft.meals[+b.dataset.mi]=b.dataset.m;renderGuest()});const mn=box.querySelector('#rvMealNote');if(mn)mn.oninput=e=>draft.mealNote=e.target.value;
 }
-function submitRsvp(){if(!draft.consent)return;const g=guests.find(x=>x.id===asId);Object.assign(g,{name:draft.name||g.name,phone:draft.phone,msg:draft.msg,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',status:draft.status,count:draft.status==='yes'?(ev.count?draft.count:g.invited):0,at:Date.now(),consent:true});draft.done=true;renderGuest();toast('התשובה נקלטה ומופיעה בדף הניהול')}
-function calTimes(){const [y,m,d]=ev.date.split('-'),[hh,mm]=(ev.time||'19:00').split(':');const s=new Date(+y,m-1,+d,+hh,+mm),e=new Date(s.getTime()+5*36e5);
+async function submitRsvp(){if(!draft.consent)return;const g=guests.find(x=>x.id===asId);
+ if(GUEST_MODE){const btn=$('#rvSend');if(btn)btn.disabled=true;
+  const body={token:g.token||null,name:draft.name||g.name,phone:draft.phone,msg:draft.msg,status:draft.status,count:draft.status==='yes'?(ev.count?draft.count:g.invited):0,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',consent:true};
+  try{const r=await fetch('/api/rsvp/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||!d.guest)throw 0;
+   Object.assign(g,d.guest);asId=g.id;try{localStorage.setItem('magiim_tok_'+SLUG,g.token)}catch(e){}draft.done=true;renderGuest();toast('התשובה נקלטה, תודה!')}
+  catch(e){if(btn)btn.disabled=false;toast('לא הצלחנו לשלוח את התשובה. נסו שוב בעוד רגע')}
+  return}
+ Object.assign(g,{name:draft.name||g.name,phone:draft.phone,msg:draft.msg,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',status:draft.status,count:draft.status==='yes'?(ev.count?draft.count:g.invited):0,at:Date.now(),consent:true});draft.done=true;renderGuest();toast('התשובה נקלטה ומופיעה בדף הניהול')}
+function calTimes(){if(!ev.date)return['',''];const [y,m,d]=ev.date.split('-'),[hh,mm]=(ev.time||'19:00').split(':');const s=new Date(+y,m-1,+d,+hh,+mm),e=new Date(s.getTime()+5*36e5);
  const f=x=>`${x.getFullYear()}${String(x.getMonth()+1).padStart(2,'0')}${String(x.getDate()).padStart(2,'0')}T${String(x.getHours()).padStart(2,'0')}${String(x.getMinutes()).padStart(2,'0')}00`;return [f(s),f(e)]}
 function evTitle(){return `${typeOf().label} · ${ev.hosts}`}
 function afterBtns(){const [s,e]=calTimes();let h='<div class="after">';
- if(ev.calendar){const u=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(evTitle())}&dates=${s}/${e}&ctz=Asia/Jerusalem&location=${encodeURIComponent(ev.venue+', '+ev.address)}&details=${encodeURIComponent(ev.pre)}`;
+ if(ev.calendar&&ev.date){const u=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(evTitle())}&dates=${s}/${e}&ctz=Asia/Jerusalem&location=${encodeURIComponent(ev.venue+', '+ev.address)}&details=${encodeURIComponent(ev.pre)}`;
   h+=`<a class="btn ghost" target="_blank" href="${u}">הוספה ליומן גוגל</a><button class="btn ghost" onclick="downloadICS()">הוספה ליומן אפל / אאוטלוק</button>`}
  if(ev.waze)h+=`<a class="btn green" target="_blank" href="https://waze.com/ul?q=${encodeURIComponent(ev.address)}&navigate=yes">ניווט בווייז</a>`;
  return h+'</div>'}
@@ -3831,9 +3842,12 @@ function checkinURL(){return location.href.split('#')[0]+'#checkin'}
 let photos=[];
 function renderGallery(){
  drawQR('#galQR',galleryURL());
- $('#galGrid').innerHTML=photos.length?photos.map(p=>`<div class="galitem"><img src="${p}"></div>`).join(''):'<p class="side">עדיין אין תמונות - היו הראשונים להעלות</p>';
+ $('#galGrid').innerHTML=photos.length?photos.filter(isImgData).map(p=>`<div class="galitem"><img src="${esc(p)}"></div>`).join(''):'<p class="side">עדיין אין תמונות - היו הראשונים להעלות</p>';
 }
-$('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=()=>{photos.push(r.result);renderGallery()};r.readAsDataURL(f)})};
+const isImgData=p=>typeof p==='string'&&/^data:image\/(png|jpe?g|gif|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/i.test(p);
+$('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=async()=>{const img=r.result;if(!isImgData(img)){toast('אפשר להעלות רק תמונות');return}
+ if(SLUG!=='demo'){try{const x=await fetch('/api/photos/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img})});if(!x.ok)throw 0}catch(err){toast('ההעלאה נכשלה, נסו שוב');return}}
+ photos.push(img);renderGallery()};r.readAsDataURL(f)});e.target.value=''};
 function copyGalleryLink(){const url=galleryURL();
  navigator.clipboard?.writeText(url).then(()=>toast('הקישור הועתק - אותו קישור מקודד גם ב-QR שמעליו'),()=>toast('לא ניתן להעתיק במצב הדגמה הזה'))}
 
@@ -3903,7 +3917,7 @@ const MEALS=['רגילה','צמחונית','טבעונית','ללא גלוטן',
 const MTAG={'צמחונית':'צ','טבעונית':'ט','ללא גלוטן':'ג','מנת ילדים':'י','אחר':'*'};
 ev.meals=true;
 (()=>{const R=rng(7);guests.forEach(g=>{if(g.status==='yes'&&!g.meals)g.meals=Array.from({length:g.count},()=>{const r=R();return r<.68?'רגילה':r<.8?'צמחונית':r<.88?'טבעונית':r<.94?'מנת ילדים':r<.98?'ללא גלוטן':'אחר'});if(g.meals&&g.meals.includes('אחר'))g.mealNote='בלי אגוזים'})})();
-function mealSum(g){if(g.status!=='yes'||!g.meals)return'–';const c={};g.meals.forEach(m=>c[m]=(c[m]||0)+1);return Object.entries(c).map(([m,n])=>n+' '+m).join(', ')+(g.mealNote?' ('+g.mealNote+')':'')}
+function mealSum(g){if(g.status!=='yes'||!g.meals)return'–';const c={};g.meals.forEach(m=>c[m]=(c[m]||0)+1);return esc(Object.entries(c).map(([m,n])=>n+' '+m).join(', ')+(g.mealNote?' ('+g.mealNote+')':''))}
 const mealTag=g=>(g.meals||[]).filter(m=>MTAG[m]).map(m=>MTAG[m]).join('')+((g.meals||[]).some(m=>MTAG[m])?' · ':'');
 function mealTotals(){const c={};MEALS.forEach(m=>c[m]=0);guests.forEach(g=>g.status==='yes'&&(g.meals||[]).forEach(m=>c[m]++));return c}
 function mealsHTML(){if(!(ev.meals&&draft.status==='yes'))return'';const g=guests.find(x=>x.id===asId),n=ev.count?draft.count:g.invited;
@@ -3923,7 +3937,7 @@ function snapshot(){return{ev,guests,budget,tables,seatOf,designReqs,photos,tid,
 function applySnapshot(d){
  if(!d)return;
  if(d.ev)Object.assign(ev,d.ev);
- if(d.guests){guests.length=0;guests.push(...d.guests)}
+ if(d.guests){guests.length=0;guests.push(...d.guests);gid=guests.reduce((m,g)=>Math.max(m,+g.id||0),0)}
  if(d.budget){budget.length=0;budget.push(...d.budget)}
  if(d.tables){tables.length=0;tables.push(...d.tables)}
  if(d.seatOf){Object.keys(seatOf).forEach(k=>delete seatOf[k]);Object.assign(seatOf,d.seatOf)}
@@ -3934,23 +3948,45 @@ function applySnapshot(d){
  if(d.cart){cart.clear();d.cart.forEach(x=>cart.add(x))}
  if(d.tier)tier=d.tier;
 }
-let _saving=false,_dirty=false;
+let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
+const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
 function saveState(){
- try{localStorage.setItem(LS_KEY,JSON.stringify(snapshot()))}catch(e){}
+ if(!LOADED)return; /* never save before the real event finished loading (would push demo data) */
+ if(SLUG==='demo'){try{localStorage.setItem(LS_KEY,JSON.stringify(snapshot()))}catch(e){}return}
+ if(!IS_OWNER)return; /* guests save only their own answer, through submitRsvp */
+ const json=JSON.stringify(snapshot());
+ try{localStorage.setItem(LS_KEY,json)}catch(e){}
+ if(json===_lastSent)return;
  if(_saving){_dirty=true;return}
  _saving=true;
- fetch('/api/state/'+encodeURIComponent(SLUG),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(snapshot())})
-  .then(r=>r.ok?r.json():null).then(d=>{if(d&&d.data){applySnapshot(d.data);if(typeof renderDash==='function'&&IS_OWNER)renderDash()}}).catch(()=>{})
+ fetch('/api/state/'+encodeURIComponent(SLUG),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:JSON.parse(json),baseUpdatedAt:_base})})
+  .then(r=>r.ok?r.json():null).then(d=>{if(d&&d.data){applySnapshot(d.data);_base=d.updatedAt;_lastSent=JSON.stringify(snapshot());renderDash()}}).catch(()=>{})
   .finally(()=>{_saving=false;if(_dirty){_dirty=false;saveState()}});
 }
-async function loadState(){
- try{
-  const r=await fetch('/api/state/'+encodeURIComponent(SLUG));
-  if(r.ok){const d=await r.json();if(d&&d.data){applySnapshot(d.data);return}}
- }catch(e){}
- try{const raw=localStorage.getItem(LS_KEY);if(raw)applySnapshot(JSON.parse(raw))}catch(e){}
+/* the owner's dashboard picks up new guest answers every 15 seconds */
+async function pullState(){
+ if(!LOADED||!IS_OWNER||SLUG==='demo'||_saving)return;
+ if(JSON.stringify(snapshot())!==_lastSent)return; /* local edits pending - the save will merge */
+ try{const r=await fetch('/api/state/'+encodeURIComponent(SLUG));if(!r.ok)return;const d=await r.json();
+  if(d&&d.data&&d.updatedAt&&d.updatedAt!==_base&&JSON.stringify(snapshot())===_lastSent){applySnapshot(d.data);_base=d.updatedAt;_lastSent=JSON.stringify(snapshot());renderDash()}}catch(e){}
 }
-setInterval(saveState,2000);
+function clearDemoEvent(){
+ /* a real event starts from its own details, never from the demo's */
+ ['date','time','venue','address','deadline','note'].forEach(k=>ev[k]='');
+ guests.length=0;budget.length=0;tables.length=0;designReqs.length=0;photos.length=0;Object.keys(seatOf).forEach(k=>delete seatOf[k]);
+}
+async function loadState(){
+ if(SLUG==='demo'){try{const raw=localStorage.getItem(LS_KEY);if(raw)applySnapshot(JSON.parse(raw))}catch(e){}LOADED=true;return}
+ for(let i=0;i<3;i++){ /* the free server can take a while to wake up */
+  try{
+   const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(GTOK&&!IS_OWNER?'?g='+encodeURIComponent(GTOK):''));
+   if(r.status===404){clearDemoEvent();LOAD_FAILED=true;return}
+   if(r.ok){const d=await r.json();if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
+  }catch(e){}
+  await new Promise(res=>setTimeout(res,3000));
+ }
+ clearDemoEvent();LOAD_FAILED=true;GUEST_MODE=!IS_OWNER;
+}
 window.addEventListener('beforeunload',saveState);
 
 /* ===== owner accounts: signup / login / logout, gating owner-only views per slug ===== */
@@ -3986,7 +4022,8 @@ $('#liBtn').onclick=async()=>{
 async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{});location.href='/'}
 
 (async function init(){
- await Promise.all([loadState(),checkAuth()]);
+ await checkAuth();await loadState();if(SLUG!=='demo'&&!IS_OWNER)GUEST_MODE=true;
+ setInterval(saveState,2000);setInterval(pullState,15000);
  updateNavForAuth();
  /* deep-link from a scanned QR: #gallery or #checkin opens straight to that page for guests */
  const h=location.hash.replace('#','');
