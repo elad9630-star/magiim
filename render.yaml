@@ -11,6 +11,10 @@ services:
         fromDatabase:
           name: magiim-pg
           property: connectionString
+      - key: PREVIEW_USER
+        sync: false
+      - key: PREVIEW_PASS
+        sync: false
 
 databases:
   - name: magiim-pg

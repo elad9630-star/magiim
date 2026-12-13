@@ -22,6 +22,22 @@ async function initDb() {
   `);
 }
 
+// --- Temporary preview gate: blocks everyone until PREVIEW_USER/PREVIEW_PASS are removed ---
+const PREVIEW_USER = process.env.PREVIEW_USER;
+const PREVIEW_PASS = process.env.PREVIEW_PASS;
+if (PREVIEW_USER && PREVIEW_PASS) {
+  app.use((req, res, next) => {
+    const hdr = req.headers.authorization || '';
+    const [scheme, encoded] = hdr.split(' ');
+    if (scheme === 'Basic' && encoded) {
+      const [u, p] = Buffer.from(encoded, 'base64').toString().split(':');
+      if (u === PREVIEW_USER && p === PREVIEW_PASS) return next();
+    }
+    res.set('WWW-Authenticate', 'Basic realm="magiim preview"');
+    res.status(401).send('Authentication required');
+  });
+}
+
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
