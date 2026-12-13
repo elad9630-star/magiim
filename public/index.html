@@ -773,6 +773,7 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
   <div class="aside">
    <div class="box"><p>עד האירוע</p><div class="countdown" id="cd"></div><p id="cdDate"></p></div>
    <div class="box"><h3>מנות לקייטרינג</h3><div id="mealBox"></div><p id="mealNotes" style="margin:8px 0 12px"></p><button class="btn ghost sm" onclick="exportMeals()">שליחה לקייטרינג</button></div>
+   <div class="box"><h3>שליחת הזמנות</h3><p id="inviteTxt" style="margin-bottom:14px"></p><button class="btn green" style="width:100%;justify-content:center" onclick="openInvite()">שליחת הזמנות</button></div>
    <div class="box"><h3>תזכורת לממתינים</h3><p id="pendTxt" style="margin-bottom:14px"></p><button class="btn green" style="width:100%;justify-content:center" onclick="openRemind()">שליחת תזכורת</button></div>
    <div class="box"><h3>שיחות קוליות אוטומטיות</h3><p id="callsTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="runCalls()">הפעלת סבב שיחות</button></div>
    <div class="box"><h3>Save the Date</h3><p id="stdTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="sendSaveDate()" id="stdBtn"></button></div>
@@ -889,6 +890,17 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
  <div class="row2"><div class="field"><label>תאריך האירוע</label><input type="date" id="qDate" value="2027-06-17"></div><div class="field"><label>כמות אורחים</label><input type="number" id="qGuests" value="300"></div></div>
  <div class="row2"><div class="field"><label>תקציב משוער</label><input id="qBudget" placeholder="₪"></div><div class="field"><label>טלפון לחזרה</label><input id="qPhone" placeholder="050-0000000"></div></div>
  <div style="display:flex;justify-content:space-between"><button class="btn ghost" onclick="$('#qModal').classList.remove('on')">ביטול</button><button class="btn green" onclick="sendQuote()">שליחה</button></div>
+</div></div>
+
+<!-- invite (real initial send) modal -->
+<div class="modal" id="inviteModal"><div class="in">
+ <h2>שליחת הזמנות</h2>
+ <p style="color:var(--mute);margin:0 0 16px">נפתח בווטסאפ לכל מי שעדיין לא נשלחה לו הזמנה, עם פרטי האירוע המלאים והקישור לאישור הגעה. לכל אורח צריך ללחוץ "שליחה" בווטסאפ בעצמכם - זו מגבלה של ווטסאפ ולא שלנו.</p>
+ <div class="label2" id="inviteCount"></div>
+ <div class="rlist" id="inviteList"></div>
+ <div style="display:flex;gap:10px;justify-content:space-between">
+  <button class="btn ghost" onclick="closeInvite()">סגירה</button>
+ </div>
 </div></div>
 
 <!-- reminder modal -->
@@ -3620,6 +3632,8 @@ function renderDash(){
  renderRows();
  const days=Math.ceil((new Date(ev.date+'T00:00')-new Date().setHours(0,0,0,0))/864e5);
  $('#cd').textContent=days>0?days:'היום';$('#cdDate').textContent=days>0?'ימים · '+fmtDate(ev.date,{day:'numeric',month:'long'}):'';
+ const noInv=guests.filter(g=>!g.invSent).length;
+ $('#inviteTxt').textContent=noInv?`${noInv} מוזמנים עדיין לא קיבלו הזמנה.`:'לכולם נשלחה הזמנה.';
  $('#pendTxt').textContent=s.pend?`${s.pend} הזמנות עוד לא ענו. אפשר לשלוח להן תזכורת עכשיו.`:'כולם ענו. אין למי להזכיר.';
  const pendCalls=guests.filter(g=>g.status==='pending'&&!g.calledAt).length;
  $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא נענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כולם כוסו - בתשובה או בשיחה.';
@@ -3656,6 +3670,20 @@ function sendThanks(){const yc=guests.filter(g=>g.status==='yes').length;
  ev.thanksSentAt=Date.now();
  toast(`הודעת תודה + תמונה מהאירוע נשלחה ל-${yc} אורחים שהגיעו.`);
  renderDash()}
+function inviteMessageText(g){
+ const lines=[`היי ${g.name} 👋`,``,`${esc(ev.pre||'')}`.trim(),`${typeOf().label} של ${ev.hosts}`,`${fmtDate(ev.date)}`];
+ if(ev.time)lines.push(`קבלת פנים ${ev.time}`);
+ if(ev.venue)lines.push(ev.venue+(ev.address?', '+ev.address:''));
+ if(ev.note)lines.push(ev.note);
+ lines.push(``,`לאישור הגעה:`,guestLink(g));
+ return lines.filter(Boolean).join('\n');
+}
+function openInvite(){const todo=guests.filter(g=>!g.invSent);
+ $('#inviteCount').textContent=`${todo.length} נמענים`;
+ $('#inviteList').innerHTML=todo.map(g=>`<div><span>${esc(g.name)}</span><a class="wa" target="_blank" href="https://wa.me/${intlPhone(g.phone)}?text=${encodeURIComponent(inviteMessageText(g))}" onclick="markInviteSent(${g.id})">שליחה</a></div>`).join('')||'<p>לכולם כבר נשלחה הזמנה</p>';
+ $('#inviteModal').classList.add('on')}
+function closeInvite(){renderDash();$('#inviteModal').classList.remove('on')}
+function markInviteSent(id){const g=guests.find(x=>x.id===id);if(g)g.invSent=true}
 function openRemind(){const pend=guests.filter(g=>g.status==='pending');
  $('#remText').value=`היי {שם} 👋\nרק מזכירים: ${typeOf().label} של ${ev.hosts} ב${fmtDate(ev.date,{day:'numeric',month:'long'})}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: {קישור}`;
  $('#remCount').textContent=`${pend.length} נמענים`;
