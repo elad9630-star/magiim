@@ -599,7 +599,22 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
         photoCount: ((r.data && r.data.photos) || []).length
       };
     });
-    res.json({ events });
+    const now = new Date();
+    const signupsThisMonth = rows.filter(r => {
+      const d = new Date(r.created_at);
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }).length;
+    const totals = {
+      totalSignups: rows.length,
+      signupsThisMonth,
+      totalEvents: rows.length,
+      totalGuestsInvited: events.reduce((s, e) => s + e.guestCount, 0),
+      totalRsvpYes: events.reduce((s, e) => s + e.rsvpYes, 0),
+      // No payment integration exists yet (site launched free) - this is real, not a placeholder.
+      payingCustomers: 0,
+      revenueThisMonth: 0
+    };
+    res.json({ events, totals });
   } catch (err) {
     console.error('GET /api/admin/events error', err);
     res.status(500).json({ error: 'server_error' });

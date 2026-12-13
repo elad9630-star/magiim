@@ -7,6 +7,7 @@
 <style>
   body{font-family:Assistant,Arial,sans-serif;background:#f6f1ea;margin:0;padding:24px;color:#2b2420}
   h1{margin:0 0 4px}
+  h2{margin:0 0 4px}
   .sub{color:#8a7f73;margin-bottom:20px}
   table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
   th,td{padding:10px 14px;text-align:right;border-bottom:1px solid #eee;font-size:14px}
@@ -19,14 +20,44 @@
   .empty{text-align:center;color:#8a7f73;padding:30px}
   .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
   button{background:#2b2420;color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:14px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:28px}
+  .kpi{background:#fff;border-radius:10px;padding:14px 16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .kpi small{color:#8a7f73;display:block;font-size:12px}
+  .kpi b{font-size:26px;display:block;margin:2px 0}
+  .kpi span{color:#8a7f73;font-size:12px}
+  .note{background:#fff8e6;border:1px solid #f0dfa8;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:28px}
+  section{margin-bottom:36px}
+  .sim{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+  .sim .field{background:#fff;border-radius:8px;padding:8px 10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .sim label{display:block;font-size:12px;color:#8a7f73;margin-bottom:4px}
+  .sim input{width:100%;border:1px solid #ddd;border-radius:6px;padding:4px 6px;font-size:14px;box-sizing:border-box}
+  .num{text-align:left;direction:ltr}
+  .goal{height:8px;background:#eee;border-radius:5px;overflow:hidden;margin-top:10px}
+  .goal i{display:block;height:100%;background:#1e7a3c}
+  .goal.miss i{background:#c99b2e}
 </style>
 </head>
 <body>
 <div class="top">
-  <div><h1>כל האירועים במערכת</h1><div class="sub" id="count"></div></div>
+  <div><h1>ניהול מגיעים</h1><div class="sub">תמונת מצב אמיתית של העסק</div></div>
   <button onclick="load()">רענון</button>
 </div>
-<div id="out">טוען…</div>
+
+<div class="kpis" id="kpis"></div>
+<div class="note" id="payNote"></div>
+
+<section>
+  <h2>הדרך ל-₪8,000 בחודש</h2>
+  <p class="sub" style="margin-bottom:12px">זה מחשבון תכנון עם הנחות שאפשר לשנות - לא נתוני אמת, כי עדיין אין מערכת תשלומים מחוברת. משמש להערכת כמה אירועים/לקוחות צריך כדי להגיע ליעד.</p>
+  <div class="sim" id="simBox"></div>
+  <div id="simOut"></div>
+</section>
+
+<section>
+  <h2>לידים ואירועים (נתונים אמיתיים)</h2>
+  <div id="out">טוען…</div>
+</section>
+
 <script>
 async function load(){
   const out=document.getElementById('out');
@@ -34,9 +65,16 @@ async function load(){
   try{
     const r=await fetch('/api/admin/events');
     if(!r.ok){out.textContent='שגיאה בטעינה ('+r.status+')';return}
-    const {events}=await r.json();
-    document.getElementById('count').textContent=events.length+' לקוחות רשומים';
-    if(!events.length){out.innerHTML='<div class="empty">אין עדיין אף אירוע רשום</div>';return}
+    const {events,totals}=await r.json();
+    document.getElementById('kpis').innerHTML=`
+      <div class="kpi"><small>לידים (נרשמו) סה״כ</small><b>${totals.totalSignups}</b><span>${totals.signupsThisMonth} החודש</span></div>
+      <div class="kpi"><small>אירועים פעילים</small><b>${totals.totalEvents}</b></div>
+      <div class="kpi"><small>אורחים מוזמנים סה״כ</small><b>${totals.totalGuestsInvited}</b></div>
+      <div class="kpi"><small>אישורי הגעה (כן)</small><b>${totals.totalRsvpYes}</b></div>
+      <div class="kpi"><small>לקוחות משלמים החודש</small><b>${totals.payingCustomers}</b></div>
+      <div class="kpi"><small>הכנסה החודש</small><b>₪${totals.revenueThisMonth}</b></div>`;
+    document.getElementById('payNote').textContent='האתר רץ כרגע בחינם (אין מחירון פעיל) - לכן "לקוחות משלמים" ו"הכנסה" הם 0 באמת, לא חסר דיווח. ברגע שתפעילי תשלום, המספרים האלה יתחילו לזוז.';
+    if(!events.length){out.innerHTML='<div class="empty">אין עדיין אף ליד רשום</div>';return}
     out.innerHTML=`<table><thead><tr>
       <th>בעל האירוע</th><th>טלפון</th><th>אירוע</th><th>קישור</th>
       <th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נרשם</th>
@@ -56,6 +94,23 @@ async function load(){
   }catch(err){out.textContent='שגיאת רשת'}
 }
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+/* revenue planning calculator - same assumptions/formula as the original sales-demo simulator */
+const SIM=[['sEv','אירועים בחודש',35],['sPr','מחיר חבילה ממוצע ₪',240],['sAt','% שקונים תוספת',50],['sAd','תוספת ממוצעת ₪',99],['sPro','ספקי פרו (₪149)',15],['sPrem','ספקי פרימיום (₪299)',5],['sLd','לידים לספקים (₪25 לליד)',40],['sMk','פרסום ממומן ₪',1500]];
+function sim(){
+  const box=document.getElementById('simBox');
+  if(!box.dataset.ok){
+    box.innerHTML=SIM.map(([id,l,v])=>`<div class="field"><label>${l}</label><input type="number" id="${id}" value="${v}"></div>`).join('');
+    box.dataset.ok=1;
+    [...box.querySelectorAll('input')].forEach(i=>i.oninput=sim);
+  }
+  const v=id=>+document.getElementById(id).value||0, net=x=>x/1.18;
+  const S=[['אישורי הגעה',v('sEv')*(net(v('sPr'))-21)],['תוספות',v('sEv')*v('sAt')/100*(net(v('sAd'))-2)],['מנויי ספקים',net(v('sPro')*149+v('sPrem')*299)],['לידים לספקים',net(v('sLd')*25)],['עלויות קבועות',-400],['פרסום',-v('sMk')]];
+  const tot=S.reduce((s,x)=>s+x[1],0), pct=Math.max(0,Math.min(100,tot/8000*100)), f=n=>(n<0?'-':'')+'₪'+Math.round(Math.abs(n)).toLocaleString('he-IL');
+  document.getElementById('simOut').innerHTML=`<table>${S.map(x=>`<tr><td>${x[0]}</td><td class="num" style="color:${x[1]<0?'#a32020':'inherit'}">${f(x[1])}</td></tr>`).join('')}<tr><td><b>נטו בחודש (לפני מס הכנסה)</b></td><td class="num"><b>${f(tot)}</b></td></tr></table>
+  <div class="goal ${tot<8000?'miss':''}"><i style="width:${pct}%"></i></div><p class="sub">${tot>=8000?'עוברים את היעד של ₪8,000':'חסרים '+f(8000-tot)+' ליעד של ₪8,000'}</p>`;
+}
+sim();
 load();
 </script>
 </body>
