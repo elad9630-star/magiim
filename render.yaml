@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: magiim
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: magiim-pg
+          property: connectionString
+
+databases:
+  - name: magiim-pg
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "16"
