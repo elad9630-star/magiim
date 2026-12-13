@@ -526,10 +526,32 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
 .demo-note{border-radius:14px}
 .phone.mini{box-shadow:0 40px 60px -30px rgba(40,25,5,.5)}
 .label2{letter-spacing:.06em}
+
+/* ===== v6: accessibility + phones ===== */
+:root{--wait:#7d5f14}
+:focus-visible{outline:2px solid var(--crimson);outline-offset:2px;border-radius:4px}
+.skip{position:absolute;top:-60px;right:12px;z-index:1000;background:var(--ink);color:#fff;padding:10px 16px;border-radius:20px;text-decoration:none}
+.skip:focus{top:10px}
+.tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:20px}
+.tscroll table{min-width:640px}
+.search{min-width:0}
+.L-hero,#v-guest{min-height:100svh}
+.galitem{position:relative}.galitem .galdel{position:absolute;bottom:8px;left:8px;background:rgba(255,255,255,.92)}
+.tbl.pick-target{outline:2px dashed var(--crimson);outline-offset:3px;cursor:pointer}
+.seat-picked{outline:2px solid var(--crimson)!important}
+@media(max-width:900px){input,select,textarea{font-size:16px}.waprev{grid-template-columns:1fr}
+ .toast{width:calc(100% - 32px);max-width:420px;text-align:center;bottom:16px}
+ .demobar .wrap{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.demobar button{flex:0 0 auto}}
+@media(max-width:600px){.pagehead{padding:30px 22px;border-radius:22px}.pagehead h1{font-size:clamp(34px,9vw,48px)}
+ .kpi b{font-size:44px}.countdown{font-size:56px}.panel h2{font-size:30px}.L-hero h1{font-size:clamp(52px,15vw,80px)}}
+@media(max-width:480px){.row2{grid-template-columns:1fr}.fonts{grid-template-columns:repeat(2,1fr)}.L-env,.genv{transform:scale(.88);transform-origin:top center}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+ .rv{opacity:1;transform:none}}
 </style>
 </head>
 <body>
 
+<a class="skip" href="#mainContent">דילוג לתוכן</a>
 <div id="bootMsg" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:999;background:var(--paper,#fbf8f2);align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:24px;font-size:18px"><div class="bootspin" aria-hidden="true"></div><p id="bootTxt">טוענים את האירוע…</p><button id="bootRetry" class="btn ghost sm" style="display:none" onclick="location.reload()">לנסות שוב</button></div>
 <script>if(/^\/e\//.test(location.pathname))document.getElementById('bootMsg').style.display='flex'</script>
 <div class="demobar"><div class="wrap">
@@ -779,7 +801,7 @@ th{background:var(--night);color:#cfc3ad;border-bottom:0}
   <div>
    <div class="tools">
     <div class="chips" id="chips"></div>
-    <div style="display:flex;gap:8px"><input class="search" id="q" placeholder="חיפוש שם או טלפון"><button class="btn sm" onclick="addGuest()">+ מוזמן</button></div>
+    <div style="display:flex;gap:8px"><input class="search" id="q" placeholder="חיפוש שם או טלפון" aria-label="חיפוש מוזמן לפי שם או טלפון"><button class="btn sm" onclick="addGuest()">+ מוזמן</button></div>
    </div>
    <table><thead><tr><th>שם</th><th class="hide-m">טלפון</th><th class="hide-m">צד</th><th>הוזמנו</th><th>מגיעים</th><th class="hide-m">מנות</th><th>סטטוס</th><th class="hide-m">תזכורות</th><th></th></tr></thead><tbody id="tbody"></tbody></table>
   </div>
@@ -3818,6 +3840,11 @@ function renderSeat(){if(!tables.length)buildMix();
  $$('#v-seat [draggable]').forEach(e=>e.ondragstart=e2=>e2.dataTransfer.setData('text',e.dataset.g));
  $$('#hall .tbl,#pool').forEach(z=>{z.ondragover=e=>{e.preventDefault();z.classList.add('drop')};z.ondragleave=()=>z.classList.remove('drop');
   z.ondrop=e=>{e.preventDefault();const id=+e.dataTransfer.getData('text');z.dataset.t?seatOf[id]=+z.dataset.t:delete seatOf[id];renderSeat()}});
+ /* tap (or Enter) a guest, then tap a table: works on phones and without a mouse */
+ $$('#v-seat .chipg').forEach(c=>{c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-label','בחירת '+c.textContent.trim()+' להושבה');if(+c.dataset.g===window._pickG)c.classList.add('seat-picked');
+  c.onclick=e=>{e.stopPropagation();window._pickG=window._pickG===+c.dataset.g?null:+c.dataset.g;renderSeat();if(window._pickG!=null)toast('עכשיו בחרו שולחן')}});
+ if(window._pickG!=null)$$('#hall .tbl').forEach(z=>z.classList.add('pick-target'));
+ $$('#hall .tbl,#pool').forEach(z=>{z.addEventListener('click',()=>{if(window._pickG==null)return;const id=window._pickG;window._pickG=null;z.dataset.t?seatOf[id]=+z.dataset.t:delete seatOf[id];renderSeat()})});
  $$('#hall .ring[data-drag]').forEach(r=>r.onmousedown=e=>{e.preventDefault();const id=+r.dataset.drag;
   const move=e2=>{const rect=$('#hall').getBoundingClientRect(),t=tables.find(x=>x.id===id);if(!t)return;
    t.x=Math.min(96,Math.max(2,(e2.clientX-rect.left)/rect.width*100));t.y=Math.min(92,Math.max(2,(e2.clientY-rect.top)/rect.height*100));
@@ -4062,6 +4089,42 @@ $('#liBtn').onclick=async()=>{
  }catch(e){showFormError('#loginErr','שגיאת תקשורת, נסו שוב')}
 };
 async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{});location.href='/'}
+
+/* ===== accessibility helpers: keyboard, screen readers, focus ===== */
+(function(){
+ const NATIVE=/^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL|SUMMARY|OPTION)$/;
+ let uid=0;
+ function fix(root){
+  root.querySelectorAll('[onclick],figure,.galitem img').forEach(el=>{
+   if(NATIVE.test(el.tagName)||el.closest('button,a'))return;
+   if(el.tagName==='FIGURE'&&!el.onclick&&!el.getAttribute('onclick'))return;
+   if(!el.hasAttribute('role'))el.setAttribute('role','button');
+   if(!el.hasAttribute('tabindex'))el.tabIndex=0;});
+  root.querySelectorAll('.sw').forEach(el=>{el.setAttribute('role','switch');el.setAttribute('aria-checked',el.classList.contains('on'));
+   if(!el.hasAttribute('aria-label')){const t=el.closest('.toggle')?.querySelector('b');if(t)el.setAttribute('aria-label',t.textContent)}});
+  root.querySelectorAll('.chip,.mopts button,.yn button,.type,.font,.pal,.tpl,.addon,.dchips button,.stepper button,.demobar button[data-v]').forEach(el=>el.setAttribute('aria-pressed',el.classList.contains('on')));
+  root.querySelectorAll('label:not([for])').forEach(l=>{if(l.querySelector('input,select,textarea'))return;
+   const c=l.nextElementSibling;if(c&&/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)){if(!c.id)c.id='fld'+(++uid);l.htmlFor=c.id}});
+  root.querySelectorAll('[data-c="-1"]').forEach(b=>b.setAttribute('aria-label','פחות אורחים'));
+  root.querySelectorAll('[data-c="1"]').forEach(b=>b.setAttribute('aria-label','עוד אורח'));
+  root.querySelectorAll('.modal').forEach(m=>{m.setAttribute('role','dialog');m.setAttribute('aria-modal','true')});
+  root.querySelectorAll('img:not([alt])').forEach(i=>i.setAttribute('alt',''));
+ }
+ let pending=false;
+ new MutationObserver(()=>{if(pending)return;pending=true;setTimeout(()=>{pending=false;fix(document)},60)}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+ fix(document);
+ document.querySelectorAll('table').forEach(t=>{if(t.parentElement.classList.contains('tscroll'))return;const w=document.createElement('div');w.className='tscroll';t.parentNode.insertBefore(w,t);w.appendChild(t)});
+ const firstView=document.querySelector('.view');if(firstView&&!document.getElementById('mainContent')){const m=document.createElement('main');m.id='mainContent';m.tabIndex=-1;firstView.parentNode.insertBefore(m,firstView);document.querySelectorAll('.view').forEach(v=>m.appendChild(v))}
+ let lastFocus=null;
+ document.addEventListener('keydown',e=>{
+  const el=e.target;
+  if((e.key==='Enter'||e.key===' ')&&el.getAttribute&&el.getAttribute('role')==='button'&&!NATIVE.test(el.tagName)){e.preventDefault();el.click()}
+  if(e.key==='Escape'){const m=document.querySelector('.modal.on');if(m){m.classList.remove('on');if(lastFocus)lastFocus.focus()}}
+ });
+ new MutationObserver(ms=>ms.forEach(mu=>{const m=mu.target;if(!m.classList||!m.classList.contains('modal'))return;
+  if(m.classList.contains('on')){lastFocus=document.activeElement;setTimeout(()=>{const f=m.querySelector('input,textarea,select,button');if(f)f.focus()},50)}
+ })).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class']});
+})();
 
 (async function init(){
  await checkAuth();await loadState();if(SLUG!=='demo'&&!IS_OWNER)GUEST_MODE=true;
