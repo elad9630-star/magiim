@@ -3,11 +3,16 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { Pool } = require('pg');
+const compression = require('compression');
 
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-insecure-secret-change-me';
+if (process.env.RENDER && !process.env.SESSION_SECRET) {
+  console.error('SESSION_SECRET is not set - refusing to start (owner logins could be forged).');
+  process.exit(1);
+}
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -39,7 +44,35 @@ async function initDb() {
 // below) now protects each owner's private dashboard, so this stopgap is no longer
 // needed - and it was blocking browsers from loading the site at all.
 
-app.use(express.json({ limit: '15mb' }));
+app.use(compression());
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  });
+  next();
+});
+// Big bodies only where the owner saves the event or someone uploads a photo.
+const bigJson = express.json({ limit: '15mb' });
+const smallJson = express.json({ limit: '100kb' });
+app.use((req, res, next) => {
+  const big = (req.method === 'PUT' && req.path.startsWith('/api/state/')) || req.path.startsWith('/api/photos/');
+  return (big ? bigJson : smallJson)(req, res, next);
+});
+
+// Simple in-memory rate limiter: at most `max` hits per `windowMs` per key.
+const rateBuckets = new Map();
+function rateLimited(key, max, windowMs) {
+  const now = Date.now();
+  let rec = rateBuckets.get(key);
+  if (!rec || now - rec.first > windowMs) { rec = { first: now, count: 0 }; rateBuckets.set(key, rec); }
+  rec.count++;
+  if (rateBuckets.size > 20000) {
+    for (const [k, v] of rateBuckets) if (now - v.first > 60 * 60 * 1000) rateBuckets.delete(k);
+  }
+  return rec.count > max;
+}
 
 // --- minimal cookie parsing (no extra dependency) ---
 function parseCookies(req) {
@@ -145,10 +178,12 @@ function noteFail(key) {
 
 const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout']);
 
+app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // --- Auth: signup / login / logout / me ---
 app.post('/api/signup', async (req, res) => {
+  if (rateLimited('signup:' + req.ip, 10, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   try {
     const { name, password, eventTitle } = req.body || {};
     const phone = normPhoneIL((req.body || {}).phone);
@@ -335,10 +370,15 @@ const RSVP_FIELDS = ['status', 'count', 'msg', 'meals', 'mealNote', 'consent', '
 function mergeGuests(serverGuests, incomingGuests, baseMs) {
   const byIdServer = new Map((serverGuests || []).map((g) => [g.id, g]));
   const out = [];
+  const clashes = [];
   const incomingIds = new Set();
   for (const inc of incomingGuests || []) {
     incomingIds.add(inc.id);
-    const cur = byIdServer.get(inc.id);
+    let cur = byIdServer.get(inc.id);
+    if (cur && cur.token && inc.token && cur.token !== inc.token) {
+      clashes.push(cur); // a different guest (self-RSVP) got the same id: keep both
+      cur = null;
+    }
     if (!cur) { out.push(inc); continue; }
     const merged = { ...inc };
     if ((cur.at || 0) > (inc.at || 0)) {
@@ -350,6 +390,8 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
   for (const g of serverGuests || []) {
     if (!incomingIds.has(g.id) && (g.createdAt || 0) > baseMs) out.push(g);
   }
+  let maxId = out.reduce((m, x) => Math.max(m, +x.id || 0), 0);
+  for (const g of clashes) out.push({ ...g, id: ++maxId });
   return ensureTokens(out);
 }
 function mergePhotos(serverPhotos, incomingPhotos) {
@@ -377,6 +419,14 @@ app.put('/api/state/:slug', async (req, res) => {
       guests: mergeGuests(current.guests, incoming.guests, baseMs),
       photos: mergePhotos(current.photos, incoming.photos),
     };
+    if (merged.ev && typeof merged.ev === 'object') {
+      for (const k of ['customImg', 'waImg', 'hallImg']) {
+        if (merged.ev[k] && !isPhoto(merged.ev[k])) merged.ev[k] = '';
+      }
+      for (const k of Object.keys(merged.ev)) {
+        if (typeof merged.ev[k] === 'string' && !/Img$/.test(k)) merged.ev[k] = merged.ev[k].slice(0, 2000);
+      }
+    }
     const up = await client.query(
       `INSERT INTO event_state (slug, data, updated_at)
        VALUES ($1, $2, now())
@@ -414,6 +464,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
   const b = req.body || {};
   const status = b.status === 'yes' || b.status === 'no' ? b.status : null;
   if (!status || b.consent !== true) return res.status(400).json({ error: 'invalid' });
+  if (rateLimited('rsvp:' + req.ip, 40, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -431,6 +482,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
       matchedByPhone = !!g && !g.selfAdded;
     }
     if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
+    if (!g && data.guests.length >= 2000) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
     if (!g) {
       const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
       g = { id: maxId + 1, name: '', phone: '', side: '', invited: 1, status: 'pending', count: 0,
@@ -441,6 +493,8 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     const meals = Array.isArray(b.meals) ? b.meals.slice(0, 20).map((m) => str(m, 40)) : null;
     let count = status === 'yes' ? Math.round(+b.count || 1) : 0;
     count = Math.max(0, Math.min(20, count));
+    // A guest the owner listed can't confirm more people than the owner invited.
+    if (!g.selfAdded && +g.invited > 0) count = Math.min(count, +g.invited);
     Object.assign(g, {
       name: name || g.name,
       phone: matchedByPhone ? g.phone : phone || g.phone,
@@ -455,7 +509,9 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     if (g.selfAdded && status === 'yes') g.invited = Math.max(g.invited || 1, count);
     await client.query('UPDATE event_state SET data = $2, updated_at = now() WHERE slug = $1', [slug, data]);
     await client.query('COMMIT');
-    res.json({ ok: true, guest: publicGuest(g) });
+    // A shared-link answer that matched a listed guest by phone gets no token or details
+    // back, so knowing someone's phone number doesn't reveal their name or personal link.
+    res.json(matchedByPhone ? { ok: true } : { ok: true, guest: publicGuest(g) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     console.error('POST /api/rsvp error', err);
@@ -471,7 +527,11 @@ app.post('/api/photos/:slug', async (req, res) => {
   if (slug === 'demo') return res.status(400).json({ error: 'demo' });
   const img = (req.body || {}).img;
   if (!isPhoto(img) || img.length > 6 * 1024 * 1024) return res.status(400).json({ error: 'invalid_image' });
+  if (rateLimited('photo:' + req.ip, 30, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   try {
+    const cnt = await pool.query(`SELECT jsonb_array_length(COALESCE(data->'photos','[]'::jsonb)) AS n FROM event_state WHERE slug = $1`, [slug]);
+    if (!cnt.rows.length) return res.status(404).json({ error: 'not_found' });
+    if (cnt.rows[0].n >= 300) return res.status(409).json({ error: 'gallery_full' });
     const { rowCount } = await pool.query(
       `UPDATE event_state SET data = jsonb_set(data, '{photos}', COALESCE(data->'photos', '[]'::jsonb) || to_jsonb($2::text)), updated_at = now()
        WHERE slug = $1`,
@@ -495,9 +555,11 @@ function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function renderIndex(title, desc) {
-  return INDEX_HTML.replace(/__OG_TITLE__/g, escapeHtml(title)).replace(/__OG_DESC__/g, escapeHtml(desc));
+  const t = escapeHtml(title), d = escapeHtml(desc);
+  return INDEX_HTML.replace(/__OG_TITLE__/g, () => t).replace(/__OG_DESC__/g, () => d);
 }
 app.get(['/', '/signup', '/login'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
   res.send(renderIndex(DEFAULT_OG_TITLE, DEFAULT_OG_DESC));
 });
 app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
@@ -515,6 +577,7 @@ app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
   } catch (err) {
     console.error('og lookup error', err);
   }
+  res.set('Cache-Control', 'no-cache');
   res.send(renderIndex(title, desc));
 });
 
