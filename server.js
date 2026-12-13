@@ -558,6 +558,54 @@ function renderIndex(title, desc) {
   const t = escapeHtml(title), d = escapeHtml(desc);
   return INDEX_HTML.replace(/__OG_TITLE__/g, () => t).replace(/__OG_DESC__/g, () => d);
 }
+// Site-owner (you, as the builder of the site - not a single event's owner) admin
+// panel: lists every signed-up event across the whole platform. Protected separately
+// from per-event owner login, with its own password (ADMIN_USER/ADMIN_PASS).
+function requireSiteAdmin(req, res, next) {
+  const hdr = req.headers.authorization || '';
+  const [scheme, encoded] = hdr.split(' ');
+  if (scheme === 'Basic' && encoded && process.env.ADMIN_USER && process.env.ADMIN_PASS) {
+    const [u, p] = Buffer.from(encoded, 'base64').toString().split(':');
+    if (u === process.env.ADMIN_USER && p === process.env.ADMIN_PASS) return next();
+  }
+  res.set('WWW-Authenticate', 'Basic realm="magiim site admin"');
+  res.status(401).send('Authentication required');
+}
+app.get('/admin', requireSiteAdmin, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`
+      SELECT o.slug, o.name, o.phone, o.created_at, s.data, s.updated_at
+      FROM event_owners o
+      LEFT JOIN event_state s ON s.slug = o.slug
+      ORDER BY o.created_at DESC
+    `);
+    const events = rows.map(r => {
+      const guests = (r.data && r.data.guests) || [];
+      const ev = (r.data && r.data.ev) || {};
+      return {
+        slug: r.slug,
+        ownerName: r.name,
+        ownerPhone: r.phone,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
+        eventTitle: ev.hosts || null,
+        guestCount: guests.length,
+        rsvpYes: guests.filter(g => g.status === 'yes').length,
+        rsvpNo: guests.filter(g => g.status === 'no').length,
+        rsvpPending: guests.filter(g => !g.status || g.status === 'pending').length,
+        photoCount: ((r.data && r.data.photos) || []).length
+      };
+    });
+    res.json({ events });
+  } catch (err) {
+    console.error('GET /api/admin/events error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
 app.get(['/', '/signup', '/login'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.send(renderIndex(DEFAULT_OG_TITLE, DEFAULT_OG_DESC));

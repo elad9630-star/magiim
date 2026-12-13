@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מגיעים · ניהול מערכת</title>
+<style>
+  body{font-family:Assistant,Arial,sans-serif;background:#f6f1ea;margin:0;padding:24px;color:#2b2420}
+  h1{margin:0 0 4px}
+  .sub{color:#8a7f73;margin-bottom:20px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  th,td{padding:10px 14px;text-align:right;border-bottom:1px solid #eee;font-size:14px}
+  th{background:#2b2420;color:#f6f1ea;font-weight:600}
+  tr:last-child td{border-bottom:none}
+  .stat{display:inline-block;background:#eee;border-radius:20px;padding:2px 10px;margin-left:4px;font-size:12px}
+  .yes{background:#dff3e3;color:#1e7a3c}
+  .no{background:#fbe3e3;color:#a32020}
+  .pend{background:#f3ead0;color:#8a6a00}
+  .empty{text-align:center;color:#8a7f73;padding:30px}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  button{background:#2b2420;color:#fff;border:none;border-radius:8px;padding:8px 16px;cursor:pointer;font-size:14px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1>כל האירועים במערכת</h1><div class="sub" id="count"></div></div>
+  <button onclick="load()">רענון</button>
+</div>
+<div id="out">טוען…</div>
+<script>
+async function load(){
+  const out=document.getElementById('out');
+  out.textContent='טוען…';
+  try{
+    const r=await fetch('/api/admin/events');
+    if(!r.ok){out.textContent='שגיאה בטעינה ('+r.status+')';return}
+    const {events}=await r.json();
+    document.getElementById('count').textContent=events.length+' לקוחות רשומים';
+    if(!events.length){out.innerHTML='<div class="empty">אין עדיין אף אירוע רשום</div>';return}
+    out.innerHTML=`<table><thead><tr>
+      <th>בעל האירוע</th><th>טלפון</th><th>אירוע</th><th>קישור</th>
+      <th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נרשם</th>
+    </tr></thead><tbody>${events.map(e=>`
+      <tr>
+        <td>${esc(e.ownerName)}</td>
+        <td>${esc(e.ownerPhone)}</td>
+        <td>${esc(e.eventTitle||'—')}</td>
+        <td><a href="/e/${encodeURIComponent(e.slug)}/#guest" target="_blank">${e.slug}</a></td>
+        <td>${e.guestCount}</td>
+        <td><span class="stat yes">${e.rsvpYes}</span></td>
+        <td><span class="stat no">${e.rsvpNo}</span></td>
+        <td><span class="stat pend">${e.rsvpPending}</span></td>
+        <td>${e.photoCount}</td>
+        <td>${new Date(e.createdAt).toLocaleDateString('he-IL')}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }catch(err){out.textContent='שגיאת רשת'}
+}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+load();
+</script>
+</body>
+</html>
