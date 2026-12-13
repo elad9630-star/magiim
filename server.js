@@ -89,7 +89,7 @@ async function initDb() {
   }
 }
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;     // one photo after the browser shrinks it
-const EVENT_PHOTOS_MAX_BYTES = 80 * 1024 * 1024; // whole gallery of one event
+const EVENT_PHOTOS_MAX_BYTES = 40 * 1024 * 1024; // whole gallery of one event
 function decodePhoto(p) {
   const m = typeof p === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(p);
   if (!m) return null;
@@ -256,6 +256,7 @@ function noteFail(key) {
 const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout']);
 
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
+app.get('/admin.html', (req, res) => res.redirect('/admin'));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // --- Auth: signup / login / logout / me ---
@@ -406,8 +407,8 @@ function ensureTokens(guests) {
 }
 function publicGuest(g) {
   if (!g) return null;
-  const { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent } = g;
-  return { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent };
+  const { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent, selfAdded } = g;
+  return { id, token, name, phone, invited, status, count, msg, meals, mealNote, consent, selfAdded: !!selfAdded };
 }
 function publicView(data, token, photos) {
   const guests = (data && data.guests) || [];
@@ -491,14 +492,15 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
       clashes.push(cur); // a different guest (self-RSVP) got the same id: keep both
       cur = null;
     }
-    if (!cur) { out.push(inc); continue; }
+    if (!cur) { if (!inc.createdAt) inc.createdAt = Date.now(); out.push(inc); continue; }
     const merged = { ...inc };
     if ((cur.at || 0) > (inc.at || 0)) {
       for (const k of RSVP_FIELDS) merged[k] = cur[k];
     }
     if (cur.token && !merged.token) merged.token = cur.token;
-    if (cur.arrived && !merged.arrived) { merged.arrived = true; merged.arrivedAt = cur.arrivedAt || null; }
-    else if (cur.arrived && merged.arrived) merged.arrivedAt = Math.max(+cur.arrivedAt || 0, +merged.arrivedAt || 0) || null;
+    if ((+cur.arrivedAt || 0) > (+inc.arrivedAt || 0) || (cur.arrived && !inc.arrived && !inc.arrivedAt)) {
+      merged.arrived = !!cur.arrived; merged.arrivedAt = cur.arrivedAt || null;
+    }
     out.push(merged);
   }
   for (const g of serverGuests || []) {
@@ -588,14 +590,16 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     let matchedByPhone = false;
     if (!g && !token && normPhone(phone).length >= 9) {
       g = data.guests.find((x) => normPhone(x.phone) === normPhone(phone));
-      // A shared-link answer must not rename a guest the owner put on the list.
-      matchedByPhone = !!g && !g.selfAdded;
+      // A phone number alone must not rename a guest, reveal their link, or overwrite an answer they gave.
+      matchedByPhone = !!g;
+      if (g && g.at && g.status !== 'pending') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'already_answered' }); }
     }
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
     if (data.ev && data.ev.date && data.ev.date < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_passed' }); }
     if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
     if (!g && !str(b.name, 80).trim()) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'name_required' }); }
-    if (!g && data.guests.length >= 2000) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
+    if (!g && (data.guests.length >= 2000 || data.guests.filter((x) => x.selfAdded).length >= 500)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
+    if (!g && rateLimited('rsvpnew:' + slug, 80, 60 * 60 * 1000)) { await client.query('ROLLBACK'); return res.status(429).json({ error: 'too_many_attempts' }); }
     if (!g) {
       const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
       g = { id: maxId + 1, name: '', phone: '', side: '', invited: 1, status: 'pending', count: 0,
@@ -645,9 +649,16 @@ app.post('/api/photos/:slug', async (req, res) => {
   try {
     const ex = await pool.query('SELECT 1 FROM event_state WHERE slug = $1', [slug]);
     if (!ex.rows.length) return res.status(404).json({ error: 'not_found' });
-    const tot = await pool.query('SELECT COUNT(*)::int AS n, COALESCE(SUM(octet_length(bytes)),0)::bigint AS b FROM event_photos WHERE slug = $1', [slug]);
-    if (tot.rows[0].n >= 300 || +tot.rows[0].b + d.bytes.length > EVENT_PHOTOS_MAX_BYTES) return res.status(409).json({ error: 'gallery_full' });
-    const ins = await pool.query('INSERT INTO event_photos (slug, mime, bytes) VALUES ($1, $2, $3) RETURNING id', [slug, d.mime, d.bytes]);
+    const client = await pool.connect();
+    let ins;
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['photos:' + slug]);
+      const tot = await client.query('SELECT COUNT(*)::int AS n, COALESCE(SUM(octet_length(bytes)),0)::bigint AS b FROM event_photos WHERE slug = $1', [slug]);
+      if (tot.rows[0].n >= 300 || +tot.rows[0].b + d.bytes.length > EVENT_PHOTOS_MAX_BYTES) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'gallery_full' }); }
+      ins = await client.query('INSERT INTO event_photos (slug, mime, bytes) VALUES ($1, $2, $3) RETURNING id', [slug, d.mime, d.bytes]);
+      await client.query('COMMIT');
+    } catch (e) { try { await client.query('ROLLBACK'); } catch (_) {} throw e; } finally { client.release(); }
     res.json({ ok: true, url: `/api/photos/${encodeURIComponent(slug)}/${ins.rows[0].id}` });
   } catch (err) {
     console.error('POST /api/photos error', err);
@@ -702,8 +713,13 @@ function requireSiteAdmin(req, res, next) {
   const hdr = req.headers.authorization || '';
   const [scheme, encoded] = hdr.split(' ');
   if (scheme === 'Basic' && encoded && process.env.ADMIN_USER && process.env.ADMIN_PASS) {
-    const [u, p] = Buffer.from(encoded, 'base64').toString().split(':');
-    if (u === process.env.ADMIN_USER && p === process.env.ADMIN_PASS) return next();
+    if (rateLimited('admin:' + req.ip, 30, 15 * 60 * 1000)) return res.status(429).send('Too many attempts');
+    const dec = Buffer.from(encoded, 'base64').toString();
+    const i = dec.indexOf(':');
+    const h = (x) => crypto.createHash('sha256').update(String(x)).digest();
+    const okU = crypto.timingSafeEqual(h(dec.slice(0, i)), h(process.env.ADMIN_USER));
+    const okP = crypto.timingSafeEqual(h(dec.slice(i + 1)), h(process.env.ADMIN_PASS));
+    if (i > 0 && okU && okP) { res.set('Cache-Control', 'no-store'); return next(); }
   }
   res.set('WWW-Authenticate', 'Basic realm="magiim site admin"');
   res.status(401).send('Authentication required');

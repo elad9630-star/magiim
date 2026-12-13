@@ -907,7 +907,7 @@ td{border-color:var(--line)}
  <h2 style="font-size:30px;margin:40px 0 6px">תוספות</h2><p style="color:var(--mute);margin:0 0 18px">כל תוספת אפשר להוסיף גם אחרי פתיחת האירוע.</p>
  <div class="addons" id="addons"></div>
 </div>
-<div class="cartbar"><div class="wrap"><div><span id="cartTxt"></span><br><b id="cartSum"></b></div><button class="btn" style="background:var(--paper);color:var(--ink)" onclick="toast('בגרסה האמיתית: מעבר לדף תשלום מאובטח של Grow')">המשך לתשלום</button></div></div>
+<div class="cartbar"><div class="wrap"><div><span id="cartTxt"></span><br><b id="cartSum"></b></div><button class="btn" style="background:var(--paper);color:var(--ink)" onclick="toast(SLUG==='demo'?'בגרסה האמיתית: מעבר לדף תשלום מאובטח':'התשלום באתר ייפתח בקרוב')">המשך לתשלום</button></div></div>
 </section>
 
 <!-- ============ SEATING ============ -->
@@ -943,7 +943,7 @@ td{border-color:var(--line)}
  <div class="pagehead"><div><div class="eyebrow">תקציב וניהול ספקים</div><h1>תקציב וספקים</h1><p>כל הספקים שסגרתם, כמה שילמתם וכמה נשאר - טבלה אחת, ייצוא לאקסל בלחיצה.</p></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn green" onclick="addBudgetRow()">+ ספק</button><button class="btn ghost sm" onclick="exportBudget()">ייצוא לאקסל</button></div></div>
  <div class="kpis" id="bkpis"></div>
- <table><thead><tr><th>ספק / קטגוריה</th><th>סוג</th><th>סכום סגור</th><th>שולם</th><th class="hide-m">נשאר</th><th class="hide-m">הערה</th><th></th></tr></thead><tbody id="bbody"></tbody></table>
+ <table><thead><tr><th>ספק</th><th>קטגוריה</th><th>סכום סגור</th><th>שולם</th><th class="hide-m">נשאר</th><th class="hide-m">הערה</th><th></th></tr></thead><tbody id="bbody"></tbody></table>
 </div></section>
 
 <!-- ============ GALLERY ============ -->
@@ -3508,7 +3508,7 @@ const ev={type:'wedding',pre:TYPES[0].pre,hosts:TYPES[0].hosts,date:'2027-06-17'
  customImg:null,customNoText:true,waSrc:'invite',waImg:null,waText:'{שם} יקרים,\nנשמח מאוד לראותכם בשמחה שלנו 🤍\nלאישור הגעה בלחיצה אחת:'};
 DESIGNS.push({id:'custom',n:'העיצוב שלי',kind:'custom',cat:'העיצוב שלי'});
 let gid=0;
-const G=(name,phone,side,invited,status,count,rem,ago)=>({id:++gid,name,phone,side,invited,status,count:status==='yes'?count:0,reminded:rem||0,at:ago!=null?Date.now()-ago*3600e3:null,token:newGuestToken()});
+const G=(name,phone,side,invited,status,count,rem,ago)=>({id:++gid,name,phone,side,invited,status,count:status==='yes'?count:0,reminded:rem||0,at:ago!=null?Date.now()-ago*3600e3:null,createdAt:Date.now(),token:newGuestToken()});
 function newGuestToken(){const a=new Uint8Array(9);crypto.getRandomValues(a);return btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 let guests=[
  G('דודה רחל','0521234567','כלה',2,'yes',2,0,2),G('משפחת אברהם','0549876543','חתן',4,'yes',3,1,5),G('יוסי לוי','0503334455','חתן',2,'no',0,0,9),
@@ -3536,7 +3536,7 @@ function okImg(p){return typeof p==='string'&&/^data:image\/(png|jpe?g|gif|webp|
 function csvCell(c){let v=String(c==null?'':c);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
 function plainTxt(h){return String(h||'').replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400)}
-function ago(ts){if(!ts)return'';const h=Math.round((Date.now()-ts)/36e5);return h<1?'עכשיו':h<24?`לפני ${h} שע׳`:`לפני ${Math.round(h/24)} ימים`}
+function ago(ts){if(!ts)return'';const h=Math.round((Date.now()-ts)/36e5);return h<1?'עכשיו':h<24?`לפני ${h} שע׳`:Math.round(h/24)===1?'אתמול':`לפני ${Math.round(h/24)} ימים`}
 const guestLink=g=>g&&g.token?`${location.origin}/e/${SLUG}/?g=${encodeURIComponent(g.token)}#guest`:`${location.origin}/e/${SLUG}/#guest`;
 
 /* ---------- invitation renderer ---------- */
@@ -3665,10 +3665,10 @@ $$('#stepper button').forEach(b=>b.onclick=()=>{step=+b.dataset.s;renderBuilder(
 $('#prevBtn').onclick=()=>{step=Math.max(0,step-1);renderBuilder()};
 var _gDirty=false;$('#f-guests').addEventListener('input',()=>{_gDirty=true});
 $('#nextBtn').onclick=()=>{if(step<4){step++;renderBuilder();return}
- const lines=$('#f-guests').value.split('\n').map(l=>l.trim()).filter(Boolean);
+ if(_gDirty){const lines=$('#f-guests').value.split('\n').map(l=>l.trim()).filter(Boolean);
  const gKey=(n,p)=>intlPhone(p)||('n:'+(n||'').trim());const old={};guests.forEach(g=>{const k=gKey(g.name,g.phone);(old[k]=old[k]||[]).push(g)});const used=new Set();
- guests=lines.map(l=>{const [n,p,c]=l.split(/[,\t]/).map(s=>(s||'').trim());const hit=(old[gKey(n,p)]||[]).find(x=>!used.has(x));if(hit){used.add(hit);if(n)hit.name=n;if(+c)hit.invited=+c;return hit}return G(n||'ללא שם',p||'',' ',+c||1,'pending')});_gDirty=false;
- toast('האירוע נוצר. ההזמנות מוכנות לשליחה');go('dash')};
+ guests=lines.map(l=>{const [n,p,c]=l.split(/[,\t]/).map(s=>(s||'').trim());const hit=(old[gKey(n,p)]||[]).find(x=>!used.has(x));if(hit){used.add(hit);if(n)hit.name=n;if(+c)hit.invited=+c;return hit}return G(n||'ללא שם',p||'',' ',+c||1,'pending')});_gDirty=false}
+ toast(IS_OWNER&&SLUG!=='demo'?'השינויים נשמרו':'האירוע נוצר. ההזמנות מוכנות לשליחה');go('dash')};
 
 /* ---------- guest page ---------- */
 let asId=null,draft=null,envOpened=false;
@@ -3722,7 +3722,7 @@ async function submitRsvp(){if(!draft.consent)return;const g=guests.find(x=>x.id
   const body={token:g.token||null,name:draft.name||g.name,phone:draft.phone,msg:draft.msg,status:draft.status,count:draft.status==='yes'?(ev.count?draft.count:g.invited):0,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',consent:true};
   try{const r=await fetch('/api/rsvp/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw d.error||0;
    if(d.guest){Object.assign(g,d.guest);asId=g.id;try{localStorage.setItem('magiim_tok_'+SLUG,g.token)}catch(e){}}if(typeof d.count==='number')draft.count=d.count;draft.done=true;renderGuest();toast('התשובה נקלטה, תודה!')}
-  catch(e){if(btn)btn.disabled=false;toast(e==='too_many_attempts'?'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות':e==='name_required'?'נא לכתוב את השם שלכם':e==='event_passed'?'האירוע כבר התקיים, אישורי ההגעה נסגרו':e==='event_full'?'רשימת המוזמנים מלאה. כדאי לפנות ישירות למארחים':e==='guest_not_found'?'הקישור האישי כבר לא בתוקף. בקשו מהמארחים קישור חדש':'לא הצלחנו לשלוח את התשובה. נסו שוב בעוד רגע')}
+  catch(e){if(btn)btn.disabled=false;toast(e==='too_many_attempts'?'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות':e==='name_required'?'נא לכתוב את השם שלכם':e==='already_answered'?'כבר התקבלה תשובה מהמספר הזה. לשינוי, פתחו את הקישור האישי שקיבלתם או פנו לבעלי האירוע':e==='event_passed'?'האירוע כבר התקיים, אישורי ההגעה נסגרו':e==='event_full'?'רשימת המוזמנים מלאה. כדאי לפנות ישירות למארחים':e==='guest_not_found'?'הקישור האישי כבר לא בתוקף. בקשו מהמארחים קישור חדש':'לא הצלחנו לשלוח את התשובה. נסו שוב בעוד רגע')}
   return}
  if(SLUG!=='demo'){draft.done=true;renderGuest();toast('זו תצוגה מקדימה, התשובה לא נשמרה');return}
  Object.assign(g,{name:draft.name||g.name,phone:draft.phone,msg:draft.msg,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',status:draft.status,count:draft.status==='yes'?(ev.count?draft.count:g.invited):0,at:Date.now(),consent:true});draft.done=true;renderGuest();toast('התשובה נקלטה ומופיעה בדף הניהול')}
@@ -3758,17 +3758,17 @@ function renderDash(){
  $$('#chips .chip').forEach(c=>c.onclick=()=>{filter=c.dataset.f;renderDash()});
  renderRows();
  const days=ev.date?Math.round((new Date(ev.date+'T00:00')-new Date().setHours(0,0,0,0))/864e5):NaN;
- $('#cd').textContent=isNaN(days)?'—':days>0?days:'היום';$('#cdDate').textContent=days>0?'ימים · '+fmtDate(ev.date,{day:'numeric',month:'long'}):'';
+ $('#cd').textContent=isNaN(days)?'—':days>0?days:days===0?'היום':'עבר';$('#cdDate').textContent=days>0?'ימים · '+fmtDate(ev.date,{day:'numeric',month:'long'}):'';
  const noInv=guests.filter(g=>!g.invSent).length;
  $('#inviteTxt').textContent=noInv?`${noInv} מוזמנים עדיין לא קיבלו הזמנה.`:'לכולם נשלחה הזמנה.';
  $('#pendTxt').textContent=s.pend?`${s.pend} הזמנות עוד לא ענו. אפשר לשלוח להן תזכורת עכשיו.`:'כולם ענו. אין למי להזכיר.';
  const pendCalls=guests.filter(g=>g.status==='pending'&&!g.calledAt).length;
- $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא נענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כולם כוסו - בתשובה או בשיחה.';
+ $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא ענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כולם כוסו - בתשובה או בשיחה.';
  $('#stdTxt').textContent=ev.stdSentAt?`נשלח לכל המוזמנים ב-${new Date(ev.stdSentAt).toLocaleDateString('he-IL')}.`:'הודעה קצרה וחגיגית שיוצאת לפני ההזמנה הרשמית, כדי שישריינו תאריך.';
  $('#stdBtn').textContent=ev.stdSentAt?'שליחה חוזרת':'שליחת Save the Date';
  if(days>0||isNaN(days)){$('#thanksTxt').textContent='ייפתח אוטומטית אחרי תאריך האירוע.';$('#thanksBtn').disabled=true;$('#thanksBtn').textContent='יופעל אחרי האירוע'}
  else{$('#thanksBtn').disabled=false;$('#thanksTxt').textContent=ev.thanksSentAt?`נשלח ל-${s.yesG} אורחים שהגיעו ב-${new Date(ev.thanksSentAt).toLocaleDateString('he-IL')}.`:`האירוע עבר - אפשר לשלוח תודה עם תמונה ל-${s.yesG} שהגיעו.`;$('#thanksBtn').textContent=ev.thanksSentAt?'שליחה חוזרת':'שליחת הודעת תודה'}
- $('#recent').innerHTML=guests.filter(g=>g.at).sort((a,b)=>b.at-a.at).slice(0,5).map(g=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(g.name)} <span style="color:${g.status==='yes'?'var(--yes)':'var(--no)'}">${g.status==='yes'?'· '+g.count:'· לא'}</span>${g.msg?`<br><small style="color:var(--mute)">״${esc(g.msg)}״</small>`:''}</span><span class="side">${ago(g.at)}</span></div>`).join('')||'<p>עוד אין תשובות</p>';
+ $('#recent').innerHTML=guests.filter(g=>g.at&&g.status!=='pending').sort((a,b)=>b.at-a.at).slice(0,5).map(g=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(g.name)} <span style="color:${g.status==='yes'?'var(--yes)':'var(--no)'}">${g.status==='yes'?'· '+g.count:'· לא'}</span>${g.msg?`<br><small style="color:var(--mute)">״${esc(g.msg)}״</small>`:''}</span><span class="side">${ago(g.at)}</span></div>`).join('')||'<p>עוד אין תשובות</p>';
 }
 $('#q').oninput=renderRows;
 function renderRows(){const q=$('#q').value.trim();
@@ -3810,6 +3810,7 @@ function sendThanks(){if(SLUG!=='demo'){toast('האפשרות הזו עוד לא
  toast(`הודעת תודה + תמונה מהאירוע נשלחה ל-${yc} אורחים שהגיעו.`);
  renderDash()}
 function inviteMessageText(g){
+ if(ev.waText&&ev.waText.trim())return ev.waText.replace(/\{שם\}/g,g.name)+'\n'+guestLink(g);
  const lines=[`היי ${g.name} 👋`,``,`${ev.pre||''}`.trim(),`${typeOf().label} של ${ev.hosts}`,`${fmtDate(ev.date)}`];
  if(ev.time)lines.push(`קבלת פנים ${ev.time}`);
  if(ev.venue)lines.push(ev.venue+(ev.address?', '+ev.address:''));
@@ -3876,7 +3877,7 @@ function renderPricing(){
  $$('#tiers .tier').forEach(e=>e.onclick=()=>{tier=e.dataset.t;renderPricing()});
  $('#addons').innerHTML=ADDONS.map(a=>`<button class="addon ${cart.has(a.id)?'on':''}" data-a="${a.id}"><span><b>${a.n}</b><span class="side">${a.d}</span></span><span class="pr">${cart.has(a.id)?'✓ ':'+'}₪${a.p}</span></button>`).join('');
  $$('#addons .addon').forEach(e=>e.onclick=()=>{const on=!cart.has(e.dataset.a);on?cart.add(e.dataset.a):cart.delete(e.dataset.a);
-  if(e.dataset.a==='designer'&&on&&requestCustomDesign())toast('הבקשה נפתחה - תוכלי לראות ולטפל בה תחת "הניהול שלך"');
+  if(e.dataset.a==='designer'&&on&&requestCustomDesign())toast('בקשת העיצוב האישי התקבלה');
   renderPricing()});
  const T=TIERS.find(t=>t.id===tier),add=ADDONS.filter(a=>cart.has(a.id)),sum=T.p+add.reduce((s,a)=>s+a.p,0),disc=add.length>=3?Math.round(sum*.15):0;
  $('#cartTxt').textContent=`חבילה ${T.n}${add.length?' + '+add.length+' תוספות':''}${disc?' · 15% הנחת חבילה':''}`;
@@ -3921,12 +3922,12 @@ function renderSeat(){if(!tables.length)buildMix();
   c.onclick=e=>{e.stopPropagation();window._pickG=window._pickG===+c.dataset.g?null:+c.dataset.g;renderSeat();if(window._pickG!=null)toast('עכשיו בחרו שולחן')}});
  if(window._pickG!=null)$$('#hall .tbl').forEach(z=>z.classList.add('pick-target'));
  $$('#hall .tbl,#pool').forEach(z=>{z.addEventListener('click',()=>{if(window._pickG==null)return;const id=window._pickG;window._pickG=null;z.dataset.t?seatOf[id]=+z.dataset.t:delete seatOf[id];renderSeat()})});
- $$('#hall .ring[data-drag]').forEach(r=>r.onmousedown=e=>{e.preventDefault();const id=+r.dataset.drag;
+ $$('#hall .ring[data-drag]').forEach(r=>{r.style.touchAction='none';r.onpointerdown=e=>{e.preventDefault();const id=+r.dataset.drag;
   const move=e2=>{const rect=$('#hall').getBoundingClientRect(),t=tables.find(x=>x.id===id);if(!t)return;
    t.x=Math.min(96,Math.max(2,(e2.clientX-rect.left)/rect.width*100));t.y=Math.min(92,Math.max(2,(e2.clientY-rect.top)/rect.height*100));
    const el=$(`.tbl[data-t="${id}"]`);if(el){el.style.left=t.x+'%';el.style.top=t.y+'%'}};
-  const up=()=>{document.removeEventListener('mousemove',move);document.removeEventListener('mouseup',up)};
-  document.addEventListener('mousemove',move);document.addEventListener('mouseup',up)})}
+  const up=()=>{document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up)};
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up)}})}
 $('#buildHall').onclick=()=>{if(Object.keys(seatOf).length&&!confirm('בניית אולם חדש תנקה את ההושבה הנוכחית. להמשיך?'))return;buildMix();seatOf={};renderSeat();toast(`נבנה אולם עם ${tables.length} שולחנות`)};
 $('#tAdd').onclick=()=>{const sh=TSHAPES.find(s=>s.id===$('#tShape').value)||TSHAPES[0];tables.push({id:++tid,n:tables.length+1,cap:+$('#tC').value||sh.cap,shape:sh.id});renderSeat()};
 $('#tShape').onchange=()=>{$('#tC').value=TSHAPES.find(s=>s.id===$('#tShape').value).cap};
@@ -3988,17 +3989,17 @@ $('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader(
   if(url)photos.push(url);renderGallery();toast('התמונה עלתה, תודה!');return}
  photos.push(img);renderGallery()};r.readAsDataURL(f)});e.target.value=''};
 function copyGalleryLink(){const url=galleryURL();
- navigator.clipboard?.writeText(url).then(()=>toast('הקישור הועתק - אותו קישור מקודד גם ב-QR שמעליו'),()=>toast('לא ניתן להעתיק במצב הדגמה הזה'))}
+ (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('הקישור הועתק - אותו קישור מקודד גם ב-QR שמעליו'),()=>toast('לא הצלחנו להעתיק. אפשר לסמן את הקישור ולהעתיק ידנית'))}
 
 /* ===== check-in ===== */
 function renderCheckin(){const q=($('#ciQ')?.value||'').trim();
  const ys=guests.filter(g=>g.status==='yes'&&(!q||g.name.includes(q)));
  const arrived=guests.filter(g=>g.arrived).reduce((s,g)=>s+g.count,0),totalYes=guests.filter(g=>g.status==='yes').reduce((s,g)=>s+g.count,0);
  $('#ciStats').textContent=`הגיעו ${arrived} מתוך ${totalYes} שאישרו הגעה`;
- $('#ciList').innerHTML=ys.map(g=>`<div class="box" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px"><span><b>${esc(g.name)}</b> <span class="side">· ${g.count} אורחים</span></span>${g.arrived?`<span style="color:var(--yes)">✓ הגיע ${ago(g.arrivedAt)}</span>`:`<button class="btn green sm" onclick="checkinGuest(${g.id})">סימון כהגיע</button>`}</div>`).join('')||'<p class="side">אין אורחים שאישרו הגעה עדיין</p>';
+ $('#ciList').innerHTML=ys.map(g=>`<div class="box" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px"><span><b>${esc(g.name)}</b> <span class="side">· ${g.count} אורחים</span></span>${g.arrived?`<span style="color:var(--yes)">✓ הגיע ${ago(g.arrivedAt)} <button class="gact" onclick="checkinGuest(${g.id})" aria-label="ביטול הסימון של ${esc(g.name)}">ביטול</button></span>`:`<button class="btn green sm" onclick="checkinGuest(${g.id})">סימון כהגיע</button>`}</div>`).join('')||'<p class="side">אין אורחים שאישרו הגעה עדיין</p>';
 }
 $('#ciQ').oninput=renderCheckin;
-function checkinGuest(id){const g=guests.find(x=>x.id===id);g.arrived=true;g.arrivedAt=Date.now();renderCheckin();toast(`${g.name} סומן כהגיע`)}
+function checkinGuest(id){const g=guests.find(x=>x.id===id);if(!g)return;g.arrived=!g.arrived;g.arrivedAt=Date.now();renderCheckin();toast(g.arrived?`${g.name} סומן כהגיע`:`הסימון של ${g.name} בוטל`)}
 
 /* ===== vendors ===== */
 const REG=['מרכז','שרון','שפלה','ירושלים','צפון','דרום'];
