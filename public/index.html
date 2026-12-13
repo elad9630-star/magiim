@@ -3421,7 +3421,7 @@ function fmtDate(d,opt){if(!d)return'';const x=new Date(d+'T12:00');return x.toL
 function intlPhone(p){p=String(p).replace(/\D/g,'');return p.startsWith('0')?'972'+p.slice(1):p}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400)}
 function ago(ts){if(!ts)return'';const h=Math.round((Date.now()-ts)/36e5);return h<1?'עכשיו':h<24?`לפני ${h} שע׳`:`לפני ${Math.round(h/24)} ימים`}
-const guestLink=g=>`https://magiim.co.il/i/${(g.id*7919).toString(36)}`;
+const guestLink=g=>`${location.origin}/e/${SLUG}/#guest`;
 
 /* ---------- invitation renderer ---------- */
 function ornament(t){
