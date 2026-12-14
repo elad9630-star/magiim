@@ -35,6 +35,15 @@
   .goal{height:8px;background:#eee;border-radius:5px;overflow:hidden;margin-top:10px}
   .goal i{display:block;height:100%;background:#1e7a3c}
   .goal.miss i{background:#c99b2e}
+  #evPanel{display:none;position:fixed;inset:0;background:rgba(43,36,32,.45);z-index:20;overflow:auto;padding:24px}
+  #evPanel.on{display:block}
+  #evPanel .card{background:#fff;border-radius:12px;max-width:980px;margin:0 auto;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.2)}
+  #evPanel .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 14px}
+  #evPanel .bar label{font-size:14px;display:flex;gap:4px;align-items:center}
+  button.ghost{background:#fff;color:#2b2420;border:1px solid #cfc3b3}
+  a.wa{display:inline-block;background:#1f7a3a;color:#fff;border-radius:8px;padding:5px 10px;text-decoration:none;font-size:13px;margin:2px}
+  a.wa.rem{background:#8a6a00}
+  .done{color:#1f7a3a;font-size:12px}
 </style>
 </head>
 <body>
@@ -53,6 +62,21 @@
   <div id="simOut"></div>
 </section>
 
+<div id="evPanel" role="dialog" aria-modal="true" aria-labelledby="evTitle"><div class="card">
+  <div class="top" style="margin-bottom:4px"><h2 id="evTitle"></h2><button class="ghost" onclick="closeEv()">סגירה</button></div>
+  <div class="sub" id="evSub" style="margin-bottom:6px"></div>
+  <div class="bar">
+    <button onclick="enterEv()">כניסה לדף הניהול של האירוע</button>
+    <span style="margin-inline-start:12px;color:#8a7f73;font-size:13px">תוספות בתשלום:</span>
+    <label><input type="checkbox" data-feat="seat"> הושבה</label>
+    <label><input type="checkbox" data-feat="gallery"> גלריה</label>
+    <label><input type="checkbox" data-feat="checkin"> צ׳ק-אין</label>
+    <span id="featNote" style="color:#8a7f73;font-size:12px"></span>
+  </div>
+  <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
+  <div id="evList"></div>
+</div></div>
+
 <section>
   <h2>לידים ואירועים (נתונים אמיתיים)</h2>
   <div id="out">טוען…</div>
@@ -65,7 +89,7 @@ async function load(){
   try{
     const r=await fetch('/api/admin/events');
     if(!r.ok){out.textContent='שגיאה בטעינה ('+r.status+')';return}
-    const {events,totals}=await r.json();
+    const {events,totals}=await r.json();EVENTS=events;
     const rank={pending:0,approved:1,closed:2,rejected:3};
     events.sort((a,b)=>(rank[a.status]??9)-(rank[b.status]??9));
     document.getElementById('kpis').innerHTML=`
@@ -101,10 +125,11 @@ async function load(){
 const ST={pending:['ממתין לאישור','#b26b00'],approved:['פעיל','#1f7a3a'],rejected:['נדחה','#a32020'],closed:['בוטל','#666']};
 function statusBadge(s){const x=ST[s]||[s,'#666'];return `<b style="color:${x[1]}">${x[0]}</b>`}
 function actions(e){const s=esc(e.slug),b=(st,t)=>`<button type="button" onclick="setStatus('${s}','${st}')" style="margin:2px;padding:4px 10px;cursor:pointer">${t}</button>`;
+  const op=`<button type="button" onclick="openEv('${s}')" style="margin:2px;padding:4px 10px;cursor:pointer;background:#1f7a3a">פתיחה ושליחה</button>`;
   const rl=`<button type="button" onclick="resetLink('${s}','${esc(String(e.ownerPhone||'').replace(/\D/g,''))}')" style="margin:2px;padding:4px 10px;cursor:pointer">קישור לאיפוס סיסמה</button>`;
-  if(e.status==='pending')return b('approved','אישור')+b('rejected','דחייה')+rl;
-  if(e.status==='approved')return b('closed','ביטול האירוע')+rl;
-  return b('approved','פתיחה מחדש')+rl}
+  if(e.status==='pending')return op+b('approved','אישור')+b('rejected','דחייה')+rl;
+  if(e.status==='approved')return op+b('closed','ביטול האירוע')+rl;
+  return op+b('approved','פתיחה מחדש')+rl}
 async function resetLink(slug,phone){
   if(!confirm('ליצור קישור חד-פעמי לבחירת סיסמה חדשה? הוא תקף 24 שעות. שלחו אותו רק לבעל האירוע.'))return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/reset-link',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:'{}'});
@@ -120,6 +145,45 @@ async function setStatus(slug,status){
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/status',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({status})});
   if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}
   load()}
+/* ---- one event: guest list, sending from the admin's own WhatsApp, paid add-ons ---- */
+let EVENTS=[],CUR=null;
+const TYPE_LABEL={wedding:'חתונה',bar:'בר מצווה',bat:'בת מצווה',brit:'ברית',zeved:'בריתה',henna:'חינה',engage:'אירוסין',birthday:'יום הולדת',corporate:'אירוע חברה',house:'חנוכת בית'};
+const intl=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('972'))p=p.slice(3);p=p.replace(/^0+/,'');return /^\d{8,9}$/.test(p)?'972'+p:''};
+const fdate=d=>{if(!d)return '';try{return new Date(d+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return ''}};
+const glink=g=>`${location.origin}/e/${encodeURIComponent(CUR.slug)}/${g.token?'?g='+encodeURIComponent(g.token):''}#guest`;
+function inviteText(g){const ev=CUR.ev;
+  if(ev.waText&&ev.waText.trim()){const t=ev.waText.split('{שם}').join(g.name);return t.includes('{קישור}')?t.split('{קישור}').join(glink(g)):t+'\n'+glink(g)}
+  const L=[`היי ${g.name} 👋`,'',String(ev.pre||'').trim(),`${ev.typeLabel||TYPE_LABEL[ev.type]||'אירוע'} של ${ev.hosts||''}`,fdate(ev.date)];
+  if(ev.time){const tl=ev.timeLabel==null?'קבלת פנים':ev.timeLabel;L.push((tl?tl+' ':'')+ev.time)}
+  if(ev.type==='wedding'&&/^\d{1,2}:\d{2}$/.test(ev.chuppah||''))L.push('חופה וקידושים '+ev.chuppah);
+  if(ev.venue)L.push(ev.venue+(ev.address?', '+ev.address:''));if(ev.note)L.push(ev.note);
+  L.push('','לאישור הגעה:',glink(g));return L.filter((x,i)=>x||L[i-1]).join('\n')}
+function remindText(g){const ev=CUR.ev;return `היי ${g.name} 👋\nרק מזכירים: ${ev.typeLabel||TYPE_LABEL[ev.type]||'האירוע'} של ${ev.hosts||''}${ev.date?' ב'+fdate(ev.date):''}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: ${glink(g)}`}
+async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/guests');if(!r.ok){alert('הטעינה נכשלה ('+r.status+')');return}
+  const d=await r.json();CUR={slug,e,ev:d.ev||{},guests:d.guests||[]};
+  document.getElementById('evTitle').textContent=(e.eventTitle||CUR.ev.hosts||slug);
+  document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שימו לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
+  document.querySelectorAll('[data-feat]').forEach(c=>{c.checked=(e.features||[]).includes(c.dataset.feat);c.onchange=saveFeat});
+  document.getElementById('featNote').textContent='(נאכף רק אחרי שמפעילים תשלומים, עכשיו הכל פתוח)';
+  document.getElementById('evFilter').onchange=renderEv;renderEv();document.getElementById('evPanel').classList.add('on')}
+function closeEv(){document.getElementById('evPanel').classList.remove('on');CUR=null;load()}
+function renderEv(){const f=document.getElementById('evFilter').value;
+  const L=CUR.guests.filter(g=>f==='all'||(f==='todo'?!g.invSent:g.status==='pending'));
+  document.getElementById('evCount').textContent=`${L.length} מתוך ${CUR.guests.length}`;
+  document.getElementById('evList').innerHTML=L.length?`<table><thead><tr><th>שם</th><th>טלפון</th><th>קבוצה</th><th>מצב</th><th>שליחה</th></tr></thead><tbody>${L.map(g=>{const ph=intl(g.phone);
+    const st=g.status==='yes'?`<span class="stat yes">מגיעים ${g.count||1}</span>`:g.status==='no'?'<span class="stat no">לא מגיעים</span>':'<span class="stat pend">לא ענו</span>';
+    return `<tr><td>${esc(g.name)}</td><td dir="ltr">${esc(g.phone)}</td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${g.reminded} תזכורות</span>`:''}</td>
+    <td>${ph?`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(inviteText(g))}" onclick="markSent(${g.id},'invite')">הזמנה</a>${g.status==='pending'?`<a class="wa rem" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(remindText(g))}" onclick="markSent(${g.id},'remind')">תזכורת</a>`:''}`:'<span style="color:#8a7f73">אין מספר תקין</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">אין מוזמנים בסינון הזה</div>'}
+async function markSent(id,kind){const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/sent',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({id,kind})});
+  if(r.ok){const d=await r.json();const g=CUR.guests.find(x=>x.id===id);if(g){g.invSent=d.invSent;g.reminded=d.reminded}setTimeout(renderEv,300)}}
+async function saveFeat(){const list=[...document.querySelectorAll('[data-feat]')].filter(c=>c.checked).map(c=>c.dataset.feat);
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/features',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({features:list})});
+  if(!r.ok){alert('השמירה נכשלה ('+r.status+')');return}CUR.e.features=list}
+async function enterEv(){if(!confirm('להיכנס לדף הניהול של האירוע הזה? (הכניסה מחליפה כניסה קודמת שלך כבעל אירוע בדפדפן הזה)'))return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/enter',{method:'POST',headers:{'x-admin-action':'1'}});
+  if(!r.ok){alert('הכניסה נכשלה ('+r.status+')');return}window.open('/e/'+encodeURIComponent(CUR.slug)+'/#dash','_blank')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CUR)closeEv()});
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
 /* revenue planning calculator - same assumptions/formula as the original sales-demo simulator */

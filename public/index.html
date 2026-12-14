@@ -356,8 +356,8 @@ td.num{font-family:var(--serif);font-size:18px}
 .seatwrap{display:grid;grid-template-columns:270px 1fr;gap:24px;padding-bottom:80px}
 .pool{background:var(--card);border:1px solid var(--line);padding:14px;max-height:680px;overflow:auto;position:sticky;top:20px}
 .stage{text-align:center;background:var(--ink);color:var(--paper);padding:8px;font-size:14px;letter-spacing:.3em;margin-bottom:14px}
-.hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;background:var(--paper2);padding:18px;border:1px solid var(--line)}
-.tbl{background:var(--card);border:1px solid var(--line);padding:12px;min-height:150px;position:relative}
+.hall{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;background:var(--paper2);padding:14px;border:1px solid var(--line);align-items:start}
+.tbl{background:var(--card);border:1px solid var(--line);padding:8px;min-height:96px;position:relative}
 .tlight{position:absolute;inset-inline-end:8px;top:8px;width:12px;height:12px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px rgba(0,0,0,.08)}
 .tbl.low .tlight{background:var(--ink)}
 .tbl.full .tlight{background:var(--yes);box-shadow:0 0 0 3px rgba(47,107,74,.22)}
@@ -366,15 +366,17 @@ td.num{font-family:var(--serif);font-size:18px}
 .tbl.over{background:#fbeeea}
 .tbl.over .cap{color:var(--no);font-weight:700}
 .tbl.full .cap{color:var(--yes);font-weight:700}
-.tbl .ring{width:58px;height:58px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;margin:0 auto 4px;font-family:var(--serif);font-size:22px}
+.tbl .ring{width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;margin:0 auto 2px;font-family:var(--serif);font-size:17px}
+.tbl .chipg{font-size:12px;padding:3px 6px;margin-bottom:3px}.tbl .shapen{font-size:11px;text-align:center;color:var(--mute)}
 .tbl .cap{text-align:center;font-size:13px;color:var(--mute);margin-bottom:8px}
 .tbl.full .ring{border-color:var(--yes);color:var(--yes)}.tbl.over .ring{border-color:var(--no);color:var(--no)}
 .shapen{text-align:center;font-size:11px;color:var(--mute);margin:-2px 0 6px}
-.tbl.shape-knights .ring{width:70px;height:70px;border-width:3px;font-size:26px}
+.tbl.shape-knights .ring{width:48px;height:48px;border-width:3px;font-size:19px}
 .tbl.shape-rect{border-radius:4px}.tbl.shape-rect .ring{border-radius:8px}
 .tbl.shape-imperial{border-color:var(--clay);border-width:2px}
-.hall.hall-img{position:relative;display:block;background-size:cover;background-position:center;min-height:480px;padding:0;border:1px solid var(--line)}
-.tbl.tblpin{position:absolute;width:132px;min-height:auto;transform:translate(-50%,-50%);box-shadow:0 10px 24px -8px rgba(0,0,0,.35);background:rgba(255,255,255,.94)}
+.hall.hall-img{position:relative;display:block;background-size:100% 100%;background-repeat:no-repeat;min-height:480px;padding:0;border:1px solid var(--line)}
+.tbl.tblpin{position:absolute;width:104px;min-height:auto;padding:5px;transform:translate(-50%,-50%);box-shadow:0 6px 16px -8px rgba(0,0,0,.35);background:rgba(255,255,255,.94);max-height:150px;overflow:auto}
+.tbl.tblpin .ring{width:30px;height:30px;font-size:14px}.tbl.tblpin .shapen{display:none}.tbl.tblpin .chipg{font-size:11px;padding:2px 5px}
 .tbl.tblpin .ring{cursor:grab}
 .drop{outline:2px dashed var(--clay);outline-offset:2px}
 .chipg{display:flex;justify-content:space-between;font-size:14px;padding:5px 8px;background:#fff;border:1px solid var(--line);margin-bottom:4px;cursor:grab}
@@ -929,7 +931,7 @@ body.hub-ok .help-bot{display:flex}
  <p><b>העדפות מנה:</b> העדפת מנה (למשל ללא גלוטן או טבעונית) מועברת לבעלי האירוע ולספק האוכל שלהם בלבד, לצורך הכנת המנה. אין צורך לפרט מצב רפואי.</p>
  <p><b>למה המידע משמש:</b> רק לניהול האירוע: ריכוז אישורי הגעה, הושבה, ספירת מנות ויצירת קשר בנוגע לאירוע. המידע לא נמכר, לא מועבר לצד שלישי לשיווק ולא משמש לפרסום. אין באתר כלי מעקב או פרסומות.</p>
  <p><b>איפה המידע נשמר:</b> בשרתים של ספקי אחסון בענן באיחוד האירופי (פרנקפורט), בחיבור מוצפן. אנחנו שומרים גם גיבוי מוצפן של הנתונים כדי שלא ילכו לאיבוד.</p>
- <p><b>מי מקבל את המידע:</b> בעלי האירוע, וספקי שירות הפועלים עבורנו: אחסון ושרתים (Supabase ו-Render, באיחוד האירופי) וטעינת גופנים (jsDelivr). הודעות הווטסאפ נשלחות מהטלפון של בעלי האירוע, לא מאיתנו.</p>
+ <p><b>מי מקבל את המידע:</b> בעלי האירוע, וספקי שירות הפועלים עבורנו: אחסון ושרתים (Supabase ו-Render, באיחוד האירופי) וטעינת גופנים (jsDelivr). צוות VANUE (מפעיל האתר) שולח בשם בעלי האירוע את ההזמנות והתזכורות בווטסאפ, ולשם כך יש לו גישה לרשימת המוזמנים של האירוע: שמות, טלפונים, קבוצות ותשובות. המידע משמש רק לשליחת ההודעות של אותו אירוע ולתמיכה בבעלי האירוע.</p>
  <p><b>עוגיות ואחסון בדפדפן:</b> לבעלי אירוע נשמרת עוגיית התחברות אחת, רק כדי שיישארו מחוברים. אצל האורחים נשמר בדפדפן קוד קצר שמאפשר לעדכן את התשובה. אין עוגיות פרסום.</p>
  <p><b>מחיקת מידע:</b> המידע נשמר כל עוד האירוע קיים באתר. בעלי האירוע יכולים למחוק בכל רגע מוזמן מהרשימה או תמונה מהגלריה, וגם למחוק את כל האירוע בכפתור "מחיקת האירוע" בדף הניהול. מחיקת האירוע מוחקת לצמיתות את ההזמנה, את פרטי האורחים ותשובותיהם, את התמונות ואת החשבון. עותקי גיבוי ישנים נמחקים מעצמם תוך כמה שבועות.</p>
  <p><b>זכויות ופניות:</b> כל אדם רשאי לבקש לעיין במידע עליו, לתקן אותו או למחוק אותו. אורחים יכולים לפנות לבעלי האירוע<span data-si-any hidden>, או אלינו</span><span data-si="email" hidden> במייל <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden>, טלפון: <a data-si-val style="color:inherit;text-decoration:underline"></a></span>. נשיב לבקשה תוך 30 יום. אפשר לפנות גם לרשות להגנת הפרטיות.</p>
@@ -956,7 +958,7 @@ body.hub-ok .help-bot{display:flex}
  <p><b>השירות:</b> "VANUE" מאפשר לבעלי אירוע ליצור הזמנה דיגיטלית, לאסוף אישורי הגעה, לסדר הושבה ולשתף גלריית תמונות.</p>
  <p><b>מחיר:</b> המחירים מופיעים בדף הבית. התשלום באתר עדיין לא פעיל, ולכן כרגע לא נגבה כסף ולא נשמרים פרטי כרטיס אשראי. לפני כל חיוב בעתיד יוצגו המחיר והתנאים, ואף אחד לא יחויב בלי אישור מפורש.</p>
  <p><b>ביטול:</b> אפשר להפסיק להשתמש בשירות בכל רגע, בלי דמי ביטול. כדי למחוק הכול, לחצו על "מחיקת האירוע" בדף הניהול. המחיקה סופית ולא ניתן לשחזר אחריה.</p>
- <p><b>הודעות וואטסאפ:</b> האתר לא שולח הודעות בעצמו. כל הודעה יוצאת מהטלפון של בעלי האירוע, בלחיצה שלהם. בעלי האירוע אחראים לשלוח רק לאנשים שהם מזמינים לאירוע, ולא לשלוח הודעות פרסומיות.</p>
+ <p><b>הודעות וואטסאפ:</b> את ההזמנות והתזכורות שולח צוות VANUE בשם בעלי האירוע, לאחר שהאירוע אושר. בעלי האירוע מאשרים שהם מזמינים את האנשים ברשימה ושמותר לפנות אליהם בעניין האירוע. ההודעות עוסקות באירוע בלבד, בלי תוכן פרסומי.</p>
  <p><b>אחריות בעלי האירוע:</b> על רשימת המוזמנים, על התוכן והתמונות שהם מעלים, ועל כך שיש להם רשות לשתף אותם.</p>
  <p><b>זמינות:</b> אנחנו עושים מאמץ שהאתר יעבוד תמיד ושהנתונים יגובו, אבל ייתכנו תקלות. מומלץ לשמור מדי פעם עותק של רשימת המוזמנים בכפתור "ייצוא לאקסל".</p>
  <p><b>פרטיות:</b> השימוש במידע מוסבר ב<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a>.</p>
@@ -1034,6 +1036,7 @@ body.hub-ok .help-bot{display:flex}
      <div class="field"><label>תאריך</label><input type="date" id="f-date"></div>
      <div class="field"><label>שעת קבלת פנים</label><input type="time" id="f-time"></div>
     </div>
+    <div class="row2" id="chuppahRow"><div class="field"><label>שעת חופה וקידושים <small>(לא חובה)</small></label><input type="time" id="f-chuppah"></div><div></div></div>
     <div class="row2">
      <div class="field"><label>שם המקום</label><input id="f-venue"></div>
      <div class="field"><label>כתובת (לווייז וליומן)</label><input id="f-address"></div>
@@ -1053,8 +1056,8 @@ body.hub-ok .help-bot{display:flex}
     <div id="palWrap"><div class="label2">צבעים</div><div class="pals" id="pals"></div></div>
    </div>
    <div class="panel" data-p="3">
-    <h2>מוזמנים ואפשרויות</h2><p class="sub">הדביקו רשימה מהאקסל או מאנשי הקשר: שורה לכל מוזמן, בפורמט שם, טלפון. כל מוזמן ימלא בעצמו כמה אנשים מגיעים.</p>
-    <div class="field"><label>רשימת מוזמנים</label><textarea id="f-guests" rows="7" placeholder="דודה רחל, 0521234567"></textarea></div>
+    <h2>מוזמנים ואפשרויות</h2><p class="sub">הדביקו רשימה מהאקסל או מאנשי הקשר: שורה לכל מוזמן, בפורמט שם, טלפון, קבוצה (הקבוצה לא חובה, למשל: משפחת הכלה). כל מוזמן ימלא בעצמו כמה אנשים מגיעים.</p>
+    <div class="field"><label>רשימת מוזמנים</label><textarea id="f-guests" rows="7" placeholder="דודה רחל, 0521234567, משפחת הכלה"></textarea></div>
     <div class="toggle"><div><b>כפתור הוספה ליומן</b><p>גוגל, אפל ואאוטלוק</p></div><button class="sw" data-k="calendar"></button></div>
     <div class="toggle"><div><b>ניווט בווייז</b><p>לפי הכתובת שהזנתם</p></div><button class="sw" data-k="waze"></button></div>
     <div class="toggle"><div><b>בחירת סוג מנה</b><p>רגילה, צמחונית, טבעונית, ללא גלוטן, ילדים או בקשה מיוחדת</p></div><button class="sw" data-k="meals"></button></div>
@@ -1070,7 +1073,7 @@ body.hub-ok .help-bot{display:flex}
        <button class="chip" data-v="custom">תמונה משלי</button>
       </div>
       <input type="file" id="upWa" accept="image/*" hidden>
-      <div class="field"><label>טקסט ההודעה ({שם} יוחלף בשם המוזמן)</label><textarea id="f-waText" rows="6"></textarea></div>
+      <div class="field"><label>טקסט ההודעה שנשלח בשמכם בווטסאפ ({שם} יוחלף בשם המוזמן)</label><textarea id="f-waText" rows="6"></textarea></div>
       <p class="fine" style="margin-top:0">הקישור האישי של כל מוזמן מתווסף אוטומטית בסוף ההודעה.</p>
      </div>
      <div class="phone mini"><div class="screen">
@@ -1116,18 +1119,15 @@ body.hub-ok .help-bot{display:flex}
   <div>
    <div class="tools">
     <div class="chips" id="chips"></div>
-    <div style="display:flex;gap:8px"><input class="search" id="q" placeholder="חיפוש שם או טלפון" aria-label="חיפוש מוזמן לפי שם או טלפון"><button class="btn sm" onclick="addGuest()">+ מוזמן</button></div>
+    <div style="display:flex;gap:8px"><input class="search" id="q" placeholder="חיפוש שם או טלפון" aria-label="חיפוש מוזמן לפי שם או טלפון"><select class="search" id="qGroup" aria-label="סינון לפי קבוצה" style="max-width:170px"></select><button class="btn sm" onclick="addGuest()">+ מוזמן</button></div>
    </div>
-   <table><thead><tr><th>שם</th><th class="hide-m">טלפון</th><th class="hide-m">צד</th><th>מגיעים</th><th class="hide-m">מנות</th><th>סטטוס</th><th class="hide-m">תזכורות</th><th></th></tr></thead><tbody id="tbody"></tbody></table>
+   <table><thead><tr><th>שם</th><th class="hide-m">טלפון</th><th class="hide-m">קבוצה</th><th>מגיעים</th><th class="hide-m">מנות</th><th>סטטוס</th><th class="hide-m">תזכורות</th><th></th></tr></thead><tbody id="tbody"></tbody></table>
   </div>
   <div class="aside">
    <div class="box"><p>עד האירוע</p><div class="countdown" id="cd"></div><p id="cdDate"></p></div>
    <div class="box"><h3>מנות לקייטרינג</h3><div id="mealBox"></div><p id="mealNotes" style="margin:8px 0 12px"></p><button class="btn ghost sm" onclick="exportMeals()">הורדת רשימת מנות</button></div>
-   <div class="box"><h3>שליחת הזמנות</h3><p id="inviteTxt" style="margin-bottom:14px"></p><button class="btn green" style="width:100%;justify-content:center" onclick="openInvite()">שליחת הזמנות</button></div>
-   <div class="box"><h3>תזכורת לממתינים</h3><p id="pendTxt" style="margin-bottom:14px"></p><button class="btn green" style="width:100%;justify-content:center" onclick="openRemind()">שליחת תזכורת</button></div>
-   <div class="box"><h3>שיחות קוליות אוטומטיות (בקרוב)</h3><p id="callsTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="runCalls()">הפעלת סבב שיחות</button></div>
-   <div class="box"><h3>Save the Date</h3><p id="stdTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="sendSaveDate()" id="stdBtn"></button></div>
-   <div class="box"><h3>הודעת תודה אחרי האירוע</h3><p id="thanksTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="sendThanks()" id="thanksBtn"></button></div>
+   <div class="box"><h3>שליחת ההזמנות בווטסאפ</h3><p id="inviteTxt" style="margin-bottom:8px"></p><p id="pendTxt" class="side"></p></div>
+   <div hidden><p id="callsTxt"></p><p id="stdTxt"></p><button id="stdBtn"></button><p id="thanksTxt"></p><button id="thanksBtn"></button></div>
    <div class="box"><h3>גלריית תמונות ◆ צ׳ק-אין</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע, ובכניסה מסמנים במהירות מי כבר הגיע.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button> <button class="btn ghost sm" onclick="go('checkin')">צ׳ק-אין בכניסה</button></div>
    <div class="box"><h3>שדרוגים נוספים</h3><p style="margin-bottom:12px">הושבה חכמה ומספר שולחן ביום האירוע.</p><button class="btn ghost sm" onclick="go('seat')">סידורי הושבה</button> <button class="btn ghost sm" onclick="go('pricing')">כל התוספות</button></div>
    <div class="box"><h3>אחרונים שענו</h3><div id="recent" style="font-size:15px"></div></div>
@@ -3826,9 +3826,10 @@ function tk(e,k){const s=clampN((e.ts||{})[k]||100,40,200),o=(e.off||{})[k]||{},
 function invHid(e,k){return !!(e.hide||{})[k]}
 function parentsHTML(e){const P=e.parents||{},a=P.r||{},b=P.l||{};if(!(String(a.n||'').trim()||String(b.n||'').trim()))return '';
  const col=c=>`<div><b>${esc(c.t||'')}</b><span>${esc(c.n||'')}</span></div>`;return `<div class="inv-parents"${tk(e,'parents')}>${col(a)}${col(b)}</div>`}
+const chupOf=e=>e.type==='wedding'&&/^\d{1,2}:\d{2}$/.test(e.chuppah||'')?e.chuppah:'';
 function invBody(e,ty){const h=k=>invHid(e,k),tl=e.timeLabel==null?'קבלת פנים':e.timeLabel;
  return `${h('pre')?'':`<div class="inv-pre"${tk(e,'pre')}>${esc(e.pre)}</div>`}${h('names')?'':`<div class="inv-names"${tk(e,'names')}>${esc(e.hosts)}</div>`}${h('type')?'':`<div class="inv-type"${tk(e,'type')}>${esc(e.typeLabel||ty.label)}</div>`}${h('parents')?'':parentsHTML(e)}<div class="inv-rule"></div>
- ${h('date')?'':`<div class="inv-date"${tk(e,'date')}>${fmtDate(e.date)}</div>`}${h('time')||!e.time?'':`<div class="inv-time"${tk(e,'time')}>${esc((tl?tl+' ':'')+e.time)}</div>`}${h('venue')?'':`<div class="inv-venue"${tk(e,'venue')}>${esc(e.venue)}</div>`}${h('addr')?'':`<div class="inv-addr"${tk(e,'addr')}>${esc(e.address)}</div>`}${e.note&&!h('note')?`<div class="inv-note"${tk(e,'note')}>${esc(e.note)}</div>`:''}`}
+ ${h('date')?'':`<div class="inv-date"${tk(e,'date')}>${fmtDate(e.date)}</div>`}${h('time')||!(e.time||chupOf(e))?'':`<div class="inv-time"${tk(e,'time')}>${e.time?esc((tl?tl+' ':'')+e.time):''}${e.time&&chupOf(e)?'<br>':''}${chupOf(e)?esc('חופה וקידושים '+chupOf(e)):''}</div>`}${h('venue')?'':`<div class="inv-venue"${tk(e,'venue')}>${esc(e.venue)}</div>`}${h('addr')?'':`<div class="inv-addr"${tk(e,'addr')}>${esc(e.address)}</div>`}${e.note&&!h('note')?`<div class="inv-note"${tk(e,'note')}>${esc(e.note)}</div>`:''}`}
 function textHTML(e,ty){return invBody(e,ty)}
 function inviteHTML(e){
  const D=dById(e.design),f=fontOf(e.font),ty=TYPES.find(t=>t.id===e.type);
@@ -3866,6 +3867,8 @@ let _navV=null;
 function go(v,pop){
  if(HIDDEN_VIEWS.has(v))v=SLUG==='demo'?'landing':'dash';
  if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
+ /* a paid add-on opens only if this event has it (the server checks it too) */
+ if(FEATURE_OF[v]&&!canUse(FEATURE_OF[v])){toast('התוספת הזו לא כלולה באירוע שלכם');v=IS_OWNER?'pricing':'guest'}
  /* the browser's Back button returns to the previous page of the site instead of leaving it */
  if(!pop&&v!==_navV){try{if(_navV===null)history.replaceState({v},'');else history.pushState({v},'')}catch(e){}}_navV=v;
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -3921,7 +3924,8 @@ function renderBuilder(){
  $('#nextBtn').textContent=step===4?(IS_OWNER&&SLUG!=='demo'?'שמירת השינויים':'יצירת האירוע ←'):'הבא';
  $('#types').innerHTML=TYPES.map(t=>`<button class="type ${t.id===ev.type?'on':''}" data-t="${t.id}"><b>${t.label}</b><span>${t.d}</span></button>`).join('');
  $$('#types .type').forEach(b=>b.onclick=()=>{const t=TYPES.find(x=>x.id===b.dataset.t);const pv=TYPES.find(x=>x.id===ev.type)||{};Object.assign(ev,{type:t.id,pre:(!ev.pre||ev.pre===pv.pre)?t.pre:ev.pre,hosts:(!ev.hosts||ev.hosts===pv.hosts)?t.hosts:ev.hosts});renderBuilder()});
- ['pre','hosts','date','time','venue','address','note','deadline','typeLabel'].forEach(k=>{const el=$('#f-'+k);el.value=ev[k]??'';el.oninput=()=>{ev[k]=el.value;updPreview()}});
+ $('#chuppahRow').style.display=ev.type==='wedding'?'':'none';
+ ['pre','hosts','date','time','chuppah','venue','address','note','deadline','typeLabel'].forEach(k=>{const el=$('#f-'+k);el.value=ev[k]??'';el.oninput=()=>{ev[k]=el.value;updPreview()}});
  {const ty=TYPES.find(t=>t.id===ev.type)||TYPES[0];$('#f-typeLabel').placeholder=ty.label;const tl=$('#f-timeLabel');tl.value=ev.timeLabel==null?'קבלת פנים':ev.timeLabel;tl.oninput=()=>{ev.timeLabel=tl.value;updPreview()}}
  {const isW=['wedding','engage','henna'].includes(ev.type);if(!ev.parents)ev.parents={r:{t:isW?'הורי הכלה':'',n:''},l:{t:isW?'הורי החתן':'',n:''}};
   [['prt','r','t'],['prn','r','n'],['plt','l','t'],['pln','l','n']].forEach(([id,side,f])=>{const el=$('#f-'+id);ev.parents[side]=ev.parents[side]||{t:'',n:''};el.value=ev.parents[side][f]||'';el.oninput=()=>{ev.parents[side][f]=el.value;updPreview()}})}
@@ -3942,7 +3946,7 @@ function renderBuilder(){
  $$('#fonts .font').forEach(b=>b.onclick=()=>{ev.font=b.dataset.f;renderBuilder()});
  $('#pals').innerHTML=PALS.map((p,i)=>`<button class="pal ${i===ev.palette?'on':''}" data-i="${i}"><i style="background:${p.bg}"></i><i style="background:${p.ac}"></i><i style="background:${p.ink}"></i>${p.n}</button>`).join('');
  $$('#pals .pal').forEach(b=>b.onclick=()=>{ev.palette=+b.dataset.i;renderBuilder()});
- if(!_gDirty)$('#f-guests').value=guests.map(g=>`${gClean(g.name)}, ${g.phone||''}`).join('\n');
+ if(!_gDirty)$('#f-guests').value=guests.map(g=>`${gClean(g.name)}, ${g.phone||''}${(g.group||'').trim()?', '+gClean(g.group):''}`).join('\n');
  $$('.sw[data-k]').forEach(s=>{s.classList.toggle('on',!!ev[s.dataset.k]);s.onclick=()=>{ev[s.dataset.k]=!ev[s.dataset.k];s.classList.toggle('on')}});
  updPreview();
 }
@@ -3983,7 +3987,7 @@ const gClean=s=>String(s||'').replace(/[,\t\r\n]+/g,' ').trim();var _gDirty=fals
 $('#nextBtn').onclick=()=>{if(step<4){step++;renderBuilder();return}
  if(_gDirty){const lines=$('#f-guests').value.split('\n').map(l=>l.trim()).filter(Boolean);
  const gKey=(n,p)=>intlPhone(p)||('n:'+gClean(n));const old={},byN={};guests.forEach(g=>{(byN[gClean(g.name)]=byN[gClean(g.name)]||[]).push(g)});guests.forEach(g=>{const k=gKey(g.name,g.phone);(old[k]=old[k]||[]).push(g)});const used=new Set();
- guests=lines.map(l=>{const [n,p,c]=l.split(/[,\t]/).map(s=>(s||'').trim());const hit=[...(old[gKey(n,p)]||[]),...(byN[gClean(n)]||[])].find(x=>!used.has(x));if(hit){used.add(hit);if(p&&p!==hit.phone)hit.phone=p;if(n&&n!==gClean(hit.name))hit.name=n;if(+c)hit.invited=+c;return hit}return G(n||'ללא שם',p||'',' ',+c||1,'pending')});_gDirty=false}
+ guests=lines.map(l=>{const [n,p,c]=l.split(/[,\t]/).map(s=>(s||'').trim());const hit=[...(old[gKey(n,p)]||[]),...(byN[gClean(n)]||[])].find(x=>!used.has(x));const grp=c&&!/^\d+$/.test(c)?c.slice(0,60):'';if(hit){used.add(hit);if(p&&p!==hit.phone)hit.phone=p;if(n&&n!==gClean(hit.name))hit.name=n;if(grp)hit.group=grp;else if(!c)hit.group='';return hit}const ng=G(n||'ללא שם',p||'',' ',1,'pending');if(grp)ng.group=grp;return ng});_gDirty=false}
  toast(IS_OWNER&&SLUG!=='demo'?'השינויים נשמרו':'האירוע נוצר. ההזמנות מוכנות לשליחה');go('dash')};
 
 /* ---------- guest page ---------- */
@@ -4084,8 +4088,8 @@ function renderDash(){
  const days=ev.date?Math.round((new Date(ev.date+'T00:00')-new Date().setHours(0,0,0,0))/864e5):NaN;
  $('#cd').textContent=isNaN(days)?'—':days>0?days:days===0?'היום':'עבר';$('#cdDate').textContent=days>0?'ימים · '+fmtDate(ev.date,{day:'numeric',month:'long'}):'';
  const noInv=guests.filter(g=>!g.invSent).length;
- $('#inviteTxt').textContent=noInv?`${noInv} מוזמנים עדיין לא קיבלו הזמנה.`:'לכולם נשלחה הזמנה.';
- $('#pendTxt').textContent=s.pend?`${s.pend} מוזמנים עוד לא ענו. אפשר לשלוח להם תזכורת עדינה.`:'כולם כבר ענו. אין צורך בתזכורת.';
+ $('#inviteTxt').textContent=`את ההזמנות והתזכורות שולח צוות VANUE בשבילכם, אחרי שהאירוע מאושר. נשלחו ${guests.length-noInv} מתוך ${guests.length} הזמנות.`;
+ $('#pendTxt').textContent=s.pend?`${s.pend} מוזמנים עוד לא ענו. אנחנו נשלח להם תזכורת לקראת האירוע.`:'כולם כבר ענו.';
  const pendCalls=guests.filter(g=>g.status==='pending'&&!g.calledAt).length;
  $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא ענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כל המוזמנים כבר ענו, בהודעה או בשיחה.';
  $('#stdTxt').textContent=ev.stdSentAt?`נשלח לכל המוזמנים ב-${new Date(ev.stdSentAt).toLocaleDateString('he-IL')}.`:'הודעה קצרה וחגיגית שיוצאת לפני ההזמנה הרשמית, כדי שישריינו תאריך.';
@@ -4096,14 +4100,24 @@ function renderDash(){
  else{$('#thanksBtn').disabled=false;$('#thanksTxt').textContent=ev.thanksSentAt?`נשלח ל-${s.yesG} אורחים שהגיעו ב-${new Date(ev.thanksSentAt).toLocaleDateString('he-IL')}.`:`האירוע עבר - אפשר לשלוח תודה עם תמונה ל-${s.yesG} שהגיעו.`;$('#thanksBtn').textContent=ev.thanksSentAt?'שליחה חוזרת':'שליחת הודעת תודה'}
  $('#recent').innerHTML=guests.filter(g=>g.at&&g.status!=='pending').sort((a,b)=>b.at-a.at).slice(0,5).map(g=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(g.name)} <span style="color:${g.status==='yes'?'var(--yes)':'var(--no)'}">${g.status==='yes'?'· '+g.count:'· לא'}</span>${g.msg?`<br><small style="color:var(--mute)">״${esc(g.msg)}״</small>`:''}</span><span class="side">${ago(g.at)}</span></div>`).join('')||'<p>התשובות הראשונות יופיעו כאן</p>';
 }
-$('#q').oninput=renderRows;
+$('#q').oninput=renderRows;$('#qGroup').onchange=renderRows;
+/* guest groups (bride's family, army friends...): set per guest, used for filtering, seating and Excel */
+const groupsInUse=()=>[...new Set(guests.map(g=>(g.group||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'he'));
+function askGroup(cur){const ex=groupsInUse();const v=prompt('קבוצה (לא חובה). למשל: משפחת הכלה, חברים מהצבא'+(ex.length?'\nקבוצות קיימות: '+ex.join(', '):''),cur||'');return v===null?null:gClean(v).slice(0,60)}
+function renameGroup(){const ex=groupsInUse();if(!ex.length){toast('עוד אין קבוצות. מוסיפים קבוצה בעריכת מוזמן (✎)');return}
+ const from=gClean(prompt('איזו קבוצה לשנות?\n'+ex.join(', '),$('#qGroup').value||ex[0])||'');if(!from)return;if(!ex.includes(from)){toast('אין קבוצה בשם הזה');return}
+ const to=prompt('השם החדש של הקבוצה "'+from+'" (ריק = להסיר את הקבוצה מכולם)',from);if(to===null)return;const t2=gClean(to).slice(0,60);
+ guests.forEach(g=>{if((g.group||'').trim()===from)g.group=t2});if($('#qGroup').value===from)$('#qGroup').value=t2;renderDash();toast(t2?'שם הקבוצה עודכן':'הקבוצה הוסרה')}
 function renderRows(){const q=$('#q').value.trim();
- const rows=guests.filter(g=>(filter==='all'||g.status===filter)&&(!q||g.name.includes(q)||g.phone.includes(q)));
- $('#tbody').innerHTML=rows.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td class="hide-m">${esc(g.phone)}</td><td class="hide-m side">${esc(g.side)}</td>
+ {const sel=$('#qGroup'),cur=sel.value,ex=groupsInUse();sel.innerHTML=`<option value="">כל הקבוצות</option>${ex.map(x=>`<option ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}<option value="__none" ${cur==='__none'?'selected':''}>בלי קבוצה</option><option value="__rename">שינוי שם קבוצה…</option>`;if(cur&&cur!=='__none'&&!ex.includes(cur))sel.value='';
+  if(sel.value==='__rename'){sel.value='';setTimeout(renameGroup,0)}}
+ const gq=$('#qGroup').value;
+ const rows=guests.filter(g=>(filter==='all'||g.status===filter)&&(!q||g.name.includes(q)||g.phone.includes(q))&&(!gq||(gq==='__none'?!(g.group||'').trim():(g.group||'').trim()===gq)));
+ $('#tbody').innerHTML=rows.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td class="hide-m">${esc(g.phone)}</td><td class="hide-m side">${esc(g.group||'')}</td>
   <td class="num">${g.status==='yes'?g.count:'–'}</td><td class="hide-m side">${mealSum(g)}</td>
   <td><select class="st ${g.status}" data-id="${g.id}">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===g.status?'selected':''}>${l}</option>`).join('')}</select></td>
   <td class="hide-m side">${g.reminded?g.reminded+' נשלחו':'–'}</td>
-  <td>${intlPhone(g.phone)?`<a class="wa" target="_blank" href="https://wa.me/${intlPhone(g.phone)}?text=${encodeURIComponent(`היי ${g.name}, `+guestLink(g))}">ווטסאפ</a> `:''}<button class="gact" data-ed="${g.id}" aria-label="עריכת ${esc(g.name)}" title="עריכה">✎</button><button class="gact" data-dl="${g.id}" aria-label="מחיקת ${esc(g.name)}" title="מחיקה">✕</button></td></tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--mute);padding:30px">${guests.length?'אין תוצאות':'הרשימה עוד ריקה. מוסיפים את המוזמן הראשון בכפתור "+ מוזמן"'}</td></tr>`;
+  <td><button class="gact" data-ed="${g.id}" aria-label="עריכת ${esc(g.name)}" title="עריכה">✎</button><button class="gact" data-dl="${g.id}" aria-label="מחיקת ${esc(g.name)}" title="מחיקה">✕</button></td></tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--mute);padding:30px">${guests.length?'אין תוצאות':'הרשימה עוד ריקה. מוסיפים את המוזמן הראשון בכפתור "+ מוזמן"'}</td></tr>`;
  $$('#tbody .st').forEach(s=>s.onchange=()=>{const g=guests.find(x=>x.id===+s.dataset.id);g.status=s.value;g.count=s.value==='yes'?(g.count||1):0;
   if(s.value==='yes'){const c=prompt('כמה אנשים מגיעים?',g.count);if(c!==null&&+c>0)g.count=Math.min(30,Math.round(+c))}g.at=Date.now();renderDash();toast('הסטטוס עודכן')});
  $$('#tbody [data-ed]').forEach(b=>b.onclick=()=>editGuest(+b.dataset.ed));
@@ -4112,15 +4126,16 @@ function renderRows(){const q=$('#q').value.trim();
 function editGuest(id){const g=guests.find(x=>x.id===id);if(!g)return;
  const n=prompt('שם המוזמן',g.name);if(n===null)return;const nn=n.trim();if(!nn){toast('השם לא יכול להיות ריק');return}
  const p=prompt('טלפון (לא חובה)',g.phone||'');if(p===null)return;
- g.name=nn.slice(0,80);g.phone=p.trim().slice(0,30);
+ const gr=askGroup(g.group);if(gr===null)return;
+ g.name=nn.slice(0,80);g.phone=p.trim().slice(0,30);g.group=gr;
  if(g.status==='yes'){const c=prompt('כמה אנשים מגיעים?',g.count||1);if(c!==null&&+c>0){g.count=Math.min(30,Math.round(+c));g.at=Date.now()}}
  renderDash();toast('הפרטים עודכנו')}
 function delGuest(id){const g=guests.find(x=>x.id===id);if(!g)return;
  if(!confirm(`למחוק את ${g.name} מרשימת המוזמנים?`))return;
  guests.splice(guests.indexOf(g),1);delete seatOf[id];renderDash();toast('המוזמן נמחק')}
 function addGuest(){const n=(prompt('שם המוזמן')||'').trim();if(!n)return;const p=(prompt('טלפון (לא חובה)')||'').trim();
- guests.push(G(n,p,' ',1,'pending'));renderDash()}
-function exportCSV(){const rows=[['שם','טלפון','צד','מגיעים','סטטוס','תזכורות','מנות']].concat(guests.map(g=>[g.name,g.phone?'\u200E'+g.phone:'',g.side,g.status==='yes'?g.count:0,ST[g.status],g.reminded,plainTxt(mealSum(g))]));
+ const gr=askGroup($('#qGroup')&&!$('#qGroup').value.startsWith('__')?$('#qGroup').value:'');const g=G(n,p,' ',1,'pending');if(gr)g.group=gr;guests.push(g);renderDash()}
+function exportCSV(){const rows=[['שם','טלפון','קבוצה','מגיעים','סטטוס','תזכורות','מנות']].concat(guests.map(g=>[g.name,g.phone?'\u200E'+g.phone:'',g.group||'',g.status==='yes'?g.count:0,ST[g.status],g.reminded,plainTxt(mealSum(g))]));
  const yes=guests.filter(g=>g.status==='yes'),c=mealTotals(),num=x=>+x||0;
  rows.push([],['סיכום'],['הזמנות ברשימה',guests.length],
   ['הזמנות שאישרו',yes.length],['מגיעים (אנשים)',yes.reduce((t,g)=>t+num(g.count),0)],
@@ -4146,6 +4161,7 @@ function inviteMessageText(g){
  if(ev.waText&&ev.waText.trim()){const t=ev.waText.replace(/\{שם\}/g,g.name);return t.includes('{קישור}')?t.split('{קישור}').join(guestLink(g)):t+'\n'+guestLink(g)}
  const lines=[`היי ${g.name} 👋`,``,`${ev.pre||''}`.trim(),`${ev.typeLabel||typeOf().label} של ${ev.hosts}`,`${fmtDate(ev.date)}`];
  if(ev.time){const tl=ev.timeLabel==null?'קבלת פנים':ev.timeLabel;lines.push((tl?tl+' ':'')+ev.time)}
+ if(chupOf(ev))lines.push('חופה וקידושים '+chupOf(ev));
  if(ev.venue)lines.push(ev.venue+(ev.address?', '+ev.address:''));
  if(ev.note)lines.push(ev.note);
  lines.push(``,`לאישור הגעה:`,guestLink(g));
@@ -4195,7 +4211,8 @@ function renderDesignReqs(){
 function markDesignDelivered(id){const r=designReqs.find(x=>x.id===id);r.status='delivered';r.deliveredAt=Date.now();renderDesignReqs();toast(`הבקשה של ${r.client} סומנה כנמסרה`)}
 /* ===== v3: groups + more sample guests ===== */
 const GROUPS=[['משפחת הכלה','כלה','#a86468'],['משפחת החתן','חתן','#3d7d8c'],['חברים מהצבא','חתן','#6d7a4f'],['חברות מהתיכון','כלה','#d9a44a'],['עבודה של הכלה','כלה','#8a80a6'],['עבודה של החתן','חתן','#b2552d'],['שכנים','כלה','#5e4e40'],['חברים מהאוניברסיטה','חתן','#2f6b4a']];
-const gcol=n=>(GROUPS.find(x=>x[0]===n)||[0,0,'#999'])[2];
+const GPAL=['#a86468','#3d7d8c','#6d7a4f','#d9a44a','#8a80a6','#b2552d','#5e4e40','#2f6b4a','#c27b5a','#4f6d9a','#9a6b8f','#7a8c3a'];
+const gcol=n=>{const k=GROUPS.find(x=>x[0]===n);if(k)return k[2];if(!n)return '#999';let h=0;for(const ch of String(n))h=(h*31+ch.charCodeAt(0))>>>0;return GPAL[h%GPAL.length]};
 (()=>{const R=rng(42),F=['אבי','מירב','יוסי','נועה','דני','שירן','רון','טל','גיל','הילה','עידו','מאיה','אלון','ליאור','קרן','אסף','רותם','עומר','דנה','שי','ענבל','אורן','מור','יובל','חן','איתמר','שקד','נדב'],L=['כהן','לוי','מזרחי','פרץ','ביטון','אברהם','פרידמן','אזולאי','דהן','אוחיון','גבאי','שפירא','חדד','מלכה','סויסה'],pk=a=>a[Math.floor(R()*a.length)];
  guests.forEach((g,i)=>{const o=GROUPS.filter(x=>x[1]===g.side);g.group=(o[i%o.length]||GROUPS[0])[0]});
  for(let i=0;i<46;i++){const gr=pk(GROUPS),fam=R()<.35,inv=fam?2+Math.floor(R()*3):1+Math.floor(R()*2),r=R(),st=r<.66?'yes':r<.84?'pending':'no';
@@ -4226,7 +4243,7 @@ function buildMix(){tables=[];tid=0;
   for(let i=0;i<qty;i++)tables.push({id:++tid,n:tables.length+1,cap:sh.cap,shape:sh.id})})}
 const yesG=()=>guests.filter(g=>g.status==='yes'&&g.count>0);
 const used=t=>yesG().reduce((s,g)=>s+(seatOf[g.id]===t.id?g.count:0),0),free=t=>t.cap-used(t);
-function autoSeat(){seatOf={};const by={};guests.forEach(g=>{if(!g.group)g.group=(g.side||'').trim()||'אורחים'});yesG().forEach(g=>(by[g.group]=by[g.group]||[]).push(g));
+function autoSeat(){seatOf={};const by={};yesG().forEach(g=>{const k=(g.group||'').trim()||'אורחים';(by[k]=by[k]||[]).push(g)});
  Object.values(by).sort((a,b)=>b.reduce((s,g)=>s+g.count,0)-a.reduce((s,g)=>s+g.count,0)).forEach(list=>{
   const tot=list.reduce((s,g)=>s+g.count,0),fit=tables.filter(t=>free(t)>=tot).sort((a,b)=>free(a)-free(b))[0];
   if(fit){list.forEach(g=>seatOf[g.id]=fit.id);return}
@@ -4242,10 +4259,12 @@ function renderSeat(){if(!tables.length)buildMix();
  const ys=yesG(),ok=g=>tables.some(t=>t.id===seatOf[g.id]),un=ys.filter(g=>!ok(g)),tot=ys.reduce((s,g)=>s+g.count,0),st=ys.reduce((s,g)=>s+(ok(g)?g.count:0),0);
  $('#seatStats').textContent=`${st} מתוך ${tot} מגיעים הושבו · ${tables.length} שולחנות · ${tables.reduce((s,t)=>s+t.cap,0)} מקומות`;
  $('#pool').innerHTML=`<div class="label2">ממתינים להושבה · ${tot-st}</div>`+(un.map(chipG).join('')||'<p class="side">כולם הושבו</p>');
- $('#legend').innerHTML=GROUPS.map(x=>`<span><i class="gtag" style="background:${x[2]}"></i>${x[0]}</span>`).join('');
+ $('#legend').innerHTML=(SLUG==='demo'?GROUPS.map(x=>x[0]):groupsInUse()).map(x=>`<span><i class="gtag" style="background:${gcol(x)}"></i>${esc(x)}</span>`).join('');
  $('#hall').classList.toggle('hall-img',!!ev.hallImg);
  $('#hall').style.backgroundImage=ev.hallImg?`url(${ev.hallImg})`:'';
- if(ev.hallImg)tables.forEach((t,i)=>{if(t.x==null){t.x=10+(i%4)*25;t.y=15+Math.floor(i/4)*28}});
+ if(ev.hallImg){const cols=Math.max(4,Math.ceil(Math.sqrt(tables.length*1.6))),rows=Math.ceil(tables.length/cols);
+  $('#hall').style.minHeight=Math.max(480,rows*125)+'px';
+  tables.forEach((t,i)=>{if(t.x==null){t.x=6+(i%cols)*(88/Math.max(1,cols-1));t.y=8+Math.floor(i/cols)*(84/Math.max(1,rows-1||1))}})}else $('#hall').style.minHeight='';
  $('#hall').innerHTML=tables.map(tileHTML).join('');
  $$('#v-seat [draggable]').forEach(e=>e.ondragstart=e2=>e2.dataTransfer.setData('text',e.dataset.g));
  $$('#hall .tbl,#pool').forEach(z=>{z.ondragover=e=>{e.preventDefault();z.classList.add('drop')};z.ondragleave=()=>z.classList.remove('drop');
@@ -4435,7 +4454,8 @@ function applySnapshot(d){
  if(d.cart){cart.clear();d.cart.forEach(x=>cart.add(x))}
  if(d.tier)tier=d.tier;
 }
-let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null;let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
+let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null,FEATURES=null;
+const FEATURE_OF={seat:'seat',gallery:'gallery',checkin:'checkin'};const canUse=f=>SLUG==='demo'||!FEATURES||FEATURES.includes(f);let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
 const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
 let _saveWarnAt=0;function saveFailed(st){if(Date.now()-_saveWarnAt<60000)return;_saveWarnAt=Date.now();toast(st===401?'פג תוקף ההתחברות. התחברו מחדש כדי שהשינויים יישמרו':st===413?'האירוע גדול מדי לשמירה. נסו להקטין תמונות':'השמירה נכשלה, ננסה שוב אוטומטית')}
 function saveState(){
@@ -4476,7 +4496,7 @@ async function loadState(){
    const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(q.toString()?'?'+q:''));
    if(r.status===404){clearDemoEvent();LOAD_FAILED=true;LOAD_404=true;return}
    if(r.status===403){let d={};try{d=await r.json()}catch(e){}clearDemoEvent();LOAD_FAILED=true;LOAD_INACTIVE=d.status||'closed';return}
-   if(r.ok){const d=await r.json();if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
+   if(r.ok){const d=await r.json();if(d&&!d.owner&&Array.isArray(d.features))FEATURES=d.features;if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
   }catch(e){}
   await new Promise(res=>setTimeout(res,3000));
  }
@@ -4489,7 +4509,7 @@ let IS_OWNER=false,LOGGED_IN=false;
 async function checkAuth(){
  try{
   const r=await fetch('/api/me');
-  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER)ME_STATUS=me.status||'approved';return}
+  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER){ME_STATUS=me.status||'approved';if(Array.isArray(me.features))FEATURES=me.features}return}
  }catch(e){}
  IS_OWNER=false;
 }

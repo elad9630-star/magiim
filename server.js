@@ -72,8 +72,10 @@ async function initDb() {
   // one-time password reset link made by the site admin (only a hash is kept)
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS reset_hash TEXT');
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS reset_exp TIMESTAMPTZ');
-  const sv = await pool.query('SELECT slug, session_ver, status FROM event_owners');
-  sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); });
+  // paid add-ons this event has (comma list); checked only when PAYWALL=1
+  await pool.query("ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS features TEXT NOT NULL DEFAULT ''");
+  const sv = await pool.query('SELECT slug, session_ver, status, features FROM event_owners');
+  sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); eventFeatures.set(r.slug, parseFeatures(r.features)); });
   await pool.query(`
     CREATE TABLE IF NOT EXISTS event_photos (
       id BIGSERIAL PRIMARY KEY,
@@ -505,7 +507,7 @@ app.get('/api/me', async (req, res) => {
       slug,
     ]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
-    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status });
+    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, features: featureList(slug), paywall: paywallOn() });
   } catch (err) {
     console.error('GET /api/me error', err);
     res.status(500).json({ error: 'server_error' });
@@ -564,6 +566,16 @@ function normPhone(p) {
 function str(v, max) {
   return v == null ? '' : String(v).slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 }
+// --- Paid add-ons. While PAYWALL is off (now) every event has every feature.
+// Once paid plans exist, set PAYWALL=1 on Render; each event then gets only the add-ons
+// the site admin turned on for it at /admin. Checked here on the server, so no link,
+// button or direct API call can reach a locked feature.
+const PAID_FEATURES = ['seat', 'gallery', 'checkin'];
+const eventFeatures = new Map();
+function parseFeatures(t) { return new Set(String(t || '').split(',').filter((f) => PAID_FEATURES.includes(f))); }
+const paywallOn = () => process.env.PAYWALL === '1';
+function hasFeature(slug, f) { return !paywallOn() || (eventFeatures.get(slug) || new Set()).has(f); }
+function featureList(slug) { return PAID_FEATURES.filter((f) => hasFeature(slug, f)); }
 function ensureTokens(guests) {
   const seen = new Set();
   for (const g of guests || []) {
@@ -655,7 +667,7 @@ app.get('/api/state/:slug', async (req, res) => {
     }
     const blocked = guestBlocked(slug);
     if (blocked) return res.status(403).json({ error: 'event_inactive', status: blocked });
-    res.json({ data: publicView(rows[0].data, str(req.query.g, 40), photos), owner: false });
+    res.json({ data: publicView(rows[0].data, str(req.query.g, 40), hasFeature(slug, 'gallery') ? photos : []), owner: false, features: featureList(slug) });
   } catch (err) {
     console.error('GET /api/state error', err);
     res.status(500).json({ error: 'server_error' });
@@ -688,6 +700,8 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
       for (const k of RSVP_FIELDS) merged[k] = cur[k];
     }
     if (cur.token && !merged.token) merged.token = cur.token;
+    // only the site admin sends invitations and reminders, so the server's marks win
+    merged.invSent = !!cur.invSent; merged.invSentAt = cur.invSentAt || null; merged.reminded = +cur.reminded || 0;
     if ((+cur.arrivedAt || 0) > (+inc.arrivedAt || 0) || (cur.arrived && !inc.arrived && !inc.arrivedAt)) {
       merged.arrived = !!cur.arrived; merged.arrivedAt = cur.arrivedAt || null;
     }
@@ -722,6 +736,14 @@ app.put('/api/state/:slug', async (req, res) => {
       guests: mergeGuests(current.guests, incoming.guests, baseMs),
     };
     delete merged.photos;
+    if (!hasFeature(slug, 'seat')) {
+      for (const k of ['tables', 'seatOf', 'tid']) { if (current[k] === undefined) delete merged[k]; else merged[k] = current[k]; }
+      if (merged.ev && typeof merged.ev === 'object') merged.ev.hallImg = (current.ev && current.ev.hallImg) || null;
+    }
+    if (!hasFeature(slug, 'checkin')) {
+      const was = new Map((current.guests || []).map((g) => [g.id, g]));
+      for (const g of merged.guests) { const c = was.get(g.id); g.arrived = !!(c && c.arrived); g.arrivedAt = (c && c.arrivedAt) || null; }
+    }
     if (merged.ev && typeof merged.ev === 'object') {
       for (const k of ['customImg', 'waImg', 'hallImg', 'ogImg']) {
         if (merged.ev[k] && !isPhoto(merged.ev[k])) merged.ev[k] = '';
@@ -830,6 +852,7 @@ app.post('/api/photos/:slug', async (req, res) => {
   const slug = req.params.slug;
   if (slug === 'demo') return res.status(400).json({ error: 'demo' });
   if (guestBlocked(slug)) return res.status(403).json({ error: 'event_inactive' });
+  if (!hasFeature(slug, 'gallery')) return res.status(403).json({ error: 'feature_locked' });
   const d = decodePhoto((req.body || {}).img);
   if (!d) return res.status(400).json({ error: 'invalid_image' });
   if (d.bytes.length > PHOTO_MAX_BYTES) return res.status(413).json({ error: 'image_too_big' });
@@ -977,10 +1000,68 @@ app.post('/api/reset-password', smallJson, async (req, res) => {
     res.status(500).json({ error: 'server_error' });
   }
 });
+app.post('/api/admin/events/:slug/features', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const list = Array.isArray((req.body || {}).features) ? req.body.features.filter((f) => PAID_FEATURES.includes(f)) : [];
+  try {
+    const { rowCount } = await pool.query('UPDATE event_owners SET features = $2 WHERE slug = $1', [req.params.slug, list.join(',')]);
+    if (!rowCount) return res.status(404).json({ error: 'not_found' });
+    eventFeatures.set(req.params.slug, new Set(list));
+    res.json({ ok: true, features: list });
+  } catch (err) {
+    console.error('POST /api/admin/features error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+// The site admin sends the invitations and reminders for every event, from his own phone.
+app.post('/api/admin/events/:slug/enter', requireSiteAdmin, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  if (!sessionVer.has(req.params.slug)) return res.status(404).json({ error: 'not_found' });
+  setSessionCookie(req, res, req.params.slug);
+  res.json({ ok: true });
+});
+app.get('/api/admin/events/:slug/guests', requireSiteAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT data FROM event_state WHERE slug = $1', [req.params.slug]);
+    if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    const d = rows[0].data || {};
+    const { customImg, waImg, hallImg, ogImg, ...ev } = d.ev || {};
+    const guests = (d.guests || []).map((g) => ({ id: g.id, name: g.name, phone: g.phone, group: g.group || '', status: g.status,
+      count: g.count, token: g.token, invSent: !!g.invSent, reminded: +g.reminded || 0 }));
+    res.set('Cache-Control', 'no-store');
+    res.json({ ev, guests });
+  } catch (err) {
+    console.error('GET /api/admin/guests error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+app.post('/api/admin/events/:slug/sent', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const id = toInt((req.body || {}).id, 0, 1e9, -1), kind = (req.body || {}).kind;
+  if (id < 0 || !['invite', 'remind'].includes(kind)) return res.status(400).json({ error: 'invalid' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [req.params.slug]);
+    const g = rows.length && (rows[0].data.guests || []).find((x) => x.id === id);
+    if (!g) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_found' }); }
+    if (kind === 'invite') { g.invSent = true; g.invSentAt = Date.now(); } else g.reminded = (+g.reminded || 0) + 1;
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [req.params.slug, rows[0].data, Date.now()]);
+    await client.query('COMMIT');
+    res.json({ ok: true, invSent: !!g.invSent, reminded: +g.reminded || 0 });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/admin/sent error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally {
+    if (client) client.release();
+  }
+});
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
-      SELECT o.slug, o.name, o.phone, o.created_at, o.status, s.data, s.updated_at,
+      SELECT o.slug, o.name, o.phone, o.created_at, o.status, o.features, s.data, s.updated_at,
         (SELECT COUNT(*)::int FROM event_photos p WHERE p.slug = o.slug) AS photo_count
       FROM event_owners o
       LEFT JOIN event_state s ON s.slug = o.slug
@@ -992,6 +1073,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
       return {
         slug: r.slug,
         status: r.status,
+        features: [...parseFeatures(r.features)],
         ownerName: r.name,
         ownerPhone: r.phone,
         createdAt: r.created_at,
@@ -1074,7 +1156,7 @@ function renderOgIsolated(key, ev) {
   ogBusy.set(key, pr);
   return pr;
 }
-const OG_FIELDS = ['design', 'font', 'type', 'typeLabel', 'pre', 'hosts', 'parents', 'date', 'time', 'timeLabel', 'venue', 'address', 'hide'];
+const OG_FIELDS = ['design', 'font', 'type', 'typeLabel', 'pre', 'hosts', 'parents', 'date', 'time', 'timeLabel', 'chuppah', 'venue', 'address', 'hide'];
 const ogVersion = (ev) => crypto.createHash('sha1').update(JSON.stringify(OG_FIELDS.map((k) => ev[k] == null ? null : ev[k]))).digest('hex').slice(0, 10);
 const ogCache = new Map();
 app.get('/e/:slug/og.jpg', async (req, res) => {

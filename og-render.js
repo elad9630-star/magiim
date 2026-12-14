@@ -71,7 +71,9 @@ function renderOg(ev) {
   const hasParents = !hid('parents') && (String(pr.n || '').trim() || String(pl.n || '').trim());
   items.push({ rule: true, gap: 3 * u });
   if (!hid('date')) add(fmtDate(ev.date), 6.3 * u, c.ink, f1, 400, 1.2 * u, 2);
-  if (!hid('time') && ev.time) add((tl ? tl + ' ' : '') + ev.time, 4.4 * u, c.ink, f1, 400, 3 * u, 1);
+  const chup = ev.type === 'wedding' && /^\d{1,2}:\d{2}$/.test(ev.chuppah || '');
+  if (!hid('time') && ev.time) add((tl ? tl + ' ' : '') + ev.time, 4.4 * u, c.ink, f1, 400, chup ? 0.8 * u : 3 * u, 1);
+  if (!hid('time') && chup) add('חופה וקידושים ' + ev.chuppah, 4.4 * u, c.ink, f1, 400, 3 * u, 1);
   if (!hid('venue')) add(ev.venue, 6.1 * u, c.ink, f1, 400, 1.2 * u, 2);
   if (!hid('addr')) add(ev.address, 4.2 * u, c.ink, f1, 400, 2.5 * u, 2);
   if (hasParents) items.push({ parents: [pr, pl], size: 4.1 * u, gap: 0 });
