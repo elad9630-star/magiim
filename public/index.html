@@ -62,6 +62,11 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;line-height:1.1}
 .field label{font-size:14px;color:var(--mute);font-weight:600}
 .field input,.field select,.field textarea{background:var(--card);border:1px solid var(--line);padding:11px 13px;border-radius:2px;outline:none}
 .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--ink)}
+/* sign-up, login and new-password forms: one field per row */
+#v-signup .wrap>label,#v-login .wrap>label,#v-reset .wrap>label{display:block;margin:14px 0 6px;font-size:14px;color:var(--mute);font-weight:600}
+#v-signup .wrap>input,#v-login .wrap>input,#v-reset .wrap>input{display:block;width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);padding:12px 14px;border-radius:14px;font:inherit;outline:none}
+#v-signup .wrap>input:focus,#v-login .wrap>input:focus,#v-reset .wrap>input:focus{border-color:var(--ink)}
+#v-signup .send,#v-login .send,#v-reset .send{display:block;width:100%;border:0;border-radius:30px;padding:14px;font:inherit;font-size:18px;color:#fff;background:var(--ink);cursor:pointer}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .eyebrow{font-size:13px;letter-spacing:.14em;color:var(--clay);font-weight:700}
 
