@@ -10,6 +10,7 @@ process.on('unhandledRejection', (err) => console.error('unhandledRejection', er
 process.on('uncaughtException', (err) => console.error('uncaughtException', err));
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
 // Old address: when REDIRECT_TO is set (e.g. https://vanue.onrender.com), every request
 // is sent on to the same path there, so links that were already shared keep working.
@@ -140,6 +141,13 @@ function decodePhoto(p) {
   const bytes = Buffer.from(m[2], 'base64');
   return { mime: 'image/' + m[1].toLowerCase().replace('jpg', 'jpeg'), bytes };
 }
+// the file itself must start like a PNG, JPEG, GIF or WebP (not only claim to be one)
+function looksLikeImage(b) {
+  if (!b || b.length < 12) return false;
+  const hex = b.subarray(0, 4).toString('hex');
+  return hex === '89504e47' || hex.startsWith('ffd8ff') || b.subarray(0, 4).toString('latin1') === 'GIF8' ||
+    (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP');
+}
 async function photoUrls(slug) {
   const { rows } = await pool.query('SELECT id FROM event_photos WHERE slug = $1 ORDER BY id', [slug]);
   return rows.map((r) => `/api/photos/${encodeURIComponent(slug)}/${r.id}`);
@@ -156,6 +164,8 @@ app.use((req, res, next) => {
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Strict-Transport-Security': 'max-age=15552000',
+    // only directives that can't break the page's inline scripts, styles or fonts
+    'Content-Security-Policy': "base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'",
   });
   next();
 });
@@ -172,8 +182,10 @@ app.use((req, res, next) => {
     return (guestBlocked(slug) ? photoJson : bigJson)(req, res, next);
   }
   if (photoPost) {
-    const slug = req.path.split('/')[3] || '';
-    if (rateLimited('photo:' + req.ip + ':' + slug, 120, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+    let slug = ''; try { slug = decodeURIComponent(req.path.split('/')[3] || ''); } catch (e) {}
+    if (slug !== 'demo' && guestBlocked(slug)) return res.status(403).json({ error: 'event_inactive' });
+    // guests at the venue share one Wi-Fi address; the gallery's own limit (300 photos / 40 MB) stops abuse
+    if (rateLimited('photo:' + req.ip + ':' + slug, 400, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
     return photoJson(req, res, next);
   }
   return smallJson(req, res, next);
@@ -226,11 +238,15 @@ function verify(token) {
     return null;
   }
 }
-function setSessionCookie(req, res, slug) {
-  const token = sign({ slug, v: sessionVer.get(slug) || 0, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }); // 30 days
-  res.set(
+function setSessionCookie(req, res, slug, adm) {
+  // a session the site admin opened from /admin is marked as his and lasts 12 hours (like his admin cookie),
+  // so after his admin cookie runs out he is still never taken for the customer (terms, password)
+  const maxAge = adm ? 12 * 60 * 60 : 60 * 60 * 24 * 30; // seconds
+  const token = sign({ slug, v: sessionVer.get(slug) || 0, exp: Date.now() + maxAge * 1000, ...(adm ? { adm: 1 } : {}) });
+  // append, not set: the admin route may already have set his vanue_admin cookie on this response
+  res.append(
     'Set-Cookie',
-    `magiim_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${60 * 60 * 24 * 30}${req.secure ? '; Secure' : ''}`
+    `magiim_session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${req.secure ? '; Secure' : ''}`
   );
 }
 function clearSessionCookie(res) {
@@ -255,6 +271,7 @@ function checkPassword(password, stored) {
   return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(check));
 }
 
+const DUMMY_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
 function slugify(s) {
   // ASCII-only on purpose: Hebrew (or any non-Latin) text in a URL path gets
   // percent-encoded by the browser, which breaks plain string comparisons
@@ -409,10 +426,16 @@ async function createEvent({ name, phone, eventTitle, passwordHash, status, mana
     if (!taken.rows.length) { slug = candidate; break; }
   }
   if (!slug) return { error: 'slug_generation_failed' };
-  await pool.query(
-    'INSERT INTO event_owners (slug, name, phone, password_hash, status, managed, tier, features, must_change_pw) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-    [slug, name, phone, passwordHash, status, !!managed, tier || '', (features || []).join(','), !!tempPw]
-  );
+  try {
+    await pool.query(
+      'INSERT INTO event_owners (slug, name, phone, password_hash, status, managed, tier, features, must_change_pw) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [slug, name, phone, passwordHash, status, !!managed, tier || '', (features || []).join(','), !!tempPw]
+    );
+  } catch (e) {
+    // two requests at once (double click): the phone is UNIQUE, the second one lands here
+    if (e && e.code === '23505') return { error: 'phone_taken' };
+    throw e;
+  }
   await pool.query(
     `INSERT INTO event_state (slug, data) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING`,
     [slug, { ev: { hosts: eventTitle || name }, guests: [], budget: [], tables: [], seatOf: {}, designReqs: [], photos: [], tid: 0, bid: 1, cart: [], tier: tier || 'm' }]
@@ -503,7 +526,9 @@ app.post('/api/login', async (req, res) => {
       `SELECT slug, password_hash FROM event_owners WHERE ${PHONE_SQL} = $1`,
       [phone]
     );
-    if (!rows.length || !checkPassword(password, rows[0].password_hash)) {
+    // an unknown phone takes as long as a wrong password, so timing doesn't tell which phones have accounts
+    const pwOk = checkPassword(password, rows.length ? rows[0].password_hash : DUMMY_HASH);
+    if (!rows.length || !pwOk) {
       noteFail(key);
       return res.status(401).json({ error: 'invalid_credentials' });
     }
@@ -524,8 +549,9 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
   if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'missing_fields' });
   const key = 'del|' + slug;
   if (tooManyFails(key) || rateLimited('del:' + req.ip, 20, 15 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const { rows } = await client.query('SELECT password_hash FROM event_owners WHERE slug = $1', [slug]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
     if (!checkPassword(password, rows[0].password_hash)) { noteFail(key); return res.status(403).json({ error: 'wrong_password' }); }
@@ -541,11 +567,11 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
     console.log('event deleted by owner', slug);
     res.json({ ok: true });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('POST /api/event/delete error', err);
     res.status(500).json({ error: 'server_error' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -567,8 +593,11 @@ app.post('/api/change-password', smallJson, async (req, res) => {
     const { rows } = await pool.query('SELECT password_hash FROM event_owners WHERE slug = $1', [slug]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
     if (!checkPassword(current, rows[0].password_hash)) { noteFail(key); return res.status(403).json({ error: 'wrong_password' }); }
-    await pool.query('UPDATE event_owners SET password_hash = $2, must_change_pw = false WHERE slug = $1', [slug, hashPassword(password)]);
+    // every older session (e.g. one opened with the temporary password) stops working; this device stays logged in
+    const up = await pool.query('UPDATE event_owners SET password_hash = $2, must_change_pw = false, session_ver = session_ver + 1 WHERE slug = $1 RETURNING session_ver', [slug, hashPassword(password)]);
+    if (up.rows.length) sessionVer.set(slug, up.rows[0].session_ver);
     mustChangePw.delete(slug);
+    setSessionCookie(req, res, slug);
     res.json({ ok: true });
   } catch (err) {
     console.error('POST /api/change-password error', err);
@@ -661,7 +690,8 @@ const asciiDigits = (p) => String(p || '').replace(/[\u0660-\u0669]/g, (c) => c.
 function phoneKey(p) {
   const raw = asciiDigits(p).trim();
   let d = raw.replace(/\D/g, '');
-  if (/^(\+|00)/.test(raw)) { if (d.startsWith('00')) d = d.slice(2); if (!d.startsWith('972')) return d ? '+' + d : ''; }
+  // a number abroad starts with + or 00, also written as "(+44) ..."
+  if (/^\(?\s*(\+|00)/.test(raw)) { if (d.startsWith('00')) d = d.slice(2); if (!d.startsWith('972')) return d ? '+' + d : ''; }
   return normPhone(d);
 }
 const phoneValid = (k) => /^0\d{8,9}$/.test(k) || /^\+\d{8,15}$/.test(k);
@@ -864,11 +894,19 @@ app.put('/api/state/:slug', async (req, res) => {
     const incoming = body.data && typeof body.data === 'object' ? body.data : {};
     const baseMs = Date.parse(body.baseUpdatedAt) || 0;
     const current = (rows[0] && rows[0].data) || {};
+    // a save that leaves out a part (a broken or partial request) keeps what is stored instead of wiping it
     const merged = {
+      ...current,
       ...incoming,
-      guests: mergeGuests(current.guests, incoming.guests, baseMs),
+      guests: Array.isArray(incoming.guests) ? mergeGuests(current.guests, incoming.guests, baseMs) : (current.guests || []),
     };
     delete merged.photos;
+    // After the automatic deletion of the guest list, a tab that loaded the event before it
+    // must not bring the deleted guests back.
+    if (current.guestsPurgedAt) {
+      merged.guestsPurgedAt = current.guestsPurgedAt;
+      if (baseMs < (Date.parse(current.guestsPurgedAt) || 0)) merged.guests = current.guests || [];
+    }
     const cap = guestCap(slug);
     // Over the package: save all other edits, keep the guests already saved, and drop only new ones past the cap.
     let capped = false;
@@ -911,6 +949,12 @@ app.put('/api/state/:slug', async (req, res) => {
         if (typeof merged.ev[k] === 'string' && !/Img$/.test(k)) merged.ev[k] = merged.ev[k].slice(0, 2000);
       }
       delete merged.ev.ogImg; delete merged.ev.ogKey; // old browser-drawn previews; the server draws them now
+      // when the event date was last changed (server clock, never from the browser): a date typed by
+      // mistake in the past (wrong year) must not get the guest list deleted right away (see purgeOldGuests)
+      const curEv = current.ev || {};
+      if (String(merged.ev.date || '') === String(curEv.date || '')) {
+        if (curEv.dateSetAt) merged.ev.dateSetAt = curEv.dateSetAt; else delete merged.ev.dateSetAt;
+      } else merged.ev.dateSetAt = Date.now();
       cleanLayout(merged.ev);
     }
     const up = await client.query(
@@ -920,7 +964,7 @@ app.put('/api/state/:slug', async (req, res) => {
     await client.query('COMMIT');
     res.json({ ok: true, data: merged, updatedAt: up.rows[0].updated_at, ...(capped ? { capped: cap } : {}) });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('PUT /api/state error', err);
     res.status(500).json({ error: 'server_error' });
   } finally {
@@ -963,7 +1007,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
       if (g && g.at && g.status !== 'pending') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'already_answered' }); }
     }
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
-    if (data.ev && data.ev.date && data.ev.date < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_passed' }); }
+    if (data.ev && /^\d{4}-\d{2}-\d{2}$/.test(data.ev.date || '') && data.ev.date < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_passed' }); }
     if (data.ev && /^\d{4}-\d{2}-\d{2}$/.test(data.ev.deadline || '') && data.ev.deadline < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'deadline_passed' }); }
     if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
     const cleanName = str(b.name, 80).replace(/[\r\n\t,]+/g, ' ').trim();
@@ -1000,7 +1044,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     // back, so knowing someone's phone number doesn't reveal their name or personal link.
     res.json(matchedByPhone ? { ok: true, count } : { ok: true, guest: publicGuest(g) });
   } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('POST /api/rsvp error', err);
     res.status(500).json({ error: 'server_error' });
   } finally {
@@ -1018,6 +1062,7 @@ app.post('/api/photos/:slug', async (req, res) => {
   const d = decodePhoto((req.body || {}).img);
   if (!d) return res.status(400).json({ error: 'invalid_image' });
   if (d.bytes.length > PHOTO_MAX_BYTES) return res.status(413).json({ error: 'image_too_big' });
+  if (!looksLikeImage(d.bytes)) return res.status(400).json({ error: 'invalid_image' });
   try {
     const ex = await pool.query('SELECT 1 FROM event_state WHERE slug = $1', [slug]);
     if (!ex.rows.length) return res.status(404).json({ error: 'not_found' });
@@ -1048,7 +1093,7 @@ app.get('/api/photos/:slug/:id', async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT mime, bytes FROM event_photos WHERE slug = $1 AND id = $2', [req.params.slug, req.params.id]);
     if (!rows.length) return res.status(404).end();
-    res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, max-age=86400' });
+    res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" });
     res.send(rows[0].bytes);
   } catch (err) {
     console.error('GET photo error', err);
@@ -1070,8 +1115,14 @@ async function sendPhotosZip(req, res, slug) {
   if (!ids.length) return res.status(404).json({ error: 'no_photos' });
   const fname = 'vanue-photos-' + slug.replace(/[^\w-]/g, '').slice(0, 60) + '.zip';
   res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${fname}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-  let aborted = false; req.on('close', () => { aborted = true; });
-  const write = (b) => new Promise((ok) => { if (res.write(b)) ok(); else res.once('drain', ok); });
+  let aborted = false; req.on('close', () => { aborted = true; }); res.on('close', () => { aborted = true; });
+  // resolve also when the downloader goes away, so an aborted download doesn't wait forever for 'drain'
+  const write = (b) => new Promise((ok) => {
+    if (aborted || res.destroyed) return ok();
+    if (res.write(b)) return ok();
+    const done = () => { res.off('drain', done); res.off('close', done); ok(); };
+    res.once('drain', done); res.once('close', done);
+  });
   const central = []; let offset = 0; let n = 0;
   for (const id of ids) {
     if (aborted) return;
@@ -1096,6 +1147,7 @@ async function sendPhotosZip(req, res, slug) {
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length, 8); end.writeUInt16LE(central.length, 10);
   end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  if (aborted) return;
   await write(cd); res.end(end);
 }
 app.get('/api/event/:slug/photos.zip', async (req, res) => {
@@ -1140,7 +1192,13 @@ function renderIndex(title, desc, req, img) {
 // Site-owner (you, as the builder of the site - not a single event's owner) admin
 // panel: lists every signed-up event across the whole platform. Protected separately
 // from per-event owner login, with its own password (ADMIN_USER/ADMIN_PASS).
-function isSiteAdminCookie(req) { const p = verify(parseCookies(req).vanue_admin); return !!(p && p.adm === 1); }
+function isSiteAdminCookie(req) {
+  const c = parseCookies(req);
+  const p = verify(c.vanue_admin);
+  if (p && p.adm === 1) return true;
+  const s = verify(c.magiim_session); // a session opened by the admin's "enter" button
+  return !!(s && s.adm === 1);
+}
 function requireSiteAdmin(req, res, next) {
   const hdr = req.headers.authorization || '';
   const [scheme, encoded] = hdr.split(' ');
@@ -1194,7 +1252,7 @@ app.post('/api/admin/events/:slug/reset-link', requireSiteAdmin, smallJson, asyn
       [req.params.slug, resetHash(token)]
     );
     if (!rowCount) return res.status(404).json({ error: 'not_found' });
-    res.json({ ok: true, url: `${req.protocol}://${req.get('host')}` + '/reset#' + token });
+    res.json({ ok: true, url: siteUrl(req) + '/reset#' + token });
   } catch (err) {
     console.error('POST /api/admin/reset-link error', err);
     res.status(500).json({ error: 'server_error' });
@@ -1252,7 +1310,7 @@ app.post('/api/admin/events/:slug/features', requireSiteAdmin, smallJson, async 
 app.post('/api/admin/events/:slug/enter', requireSiteAdmin, async (req, res) => {
   if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
   if (!sessionVer.has(req.params.slug)) return res.status(404).json({ error: 'not_found' });
-  setSessionCookie(req, res, req.params.slug);
+  setSessionCookie(req, res, req.params.slug, true);
   res.json({ ok: true });
 });
 app.get('/api/admin/events/:slug/guests', requireSiteAdmin, async (req, res) => {
@@ -1472,6 +1530,8 @@ function startKeepAwake() {
 }
 
 // Guest lists are deleted 15 days after the event date (terms and privacy policy say so).
+// A date that was typed in after it had already passed (e.g. a wrong year) counts from when it was
+// typed in (ev.dateSetAt), so the owner has 15 days to notice and fix it before anything is deleted.
 // Only events dated from PURGE_FROM on: an event that was already over 15 days past when this
 // started is never touched automatically (his call, nothing deleted on the first run).
 const PURGE_FROM = '2026-11-15';
@@ -1480,8 +1540,9 @@ async function purgeOldGuests() {
   try {
     const { rows } = await pool.query(
       `SELECT slug FROM event_state WHERE data->'ev'->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$'
-         AND data->'ev'->>'date' < $1 AND data->'ev'->>'date' >= $2 AND jsonb_array_length(coalesce(data->'guests','[]'::jsonb)) > 0`,
-      [cutoff, PURGE_FROM]
+         AND data->'ev'->>'date' < $1 AND data->'ev'->>'date' >= $2 AND jsonb_array_length(coalesce(data->'guests','[]'::jsonb)) > 0
+         AND coalesce(CASE WHEN data->'ev'->>'dateSetAt' ~ '^\\d{1,15}$' THEN (data->'ev'->>'dateSetAt')::bigint END, 0) < $3`,
+      [cutoff, PURGE_FROM, Date.now() - 15 * 86400000]
     );
     for (const r of rows) {
       await pool.query(

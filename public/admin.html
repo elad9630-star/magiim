@@ -44,6 +44,8 @@
   a.wa{display:inline-block;background:#1f7a3a;color:#fff;border-radius:8px;padding:5px 10px;text-decoration:none;font-size:13px;margin:2px}
   a.wa.rem{background:#8a6a00}
   .done{color:#1f7a3a;font-size:12px}
+  #out,#evList{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media(max-width:700px){body{padding:12px}input,select,textarea{font-size:16px}#evPanel{padding:8px}#evPanel .card{padding:12px}}
 </style>
 </head>
 <body>
@@ -174,8 +176,8 @@ async function resetLink(slug,phone){
   const {url}=await r.json();
   const p=intl(phone);
   const wa='https://wa.me/'+p+'?text='+encodeURIComponent('שלום, זה הקישור לבחירת סיסמה חדשה ב-VANUE (תקף 24 שעות, לשימוש אחד): '+url);
-  if(confirm('הקישור נוצר. לפתוח וואטסאפ עם הודעה מוכנה לבעל האירוע?\n(ביטול = רק להעתיק)'))window.open(wa,'_blank');
-  else prompt('העתק את הקישור:',url)}
+  if(confirm('הקישור נוצר. לפתוח וואטסאפ עם הודעה מוכנה לבעל האירוע?\n(ביטול = רק להעתיק)')&&window.open(wa,'_blank'))return;
+  prompt('העתק את הקישור:',url)} /* also when the phone blocked the new window */
 async function setStatus(slug,status){
   let msg={approved:'לאשר ולפתוח את האירוע לאורחים?',rejected:'לדחות את האירוע? אורחים לא יוכלו לפתוח אותו.',closed:'לבטל את האירוע? אורחים לא יוכלו לפתוח אותו יותר. הנתונים נשמרים ואפשר לפתוח מחדש.'}[status];
 
@@ -246,14 +248,18 @@ async function setManaged(on){if(!CUR.e.tier){alert('קודם בוחרים חב�
 /* ---- open a new event for a customer ---- */
 function newQuote(){const t=document.getElementById('nTier').value,adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd);
   document.getElementById('nQuote').textContent='הצעת מחיר: '+quoteText(t,adds)}
-async function openNewEvent(){const v=id=>document.getElementById(id).value.trim();
+let CREATING=false;
+async function openNewEvent(){if(CREATING)return;const v=id=>document.getElementById(id).value.trim();
   const name=v('nName'),phone=v('nPhone'),eventTitle=v('nTitle'),tier=v('nTier');
   const adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd),features=adds.filter(a=>FEAT_NAME[a]);
   const out=document.getElementById('nOut');
+  if(!name&&!phone&&out.dataset.done)return; /* a stray click after success must not hide the one-time password */
   if(!name||!phone){out.textContent='צריך שם וטלפון של הלקוח';return}
   if(!confirm(`לפתוח אירוע ל${name} (${phone})?\nחבילה ${TIER_NAME[tier]}${adds.length?', '+adds.map(a=>ADD_NAME[a]||a).join(', '):''}\nהצעת מחיר: ${quoteText(tier,adds)}`))return;
-  const r=await fetch('/api/admin/create-event',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({name,phone,eventTitle,tier,features})});
-  const d=await r.json().catch(()=>({}));
+  if(CREATING)return;CREATING=true;let r,d;
+  try{r=await fetch('/api/admin/create-event',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({name,phone,eventTitle,tier,features})});
+  d=await r.json().catch(()=>({}))}catch(e){CREATING=false;out.textContent='אין חיבור, האירוע לא נפתח. נסו שוב.';return}
+  CREATING=false;delete out.dataset.done;
   if(!r.ok){out.textContent=d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה':d.error==='bad_phone'?'מספר הטלפון לא תקין':'הפתיחה נכשלה ('+r.status+')';return}
   const msg=`היי ${name}, האירוע שלכם ב-VANUE מוכן 🎉\nכניסה לדף הניהול: ${d.loginUrl}\nטלפון: ${d.phone}\nסיסמה זמנית: ${d.password}\nבכניסה הראשונה תתבקשו לבחור סיסמה משלכם ולאשר את תנאי השימוש: ${location.origin}/terms\nאחרי הכניסה אפשר לבנות את ההזמנה ולהוסיף מוזמנים. את ההודעות לאורחים אנחנו שולחים בשבילכם.`;
   const p=intl(d.phone);
@@ -261,14 +267,16 @@ async function openNewEvent(){const v=id=>document.getElementById(id).value.trim
     <b>האירוע נפתח.</b> הסיסמה מוצגת רק עכשיו, אחר כך אי אפשר לראות אותה (רק ליצור קישור איפוס).<br>
     טלפון לכניסה: <b>${esc(d.phone)}</b> · סיסמה זמנית: <b style="font-family:monospace;font-size:16px">${esc(d.password)}</b><br>
     <a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+p+'?text='+encodeURIComponent(msg))}">שליחת הפרטים בוואטסאפ</a>
-    <button class="ghost" style="padding:4px 10px" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(msg))}).then(()=>alert('ההודעה הועתקה'))">העתקת ההודעה</button></div>`;
-  ['nName','nPhone','nTitle'].forEach(id=>document.getElementById(id).value='');load()}
+    <button class="ghost" style="padding:4px 10px" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(msg))}).then(()=>alert('ההודעה הועתקה'),()=>prompt('העתק את ההודעה:',${esc(JSON.stringify(msg))}))">העתקת ההודעה</button></div>`;
+  out.dataset.done=1;['nName','nPhone','nTitle'].forEach(id=>document.getElementById(id).value='');load()}
 async function saveFeat(){const list=[...document.querySelectorAll('[data-feat]')].filter(c=>c.checked).map(c=>c.dataset.feat);
   const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/features',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({features:list})});
   if(!r.ok){alert('השמירה נכשלה ('+r.status+')');return}CUR.e.features=list;renderMng()}
 async function enterEv(){if(!confirm('להיכנס לדף הניהול של האירוע הזה? (הכניסה מחליפה כניסה קודמת שלך כבעל אירוע בדפדפן הזה)'))return;
-  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/enter',{method:'POST',headers:{'x-admin-action':'1'}});
-  if(!r.ok){alert('הכניסה נכשלה ('+r.status+')');return}window.open('/e/'+encodeURIComponent(CUR.slug)+'/#dash','_blank')}
+  const url='/e/'+encodeURIComponent(CUR.slug)+'/#dash',w=window.open('','_blank'); /* opened before the await: iPhone Safari blocks it after */
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/enter',{method:'POST',headers:{'x-admin-action':'1'}}).catch(()=>({ok:false,status:0}));
+  if(!r.ok){if(w)w.close();alert('הכניסה נכשלה ('+r.status+')');return}
+  if(w)w.location.href=url;else location.href=url}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CUR)closeEv()});
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
