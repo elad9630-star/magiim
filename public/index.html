@@ -801,7 +801,7 @@ body.hub-ok .help-bot{display:flex}
   <section class="sec" id="how">
    <div class="sec-head rv"><h2>שלושה צעדים פשוטים, והתשובות מגיעות אליכם.</h2><p>בלי טבלאות ובלי סבב טלפונים למשפחה. הכול מהנייד.</p></div>
    <div class="steps rv">
-    <div class="step"><div class="n">01</div><h3>מעצבים</h3><p>בוחרים מתוך 44 עיצובים וגופנים עבריים, או מעלים עיצוב משלכם. התוצאה מתעדכנת מול העיניים.</p></div>
+    <div class="step"><div class="n">01</div><h3>מעצבים</h3><p>בוחרים מתוך 54 עיצובים וגופנים עבריים, או מעלים עיצוב משלכם. התוצאה מתעדכנת מול העיניים.</p></div>
     <div class="step"><div class="n">02</div><h3>שולחים</h3><p>כל מוזמן מקבל בווטסאפ את ההזמנה וקישור אישי. ובו מאשרים הגעה, בוחרים מנה, מוסיפים ליומן ומנווטים בווייז.</p></div>
     <div class="step"><div class="n">03</div><h3>מנהלים</h3><p>רואים מי מגיע, כמה מנות מכל סוג ומי עוד לא ענה. תזכורת עדינה בלחיצה, וסידור הושבה אוטומטי.</p></div>
    </div>
@@ -838,7 +838,7 @@ body.hub-ok .help-bot{display:flex}
     <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
      <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 רשומות. יש גם חבילה קטנה ב-₪149.</p>
      <button class="L-btn" onclick="go('signup')">פותחים אירוע</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
-    <div class="r"><ul><li>הזמנה מעוצבת, כל 44 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
+    <div class="r"><ul><li>הזמנה מעוצבת, כל 54 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
   </section>
   <section class="sec faq" id="faq" style="padding-top:0">
@@ -3607,18 +3607,25 @@ const GEN=[
 ];
 const PHOTOS=[
  ['אליפסה מובלטת','p1',{t:25,b:23,x:22}],['קשת אדמוניות','p2',{t:24,b:9,x:15}],['תחרה על פשתן','p3',{t:17,b:17,x:15}],
- ['טואל מזרקות','p4',{t:15,b:15,x:12},1],['ענפים בקו ירוק','p5',{t:19,b:19,x:18},0,{bg:'#f2f1ec',ink:'#45503a',ac:'#7d8a62'}],['גזיבו וורדים','p6',{t:8,b:50,x:12}]
+ ['טואל מזרקות','p4',{t:15,b:15,x:12},1],['ענפים בקו עדין','p5',{t:19,b:19,x:18},0,{bg:'#f2f1ec',ink:'#45503a',ac:'#7d8a62'}],['גזיבו וורדים','p6',{t:8,b:50,x:12}]
 ];
+// tone variants of the uploaded classics: [key, name, colors]
+const TONES=[
+ ['champ','שמפניה',{bg:'#f8f0e2',ink:'#5b4a36',ac:'#b08f58'}],['blush','ורוד עתיק',{bg:'#f9eeea',ink:'#6b4a48',ac:'#b07f78'}],
+ ['pearl','פנינה',{bg:'#f6f5f2',ink:'#3f3f3f',ac:'#8a8a86'}],['sand','חול',{bg:'#f0e6d7',ink:'#4f4030',ac:'#9c8160'}],
+ ['mist','כחול אבק',{bg:'#eef2f6',ink:'#2f4151',ac:'#6f8597'}],['navy','נייבי וזהב',{bg:'#1f2a3c',ink:'#f1e7d2',ac:'#d1ae66',dark:1}],
+ ['black','שחור וזהב',{bg:'#141414',ink:'#f0e8d8',ac:'#c9a45c',dark:1}],['burg','בורדו וזהב',{bg:'#5a1f2a',ink:'#f7ebe2',ac:'#ddb873',dark:1}]
+];
+TONES.forEach(([k])=>PHOTOS.forEach((d,i)=>IMG['p'+(i+1)+'-'+k]='/img/v/p'+(i+1)+'-'+k+'.jpg'));
 const AREA={arch:{t:30,b:10,x:17},oval:{t:23,b:21,x:21},rect:{t:12,b:12,x:13},scallop:{t:12,b:12,x:13},deco:{t:12,b:12,x:14},none:{t:12,b:12,x:12}};
 const DESIGNS=[
- ...GEN.map((d,i)=>{const [n,frame,lay,fl,st,pal,tex]=d,a={...AREA[frame]};
-  if(lay==='bottom')a.b=36;if(lay==='top'||lay==='crown')a.t=Math.max(a.t,24);if(lay==='sides')a.x=Math.max(a.x,19);if(lay==='four')a.t=a.b=Math.max(a.t,18);
-  if(lay==='diag')a.x=Math.max(a.x,15);
-  return {id:'g'+(i+1),n,kind:'gen',frame,lay,fl,st,pal,tex,area:a,panel:lay==='scatter',cat:{emboss:'תבליט',line:'קו עדין',foil:'זהב'}[st]}}),
- ...PHOTOS.map((d,i)=>({id:'p'+(i+1),n:d[0],kind:'photo',img:d[1],area:d[2],panel:!!d[3],colors:d[4]||P2.photo,cat:'רקעים מצולמים'})),
- ...TPLS.map(t=>({id:'c-'+t.id,n:t.n,kind:'css',tpl:t.id,pal:t.pal,font:t.font,cat:'גרפיים'}))
+ ...PHOTOS.map((d,i)=>({id:'p'+(i+1),n:d[0],kind:'photo',img:d[1],area:d[2],panel:!!d[3],colors:d[4]||P2.photo,cat:'מקוריים'})),
+ ...TONES.flatMap(([k,tn,c])=>PHOTOS.map((d,i)=>({id:'p'+(i+1)+'-'+k,n:d[0]+' · '+tn,kind:'photo',img:'p'+(i+1)+'-'+k,area:d[2],panel:!!d[3],colors:c,cat:c.dark?'כהים':'בהירים'})))
 ];
-const dById=id=>DESIGNS.find(d=>d.id===id)||DESIGNS[0];
+// old designs that were removed: point saved events at the closest classic
+const LEGACY_PAL={ivory:'p2',cream:'p1-champ',blush:'p2-blush',sand:'p1-sand',sage:'p5-pearl',euca:'p5-pearl',dblue:'p4-mist',navy:'p1-navy',charcoal:'p1-black',terra:'p2-blush',lav:'p3-pearl',mocha:'p1-black',olive:'p1-black',champ:'p1-champ',burg:'p1-burg',forest:'p1-navy',peach:'p2-blush',white:'p3-pearl',black:'p1-black',rose:'p6-blush'};
+const LEGACY=Object.fromEntries(GEN.map((d,i)=>['g'+(i+1),LEGACY_PAL[d[5]]||'p2']).concat(TPLS.map(t=>['c-'+t.id,t.id==='gold'?'p1-navy':'p1'])));
+const dById=id=>DESIGNS.find(d=>d.id===(LEGACY[id]||id))||DESIGNS[0];
 
 /* procedural ornaments */
 const f1=n=>(+n).toFixed(1),RAD=Math.PI/180;
@@ -3685,7 +3692,7 @@ function palOf(e){const D=dById(e.design);if(D.kind==='gen')return P2[D.pal];if(
 
 /* ---------- state ---------- */
 const ev={type:'wedding',pre:TYPES[0].pre,hosts:TYPES[0].hosts,date:'2027-06-17',time:'19:30',venue:'אולם לדוגמה',address:'רחוב הדוגמה 1, עיר לדוגמה',note:'',deadline:'2027-06-03',
- design:'g1',template:'classic',font:'frank',palette:0,calendar:true,waze:true,count:true,autoRemind:true,
+ design:'p2',template:'classic',font:'frank',palette:0,calendar:true,waze:true,count:true,autoRemind:true,
  customImg:null,customNoText:true,waSrc:'invite',waImg:null,waText:'{שם} יקרים,\nנשמח מאוד לראותכם בשמחה שלנו 🤍\nלאישור הגעה בלחיצה אחת:'};
 DESIGNS.push({id:'custom',n:'העיצוב שלי',kind:'custom',cat:'העיצוב שלי'});
 let gid=0;
@@ -3714,6 +3721,8 @@ const fontOf=id=>FONTS.find(f=>f.id===id);
 function fmtDate(d,opt){if(!d)return'';const x=new Date(d+'T12:00');return x.toLocaleDateString('he-IL',opt||{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
 function intlPhone(p){const raw=String(p||'');let d=raw.replace(/\D/g,'');const intl=/^\s*(\+|00)/.test(raw);if(d.startsWith('00'))d=d.slice(2);if(intl&&!d.startsWith('972'))return d.length>=8?d:'';if(d.startsWith('972'))d=d.slice(3);d=d.replace(/^0+/,'');return d.length>=8&&d.length<=9?'972'+d:''}
 function okImg(p){return typeof p==='string'&&/^data:image\/(png|jpe?g|gif|webp|heic|heif);base64,[A-Za-z0-9+/=]+$/i.test(p)}
+function csvDownload(rows,name){const csv='\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click()}
 function csvCell(c){let v=String(c==null?'':c);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
 function plainTxt(h){return String(h||'').replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400)}
@@ -3803,7 +3812,7 @@ function updateNavForAuth(){
 /* ---------- landing ---------- */
 $('#priceTxt').textContent=PRICE;
 $('#strip').innerHTML=Array(3).fill(TYPES.map(t=>`<span>${t.label}</span>`).join('')).join('');
-const SAMPLES=[['p2','wedding','frank'],['g8','bar','david'],['g5','bat','bellefair'],['p6','wedding','noto'],['g12','engage','frank'],['g6','brit','assistant'],['p1','henna','bellefair'],['g10','birthday','suez']];
+const SAMPLES=[['p2','wedding','frank'],['p1-navy','bar','david'],['p4-blush','bat','bellefair'],['p6','wedding','noto'],['p3-champ','engage','frank'],['p5-mist','brit','assistant'],['p1-burg','henna','bellefair'],['p2-sand','birthday','suez']];
 $('#gallery').innerHTML=SAMPLES.map(([d,ty,fo])=>{const D=dById(d),Y=TYPES.find(x=>x.id===ty);
  return `<figure onclick="startFrom('${d}','${ty}','${fo}')">${inviteHTML({...ev,type:ty,pre:Y.pre,hosts:Y.hosts,design:d,font:fo,note:''})}<figcaption><b>${D.n}</b><span>${Y.label}</span></figcaption></figure>`}).join('');
 function startFrom(d,ty,fo){const Y=TYPES.find(x=>x.id===ty);Object.assign(ev,{type:ty,pre:Y.pre,hosts:Y.hosts,design:d,font:fo});step=2;go('build')}
@@ -3835,7 +3844,7 @@ function renderBuilder(){
  {const isW=['wedding','engage','henna'].includes(ev.type);if(!ev.parents)ev.parents={r:{t:isW?'הורי הכלה':'',n:''},l:{t:isW?'הורי החתן':'',n:''}};
   [['prt','r','t'],['prn','r','n'],['plt','l','t'],['pln','l','n']].forEach(([id,side,f])=>{const el=$('#f-'+id);ev.parents[side]=ev.parents[side]||{t:'',n:''};el.value=ev.parents[side][f]||'';el.oninput=()=>{ev.parents[side][f]=el.value;updPreview()}})}
  renderTStyles();
- const cats=['הכל','תבליט','זהב','קו עדין','רקעים מצולמים','גרפיים'];
+ const cats=['הכל','מקוריים','בהירים','כהים'];
  $('#dchips').innerHTML=cats.map(c=>`<button class="chip ${dcat===c?'on':''}">${c}</button>`).join('');
  $$('#dchips .chip').forEach(b=>b.onclick=()=>{dcat=b.textContent;renderBuilder()});
  const list=DESIGNS.filter(d=>d.kind!=='custom'&&(dcat==='הכל'||d.cat===dcat));
@@ -4019,8 +4028,14 @@ function delGuest(id){const g=guests.find(x=>x.id===id);if(!g)return;
 function addGuest(){const n=(prompt('שם המוזמן')||'').trim();if(!n)return;const p=(prompt('טלפון (לא חובה)')||'').trim();
  const k=Math.round(+prompt('כמה מוזמנים?','2'));guests.push(G(n,p,' ',k>0&&k<100?k:1,'pending'));renderDash()}
 function exportCSV(){const rows=[['שם','טלפון','צד','הוזמנו','מגיעים','סטטוס','תזכורות','מנות']].concat(guests.map(g=>[g.name,g.phone,g.side,g.invited,g.status==='yes'?g.count:0,ST[g.status],g.reminded,plainTxt(mealSum(g))]));
- const csv='﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='אישורי-הגעה.csv';a.click()}
+ const yes=guests.filter(g=>g.status==='yes'),c=mealTotals(),num=x=>+x||0;
+ rows.push([],['סיכום'],['רשומות ברשימה',guests.length],['הוזמנו (אנשים)',guests.reduce((t,g)=>t+num(g.invited),0)],
+  ['אישרו הגעה (רשומות)',yes.length],['מגיעים (אנשים)',yes.reduce((t,g)=>t+num(g.count),0)],
+  ['לא מגיעים (רשומות)',guests.filter(g=>g.status==='no').length],['טרם ענו (רשומות)',guests.filter(g=>g.status!=='yes'&&g.status!=='no').length],
+  ['קיבלו תזכורת',guests.filter(g=>num(g.reminded)>0).length]);
+ if(MEALS.some(m=>c[m])){rows.push([],['מנות לפי סוג']);MEALS.filter(m=>c[m]).forEach(m=>rows.push([m,c[m]]));rows.push(['סה"כ מנות',MEALS.reduce((t,m)=>t+c[m],0)])}
+ const notes=yes.filter(g=>g.mealNote).length;if(notes)rows.push(['בקשות מיוחדות למנה',notes]);
+ csvDownload(rows,'אישורי-הגעה.csv')}
 function runCalls(){if(SLUG!=='demo'){toast('האפשרות הזו עוד לא פעילה באתר. בינתיים אפשר לשלוח לכל מוזמן בנפרד דרך ווטסאפ');return}const pend=guests.filter(g=>g.status==='pending'&&!g.calledAt);
  if(!pend.length){toast('אין כרגע למי להתקשר - כולם כוסו');return}
  pend.forEach(g=>g.calledAt=Date.now());
@@ -4159,7 +4174,13 @@ $('#tShape').onchange=()=>{$('#tC').value=TSHAPES.find(s=>s.id===$('#tShape').va
 $('#hallImgIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{const im=await shrinkImage(r.result,1600,.8);if(!isImgData(im)){toast('את סוג התמונה הזה לא הצלחנו לפתוח. נסו JPG או PNG');return}ev.hallImg=im;renderSeat()};r.readAsDataURL(f)};
 $('#hallImgClear').onclick=()=>{ev.hallImg=null;$('#hallImgIn').value='';renderSeat()};
 function exportSeat(){const rows=[['שולחן','שם','מספר אורחים','קבוצה']];tables.forEach(t=>yesG().filter(g=>seatOf[g.id]===t.id).forEach(g=>rows.push([t.n,g.name,g.count,g.group])));
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n')],{type:'text/csv'}));a.download='סידורי-הושבה.csv';a.click()}
+ const num=x=>+x||0,seated=t=>yesG().filter(g=>seatOf[g.id]===t.id).reduce((s,g)=>s+num(g.count),0);
+ rows.push([],['סיכום לפי שולחן'],['שולחן','יושבים','מקומות','מצב']);
+ tables.forEach(t=>{const n=seated(t),cap=num(t.cap);rows.push([t.n,n,cap||'',cap?(n>cap?'עומס יתר':n===cap?'מלא':'נשארו '+(cap-n)):''])});
+ const allSeated=tables.reduce((s,t)=>s+seated(t),0),unseated=yesG().filter(g=>!tables.some(t=>t.id===seatOf[g.id]));
+ rows.push([],['סיכום'],['שולחנות',tables.length],['מקומות סה"כ',tables.reduce((s,t)=>s+num(t.cap),0)],['אורחים שהושבו',allSeated],
+  ['אישרו ועוד לא הושבו (אנשים)',unseated.reduce((s,g)=>s+num(g.count),0)]);
+ csvDownload(rows,'סידורי-הושבה.csv')}
 
 /* ===== budget ===== */
 let budget=[{id:1,n:'אולם לדוגמה',cat:'אולם',cost:38000,paid:15000,note:'מקדמה שולמה'},{id:2,n:'DJ לדוגמה',cat:'די ג׳יי',cost:5200,paid:1000,note:''},{id:3,n:'צלם לדוגמה',cat:'צילום',cost:8900,paid:8900,note:'שולם במלואו'}],bid=4;
@@ -4185,9 +4206,14 @@ function renderBudget(){
    $('#bkpis').innerHTML=budgetKpisHTML();
   }});
 }
-function exportBudget(){const rows=[['ספק','קטגוריה','סכום סגור','שולם','נשאר','הערה']].concat(budget.map(b=>[b.n,b.cat,b.cost,b.paid,(+b.cost||0)-(+b.paid||0),b.note]));
- const csv='﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='תקציב-וספקים.csv';a.click()}
+function exportBudget(){const num=x=>+x||0,rows=[['ספק','קטגוריה','סכום סגור','שולם','נשאר לשלם','הערה']].concat(budget.map(b=>[b.n,b.cat,num(b.cost),num(b.paid),num(b.cost)-num(b.paid),b.note]));
+ const tc=budget.reduce((t,b)=>t+num(b.cost),0),tp=budget.reduce((t,b)=>t+num(b.paid),0);
+ rows.push(['סה"כ','',tc,tp,tc-tp,'']);
+ const cats=[...new Set(budget.map(b=>b.cat||'ללא קטגוריה'))];
+ if(cats.length>1){rows.push([],['סיכום לפי קטגוריה'],['קטגוריה','ספקים','סכום סגור','שולם','נשאר לשלם']);
+  cats.forEach(c=>{const L=budget.filter(b=>(b.cat||'ללא קטגוריה')===c),C=L.reduce((t,b)=>t+num(b.cost),0),P=L.reduce((t,b)=>t+num(b.paid),0);rows.push([c,L.length,C,P,C-P])})}
+ rows.push([],['סיכום'],['ספקים',budget.length],['סכום כולל',tc],['שולם עד עכשיו',tp],['נשאר לשלם',tc-tp],['ספקים ששולמו במלואם',budget.filter(b=>num(b.cost)>0&&num(b.paid)>=num(b.cost)).length]);
+ csvDownload(rows,'תקציב-וספקים.csv')}
 
 /* ===== QR rendering (real QR codes, via the embedded qrcode-generator library) ===== */
 function drawQR(elId,text){const el=$(elId);if(!el)return;
@@ -4274,7 +4300,7 @@ function sim(){const box=$('#simBox');if(!box.dataset.ok){box.innerHTML=SIM.map(
  $('#simOut').innerHTML=`<table>${S.map(x=>`<tr><td>${x[0]}</td><td class="num" style="color:${x[1]<0?'var(--no)':'inherit'}">${f(x[1])}</td></tr>`).join('')}<tr><td><b>נטו בחודש (לפני מס הכנסה)</b></td><td class="num"><b>${f(tot)}</b></td></tr></table>
   <div class="goal ${tot<8000?'miss':''}"><i style="width:${pct}%"></i></div><div class="side">${tot>=8000?'עוברים את היעד של ₪8,000':'חסרים '+f(8000-tot)+' ליעד של ₪8,000'}</div>`}
 /* ===== v4: hero, reveal, meals ===== */
-(()=>{const seq=['g1','p2','g8','p1','g12','g5','p6','g15'];let i=0;const put=()=>{$('#heroCard').innerHTML=inviteHTML({...ev,design:seq[i%seq.length],font:['frank','bellefair','david','noto'][i%4]})};put();
+(()=>{const seq=['p2','p1-navy','p4','p3-champ','p6-blush','p1-black','p5','p2-burg'];let i=0;const put=()=>{$('#heroCard').innerHTML=inviteHTML({...ev,design:seq[i%seq.length],font:['frank','bellefair','david','noto'][i%4]})};put();
  setInterval(()=>{const c=$('#heroCard');if(!c.offsetParent)return;c.style.opacity=0;setTimeout(()=>{i++;put();c.style.opacity=1},600)},3200)})();
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 $$('.rv').forEach(el=>io.observe(el));
@@ -4292,7 +4318,9 @@ function mealsHTML(){if(!(ev.meals&&draft.status==='yes'))return'';const g=guest
 function fillMeals(){const c=mealTotals();$('#mealBox').innerHTML='<div class="mealtbl">'+MEALS.filter(m=>c[m]).map(m=>`<div><span>${m}</span><b>${c[m]}</b></div>`).join('')+'</div>';
  const notes=guests.filter(g=>g.status==='yes'&&g.mealNote);$('#mealNotes').textContent=notes.length?notes.length+' בקשות מיוחדות':''}
 function exportMeals(){const c=mealTotals(),rows=[['סוג מנה','כמות']].concat(MEALS.filter(m=>c[m]).map(m=>[m,c[m]])).concat([[''],['בקשות מיוחדות']]).concat(guests.filter(g=>g.mealNote&&g.status==='yes').map(g=>[g.name,g.mealNote]));
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\n')],{type:'text/csv'}));a.download='מנות-לקייטרינג.csv';a.click()}
+ const yes=guests.filter(g=>g.status==='yes');
+ rows.push([],['סיכום'],['סה"כ מנות',MEALS.reduce((t,m)=>t+c[m],0)],['אורחים שאישרו (אנשים)',yes.reduce((t,g)=>t+(+g.count||0),0)],['בקשות מיוחדות',yes.filter(g=>g.mealNote).length]);
+ csvDownload(rows,'מנות-לקייטרינג.csv')}
 const _rd=renderDash;renderDash=function(){_rd();fillMeals()};
 
 /* ===== shared server persistence, scoped per event by URL slug (/e/<slug>/...) ===== */
