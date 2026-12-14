@@ -11,6 +11,15 @@ process.on('uncaughtException', (err) => console.error('uncaughtException', err)
 
 const app = express();
 app.set('trust proxy', 1);
+// Old address: when REDIRECT_TO is set (e.g. https://vanue.onrender.com), every request
+// is sent on to the same path there, so links that were already shared keep working.
+const REDIRECT_TO = (process.env.REDIRECT_TO || '').replace(/\/+$/, '');
+if (/^https:\/\/[a-z0-9.-]+$/i.test(REDIRECT_TO)) {
+  app.use((req, res, next) => {
+    if (req.path === '/healthz') return next();
+    res.redirect(301, REDIRECT_TO + req.originalUrl);
+  });
+}
 const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-insecure-secret-change-me';
 if (process.env.RENDER && !process.env.SESSION_SECRET) {
