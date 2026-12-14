@@ -373,6 +373,16 @@ app.get('/api/backup-export', async (req, res) => {
   }
 });
 
+// Only the public marketing pages may appear on Google. Invitation pages, the guest and
+// owner pages, the admin and the API are all marked noindex (guests with a link still open them).
+const INDEXABLE = new Set(['/', '/terms', '/privacy', '/accessibility']);
+app.use((req, res, next) => {
+  if (!INDEXABLE.has(req.path) && !req.path.startsWith('/img/') && req.path !== '/robots.txt') res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  next();
+});
+app.get('/robots.txt', (req, res) => {
+  res.type('text/plain').send('User-agent: *\nDisallow: /api/\nDisallow: /admin\nAllow: /\n');
+});
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
 app.get('/admin.html', (req, res) => res.redirect('/admin'));
 // The admin page is served only behind the admin login, also for encoded paths like /%61dmin.html.
