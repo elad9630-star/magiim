@@ -848,14 +848,14 @@ body.hub-ok .help-bot{display:flex}
  <div class="L-hero">
   <header class="L-top wrap"><nav aria-label="ניווט בדף"><a href="#how">איך זה עובד</a><a href="#designs">עיצובים</a><a href="#price">מחיר</a><a href="#faq">שאלות</a></nav>
    <div class="L-logo">VANUE<i>.</i></div>
-   <button class="L-btn sm" onclick="go('signup')">פותחים אירוע</button></header>
+   <button class="L-btn sm" onclick="go('signup')">דברו איתנו</button></header>
   <div class="L-heroin wrap">
    <div class="L-copy">
     <div class="L-kicker rv">הזמנות · אישורי הגעה · הושבה</div>
     <h1 class="rv">ההזמנה שנעים <em>לענות לה.</em></h1>
     <div class="L-orn rv" aria-hidden="true"><i></i><span>✦</span><i></i></div>
     <p class="rv">הזמנה מעוצבת בקפידה יוצאת בווטסאפ לכל המוזמנים. הם מאשרים הגעה בלחיצה ובוחרים מנה, ואתם רואים את התשובות בזמן אמת.</p>
-    <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">פותחים את האירוע שלכם</button><a class="L-link" href="#price" onclick="document.getElementById('price').scrollIntoView({behavior:'smooth'});return false">לכל החבילות ←</a></div>
+    <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">לקבלת הצעת מחיר</button><a class="L-link" href="#price" onclick="document.getElementById('price').scrollIntoView({behavior:'smooth'});return false">לכל החבילות ←</a></div>
    </div>
    <div class="L-stage" aria-hidden="true">
     <div class="L-card2"></div><div class="L-card"><div id="heroCard"></div></div>
@@ -905,7 +905,7 @@ body.hub-ok .help-bot{display:flex}
    <div class="plan rv">
     <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
      <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 הזמנות. יש גם חבילה קטנה ב-₪149.</p>
-     <button class="L-btn" onclick="go('signup')">פותחים אירוע</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
+     <button class="L-btn" onclick="go('signup')">לקבלת הצעת מחיר</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
     <div class="r"><ul><li>הזמנה מעוצבת, כל 36 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
   </section>
@@ -956,8 +956,11 @@ body.hub-ok .help-bot{display:flex}
  <div class="pagehead"><div><div class="eyebrow">מסמך משפטי</div><h1>תנאי שימוש וביטול</h1></div></div>
  <div style="line-height:1.9;font-size:16px">
  <p><b>השירות:</b> "VANUE" מאפשר לבעלי אירוע ליצור הזמנה דיגיטלית, לאסוף אישורי הגעה, לסדר הושבה ולשתף גלריית תמונות.</p>
- <p><b>מחיר:</b> המחירים מופיעים בדף הבית. התשלום באתר עדיין לא פעיל, ולכן כרגע לא נגבה כסף ולא נשמרים פרטי כרטיס אשראי. לפני כל חיוב בעתיד יוצגו המחיר והתנאים, ואף אחד לא יחויב בלי אישור מפורש.</p>
- <p><b>ביטול:</b> אפשר להפסיק להשתמש בשירות בכל רגע, בלי דמי ביטול. כדי למחוק הכול, לחצו על "מחיקת האירוע" בדף הניהול. המחיקה סופית ולא ניתן לשחזר אחריה.</p>
+ <p data-si="bizname" hidden><b>מי אנחנו:</b> השירות ניתן על ידי <span data-si-val></span><span data-si="bizid" hidden>, <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="address" hidden>, <span data-si-val></span></span>.</p>
+ <p><b>מחיר ותשלום:</b> המחירים מופיעים בדף המחירון, בשקלים, <span class="vatnote">וכוללים מע״מ</span>. התשלום חד-פעמי לכל אירוע. קודם מקבלים מאיתנו הצעת מחיר, משלמים בהעברה בנקאית או בפייבוקס, ואחרי התשלום אנחנו פותחים את האירוע ושולחים פרטי כניסה. נשלח לכם קבלה על כל תשלום.</p>
+ <p><b>מה מקבלים:</b> החבילה קובעת כמה הזמנות (מוזמנים ברשימה) אפשר לנהל באירוע: קטנה עד 100, רגילה עד 300, גדולה עד 600. אפשר להגדיל חבילה או להוסיף תוספות בכל שלב, ומשלמים רק על ההפרש.</p>
+ <p><b>ביטול עסקה:</b> אפשר לבטל את העסקה תוך 14 ימים מיום התשלום, בהודעה אלינו במייל, בטלפון או בוואטסאפ. נחזיר את הכסף תוך 14 ימים מקבלת ההודעה, בניכוי דמי ביטול של 5% מהמחיר או 100 ₪, הנמוך מביניהם. אפשר גם להפסיק להשתמש בשירות ולמחוק את האירוע בכל רגע בכפתור "מחיקת האירוע" בדף הניהול (המחיקה סופית).</p>
+ <p><b>הגבלת אחריות:</b> אנחנו לא אחראים להחלטות של אורחים, לתקלות בוואטסאפ או בשירותים של צד שלישי, או לנזק עקיף. בכל מקרה, האחריות שלנו מוגבלת לסכום ששולם עבור האירוע.</p>
  <p><b>הודעות וואטסאפ:</b> את ההזמנות והתזכורות שולח צוות VANUE בשם בעלי האירוע, לאחר שהאירוע אושר. בעלי האירוע מאשרים שהם מזמינים את האנשים ברשימה ושמותר לפנות אליהם בעניין האירוע. ההודעות עוסקות באירוע בלבד, בלי תוכן פרסומי.</p>
  <p><b>אחריות בעלי האירוע:</b> על רשימת המוזמנים, על התוכן והתמונות שהם מעלים, ועל כך שיש להם רשות לשתף אותם.</p>
  <p><b>זמינות:</b> אנחנו עושים מאמץ שהאתר יעבוד תמיד ושהנתונים יגובו, אבל ייתכנו תקלות. מומלץ לשמור מדי פעם עותק של רשימת המוזמנים בכפתור "ייצוא לאקסל".</p>
@@ -968,7 +971,18 @@ body.hub-ok .help-bot{display:flex}
 </div></section>
 
 <!-- ============ SIGNUP / LOGIN ============ -->
-<section class="view" id="v-signup"><div class="wrap" style="max-width:420px">
+<section class="view" id="v-signup"><div class="wrap" style="max-width:480px">
+ <div id="contactBox">
+ <div class="pagehead"><div><div class="eyebrow">פתיחת אירוע</div><h1>בואו נדבר על האירוע שלכם</h1><p>נכיר, נתאים לכם חבילה ונשלח הצעת מחיר. אחרי התשלום נפתח לכם את דף הניהול ונשלח לכם פרטי כניסה.</p></div></div>
+ <div style="display:flex;flex-direction:column;gap:12px">
+  <a class="send" id="ctWa" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">הודעה בוואטסאפ</a>
+  <a class="btn ghost" id="ctCall" style="text-align:center;text-decoration:none">שיחת טלפון</a>
+  <a class="btn ghost" id="ctZoom" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">קביעת שיחת זום</a>
+ </div>
+ <p id="ctNone" style="color:var(--mute)" hidden>פרטי הקשר יופיעו כאן בקרוב.</p>
+ <p style="margin-top:18px;font-size:14px">כבר יש לכם אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
+ </div>
+ <div id="signupForm" hidden>
  <div class="pagehead"><div><div class="eyebrow">פתיחת אירוע חדש</div><h1>יוצרים חשבון</h1></div></div>
  <div id="signupErr" style="color:var(--no);display:none;margin-bottom:10px"></div>
  <label>שם מלא</label><input id="suName" placeholder="השם המלא">
@@ -978,6 +992,7 @@ body.hub-ok .help-bot{display:flex}
  <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer;margin-top:12px"><input type="checkbox" id="suTerms" style="margin-top:3px;width:auto"><span>קראתי ואני מסכים/ה ל<a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit;text-decoration:underline">תנאי השימוש</a> ול<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
  <button class="send" id="suBtn" style="margin-top:14px">פתיחת האירוע שלי</button>
  <p style="margin-top:14px;font-size:14px">כבר יש לכם אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
+ </div>
 </div></section>
 
 <section class="view" id="v-login"><div class="wrap" style="max-width:420px">
@@ -987,7 +1002,7 @@ body.hub-ok .help-bot{display:flex}
  <label>סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
  <button class="send" id="liBtn" style="margin-top:14px">התחברות</button>
  <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? פנו אלינו ונשלח לכם קישור אישי לבחירת סיסמה חדשה<span data-si="email" hidden>: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> · <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
- <p style="margin-top:14px;font-size:14px">עדיין אין לכם אירוע? <a href="#" onclick="event.preventDefault();go('signup')">פתיחת אירוע חדש</a></p>
+ <p style="margin-top:14px;font-size:14px">עדיין אין לכם אירוע? <a href="#" onclick="event.preventDefault();go('signup')">דברו איתנו</a></p>
 </div></section>
 
 
@@ -1158,7 +1173,7 @@ body.hub-ok .help-bot{display:flex}
  <h2 style="font-size:30px;margin:40px 0 6px">תוספות</h2><p style="color:var(--mute);margin:0 0 18px">כל תוספת אפשר להוסיף גם אחרי פתיחת האירוע.</p>
  <div class="addons" id="addons"></div>
 </div>
-<div class="cartbar"><div class="wrap"><div><span id="cartTxt"></span><br><b id="cartSum"></b></div><button class="btn" style="background:var(--paper);color:var(--ink)" onclick="toast(SLUG==='demo'?'בגרסה האמיתית: מעבר לדף תשלום מאובטח':'התשלום באתר ייפתח בקרוב')">המשך לתשלום</button></div></div>
+<div class="cartbar"><div class="wrap"><div><span id="cartTxt"></span><br><b id="cartSum"></b></div><button class="btn" style="background:var(--paper);color:var(--ink)" onclick="askQuote()" id="payBtn">לקבלת הצעת מחיר</button></div></div>
 </section>
 
 <!-- ============ SEATING ============ -->
@@ -3855,7 +3870,10 @@ const HIDDEN_VIEWS=new Set(['admin']);
 
 /* business & contact details come from the server (env vars); each line stays hidden until it is set */
 fetch('/api/site-info').then(r=>r.ok?r.json():{}).then(si=>{
- const map={bizid:si.businessId,email:si.contactEmail,phone:si.contactPhone,a11yname:si.a11yName,a11yphone:si.a11yPhone,a11yemail:si.a11yEmail};
+ SI=si||{};fillContact();
+ const map={bizid:si.businessId,email:si.contactEmail,phone:si.contactPhone,a11yname:si.a11yName,a11yphone:si.a11yPhone,a11yemail:si.a11yEmail,bizname:si.businessName,address:si.businessAddress};
+ if(si.vatNote)document.querySelectorAll('.vatnote').forEach(el=>el.textContent=si.vatNote);
+
  document.querySelectorAll('[data-si]').forEach(el=>{const v=map[el.dataset.si];if(!v)return;
   const t=el.querySelector('[data-si-val]');if(!t)return;t.textContent=v;
   if(t.tagName==='A'){const k=el.dataset.si;t.href=(k==='email'||k==='a11yemail')?'mailto:'+v:'tel:'+v.replace(/[^0-9+]/g,'')}
@@ -4222,16 +4240,44 @@ const gcol=n=>{const k=GROUPS.find(x=>x[0]===n);if(k)return k[2];if(!n)return '#
 const TIERS=[{id:'s',n:'קטנה',d:'ברית, יום הולדת, אירוע קטן',rec:100,p:149},{id:'m',n:'רגילה',d:'רוב החתונות ובר המצוות',rec:300,p:249},{id:'l',n:'גדולה',d:'אירועים גדולים',rec:600,p:349}];
 const ADDONS=[{id:'seat',n:'סידורי הושבה חכמים + מספרי שולחן',d:'הושבה אוטומטית לפי קבוצות, גרירה, ייצוא לאולם, וייצוא רשימה לאולם',p:129},{id:'calls',soon:1,n:'שיחות קוליות אוטומטיות',d:'למבוגרים ולטלפונים כשרים, 3 סבבים',p:99},{id:'save',soon:1,n:'Save the Date',d:'הודעה מעוצבת חודשים לפני ההזמנה',p:49},{id:'gallery',n:'גלריית תמונות מהאורחים',d:'QR על השולחנות, כל התמונות באלבום אחד',p:79},{id:'checkin',n:'צ׳ק-אין בכניסה',d:'חיפוש מהיר וסימון מי הגיע, וספירת מגיעים בזמן אמת',p:59},{id:'thanks',soon:1,n:'הודעת תודה אחרי האירוע',d:'עם תמונה מהאירוע, לכל מי שהגיע',p:29},{id:'designer',n:'עיצוב אישי ע״י מעצבת',d:'הזמנה בעיצוב מיוחד לפי הבקשה שלכם',p:199}];
 let tier='m',cart=new Set(['seat']);
+/* what this event already paid for (filled from /api/me when payments are on) */
+let PAID_TIER='',PAID_ADDONS=new Set(),SI={};
+function priceNow(){ /* same rule as the server (payments.js): upgrade = difference, owned add-ons free, 15% off with 3 add-ons */
+ const T=TIERS.find(t=>t.id===tier),own=TIERS.find(t=>t.id===PAID_TIER);
+ const tierPart=own?Math.max(0,T.p-own.p):T.p;
+ const add=ADDONS.filter(a=>cart.has(a.id)&&!a.soon&&!PAID_ADDONS.has(a.id));
+ const sum=tierPart+add.reduce((s,a)=>s+a.p,0),disc=add.length>=3?Math.round(sum*.15):0;
+ return {T,own,tierPart,add,sum,disc,total:sum-disc}}
 function renderPricing(){
- $('#tiers').innerHTML=TIERS.map(t=>`<div class="tier ${t.id===tier?'on':''}" data-t="${t.id}"><h3>${t.n}</h3><div class="side">${t.d}</div><div class="p" style="margin:16px 0 4px">₪${t.p}</div><div class="side">עד ${t.rec} הזמנות · ווטסאפ, תזכורות, דף ניהול, כל העיצובים</div></div>`).join('');
- $$('#tiers .tier').forEach(e=>e.onclick=()=>{tier=e.dataset.t;renderPricing()});
- $('#addons').innerHTML=ADDONS.map(a=>`<button class="addon ${cart.has(a.id)?'on':''}" data-a="${a.id}"><span><b>${a.n}${a.soon?' (בקרוב)':''}</b><span class="side">${a.d}</span></span><span class="pr">${cart.has(a.id)?'✓ ':'+'}₪${a.p}</span></button>`).join('');
- $$('#addons .addon').forEach(e=>e.onclick=()=>{const on=!cart.has(e.dataset.a);on?cart.add(e.dataset.a):cart.delete(e.dataset.a);
-  if(e.dataset.a==='designer'&&on&&requestCustomDesign())toast('בקשת העיצוב האישי התקבלה');
+ const ownP=(TIERS.find(t=>t.id===PAID_TIER)||{}).p||0;
+ $('#tiers').innerHTML=TIERS.map(t=>{const mine=t.id===PAID_TIER,lower=ownP&&t.p<ownP;
+  return `<div class="tier ${t.id===tier?'on':''}" data-t="${t.id}"${lower?' style="opacity:.45"':''}><h3>${t.n}${mine?' · החבילה שלכם':''}</h3><div class="side">${t.d}</div><div class="p" style="margin:16px 0 4px">₪${t.p}</div><div class="side">${ownP&&!mine&&!lower?'שדרוג: ₪'+(t.p-ownP)+' · ':''}עד ${t.rec} הזמנות · ווטסאפ, תזכורות, דף ניהול, כל העיצובים</div></div>`}).join('');
+ $$('#tiers .tier').forEach(e=>e.onclick=()=>{const t=TIERS.find(x=>x.id===e.dataset.t);if(ownP&&t.p<ownP){toast('אי אפשר לעבור לחבילה קטנה יותר');return}tier=e.dataset.t;renderPricing()});
+ $('#addons').innerHTML=ADDONS.map(a=>{const own=PAID_ADDONS.has(a.id);return `<button class="addon ${cart.has(a.id)||own?'on':''}" data-a="${a.id}"${a.soon?' aria-disabled="true" style="opacity:.6"':''}><span><b>${a.n}${a.soon?' (בקרוב)':''}</b><span class="side">${a.d}</span></span><span class="pr">${own?'✓ כלול באירוע':(cart.has(a.id)?'✓ ':'+')+'₪'+a.p}</span></button>`}).join('');
+ $$('#addons .addon').forEach(e=>e.onclick=()=>{const a=ADDONS.find(x=>x.id===e.dataset.a);
+  if(a.soon){toast('התוספת הזו תגיע בקרוב');return}
+  if(PAID_ADDONS.has(a.id)){toast('התוספת הזו כבר כלולה באירוע שלכם');return}
+  const on=!cart.has(a.id);on?cart.add(a.id):cart.delete(a.id);
+  if(a.id==='designer'&&on&&requestCustomDesign())toast('בקשת העיצוב האישי התקבלה');
   renderPricing()});
- const T=TIERS.find(t=>t.id===tier),add=ADDONS.filter(a=>cart.has(a.id)),sum=T.p+add.reduce((s,a)=>s+a.p,0),disc=add.length>=3?Math.round(sum*.15):0;
- $('#cartTxt').textContent=`חבילה ${T.n}${add.length?' + '+add.length+' תוספות':''}${disc?' · 15% הנחת חבילה':''}`;
- $('#cartSum').innerHTML=disc?`<s style="opacity:.5;font-size:20px">₪${sum}</s> ₪${sum-disc}`:`₪${sum}`}
+ const q=priceNow();
+ $('#cartTxt').textContent=(q.own&&!q.tierPart?`חבילה ${q.own.n} (שלכם)`:`חבילה ${q.T.n}${q.own?' (שדרוג)':''}`)+`${q.add.length?' + '+q.add.length+' תוספות':''}${q.disc?' · 15% הנחת חבילה':''}`;
+ $('#cartSum').innerHTML=q.disc?`<s style="opacity:.5;font-size:20px">₪${q.sum}</s> ₪${q.total}`:`₪${q.total}`}
+/* contact: WhatsApp, call or a Zoom request to the business number (CONTACT_WHATSAPP on the server) */
+const waNum=()=>String(SI.contactWhatsapp||SI.contactPhone||'').replace(/\D/g,'').replace(/^0/,'972');
+const bizWa=t=>waNum()?'https://wa.me/'+waNum()+'?text='+encodeURIComponent(t):'';
+function fillContact(){const n=waNum();
+ $('#ctWa').href=bizWa('היי, אשמח לשמוע על VANUE לאירוע שלי');$('#ctZoom').href=bizWa('היי, אשמח לקבוע שיחת זום קצרה על האירוע שלי. נוח לי בימים ובשעות: ');
+ $('#ctCall').href=n?'tel:+'+n:'';['#ctWa','#ctCall','#ctZoom'].forEach(id=>$(id).hidden=!n);$('#ctNone').hidden=!!n;
+ $('#signupForm').hidden=!SI.signupOpen;$('#contactBox').hidden=!!SI.signupOpen}
+function askQuote(){
+ if(SLUG==='demo'&&!waNum()){toast('בגרסה האמיתית: שליחת בקשה להצעת מחיר');return}
+ const q=priceNow();
+ if(IS_OWNER&&q.total<=0){toast('כל מה שבחרתם כבר כלול באירוע שלכם');return}
+ const parts=[q.tierPart?'חבילה '+q.T.n+(q.own?' (שדרוג)':''):'',...q.add.map(a=>a.n)].filter(Boolean);
+ const t=(IS_OWNER?'היי, אני רוצה להוסיף לאירוע שלי: ':'היי, אשמח להצעת מחיר ל')+parts.join(', ')+` (לפי האתר ₪${q.total})`;
+ const l=bizWa(t);if(!l){toast('פרטי הקשר יופיעו כאן בקרוב');return}
+ window.open(l,'_blank','noopener')}
 
 /* ===== seating ===== */
 const TSHAPES=[{id:'round',n:'עגול רגיל',cap:12},{id:'knights',n:'שולחן אבירים',cap:22},{id:'rect',n:'מלבני',cap:10},{id:'imperial',n:'אימפריאל (ראש שולחן)',cap:16}];
@@ -4457,7 +4503,9 @@ function applySnapshot(d){
 let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null,FEATURES=null;
 const FEATURE_OF={seat:'seat',gallery:'gallery',checkin:'checkin'};const canUse=f=>SLUG==='demo'||!FEATURES||FEATURES.includes(f);let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
 const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
-let _saveWarnAt=0;function saveFailed(st){if(Date.now()-_saveWarnAt<60000)return;_saveWarnAt=Date.now();toast(st===401?'פג תוקף ההתחברות. התחברו מחדש כדי שהשינויים יישמרו':st===413?'האירוע גדול מדי לשמירה. נסו להקטין תמונות':'השמירה נכשלה, ננסה שוב אוטומטית')}
+let _saveWarnAt=0;function saveFailed(st,e){if(Date.now()-_saveWarnAt<60000)return;_saveWarnAt=Date.now();
+ if(st===409&&e&&e.error==='guest_limit'){toast(`הגעתם למספר ההזמנות של החבילה שלכם (${e.cap}). המוזמנים החדשים לא נשמרו. כדי להגדיל את החבילה, דברו איתנו (דף המחירון)`);return}
+ toast(st===401?'פג תוקף ההתחברות. התחברו מחדש כדי שהשינויים יישמרו':st===413?'האירוע גדול מדי לשמירה. נסו להקטין תמונות':'השמירה נכשלה, ננסה שוב אוטומטית')}
 function saveState(){
  if(!LOADED)return; /* never save before the real event finished loading (would push demo data) */
  if(SLUG==='demo'){try{localStorage.setItem(LS_KEY,JSON.stringify(snapshot()))}catch(e){}return}
@@ -4469,7 +4517,7 @@ function saveState(){
  _saving=true;
  const sendData=JSON.parse(json);delete sendData.photos; /* photos go through /api/photos; the server keeps them */
  fetch('/api/state/'+encodeURIComponent(SLUG),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:sendData,baseUpdatedAt:_base})})
-  .then(r=>{if(!r.ok){saveFailed(r.status);return null}return r.json()}).then(d=>{if(!d||!d.data)return;
+  .then(r=>{if(!r.ok){if(r.status===409)r.json().then(e=>saveFailed(409,e)).catch(()=>saveFailed(409));else saveFailed(r.status);return null}return r.json()}).then(d=>{if(!d||!d.data)return;
    if(JSON.stringify(snapshot())!==json){_dirty=true;return} /* edited while saving: keep the edits, save again */
    applySnapshot(d.data);_base=d.updatedAt;_lastSent=JSON.stringify(snapshot());renderDash()}).catch(()=>saveFailed(0))
   .finally(()=>{_saving=false;if(_dirty){_dirty=false;saveState()}});
@@ -4509,7 +4557,8 @@ let IS_OWNER=false,LOGGED_IN=false;
 async function checkAuth(){
  try{
   const r=await fetch('/api/me');
-  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER){ME_STATUS=me.status||'approved';if(Array.isArray(me.features))FEATURES=me.features}return}
+  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER){ME_STATUS=me.status||'approved';if(Array.isArray(me.features))FEATURES=me.features;
+   if(me.enforced){PAID_TIER=me.tier||'';PAID_ADDONS=new Set(me.features||[]);if(PAID_TIER)tier=PAID_TIER;cart=new Set();renderPricing()}}return}
  }catch(e){}
  IS_OWNER=false;
 }

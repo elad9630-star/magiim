@@ -15,8 +15,10 @@ app.set('trust proxy', 1);
 // is sent on to the same path there, so links that were already shared keep working.
 const REDIRECT_TO = (process.env.REDIRECT_TO || '').replace(/\/+$/, '');
 if (/^https:\/\/[a-z0-9.-]+$/i.test(REDIRECT_TO)) {
+  const toHost = REDIRECT_TO.replace(/^https:\/\//, '').toLowerCase();
   app.use((req, res, next) => {
-    if (req.path === '/healthz') return next();
+    // a custom domain on this same service is the target itself: never redirect it to itself
+    if (req.path === '/healthz' || String(req.hostname).toLowerCase() === toHost) return next();
     res.redirect(301, REDIRECT_TO + req.originalUrl);
   });
 }
@@ -74,8 +76,12 @@ async function initDb() {
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS reset_exp TIMESTAMPTZ');
   // paid add-ons this event has (comma list); checked only when PAYWALL=1
   await pool.query("ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS features TEXT NOT NULL DEFAULT ''");
-  const sv = await pool.query('SELECT slug, session_ver, status, features FROM event_owners');
-  sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); eventFeatures.set(r.slug, parseFeatures(r.features)); });
+  // the package the event paid for (s/m/l); '' = none yet. Set only by a confirmed payment or the site admin.
+  await pool.query("ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS tier TEXT NOT NULL DEFAULT ''");
+  // events the site admin opened with a package: their package and add-ons are enforced (older events stay fully open)
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS managed BOOLEAN NOT NULL DEFAULT false');
+  const sv = await pool.query('SELECT slug, session_ver, status, features, tier, managed FROM event_owners');
+  sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); eventFeatures.set(r.slug, parseFeatures(r.features)); tierCache.set(r.slug, r.tier || ''); if (r.managed) managedSet.add(r.slug); });
   await pool.query(`
     CREATE TABLE IF NOT EXISTS event_photos (
       id BIGSERIAL PRIMARY KEY,
@@ -301,6 +307,11 @@ app.get('/api/site-info', (req, res) => {
     a11yName: envStr('A11Y_NAME'),
     a11yPhone: envStr('A11Y_PHONE', 30),
     a11yEmail: envStr('A11Y_EMAIL'),
+    businessName: envStr('BUSINESS_NAME', 80),
+    businessAddress: envStr('BUSINESS_ADDRESS', 160),
+    vatNote: envStr('VAT_NOTE', 80),
+    signupOpen: signupOpen(),
+    contactWhatsapp: envStr('CONTACT_WHATSAPP', 20).replace(/\D/g, '').replace(/^0/, '972'),
   });
 });
 
@@ -365,8 +376,80 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // --- Auth: signup / login / logout / me ---
+// Opening events: only the site admin, from /admin (public signup is closed unless SIGNUP_OPEN=1).
+async function createEvent({ name, phone, eventTitle, passwordHash, status, managed, tier, features }) {
+  const existing = await pool.query(`SELECT 1 FROM event_owners WHERE ${PHONE_SQL} = $1`, [phone]);
+  if (existing.rows.length) return { error: 'phone_taken' };
+  let slug;
+  for (let i = 0; i < 8; i++) {
+    const candidate = `${slugify(eventTitle || name)}-${crypto.randomBytes(6).toString('hex')}`;
+    if (RESERVED_SLUGS.has(candidate)) continue;
+    const taken = await pool.query('SELECT 1 FROM event_owners WHERE slug = $1', [candidate]);
+    if (!taken.rows.length) { slug = candidate; break; }
+  }
+  if (!slug) return { error: 'slug_generation_failed' };
+  await pool.query(
+    'INSERT INTO event_owners (slug, name, phone, password_hash, status, managed, tier, features) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+    [slug, name, phone, passwordHash, status, !!managed, tier || '', (features || []).join(',')]
+  );
+  await pool.query(
+    `INSERT INTO event_state (slug, data) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING`,
+    [slug, { ev: { hosts: eventTitle || name }, guests: [], budget: [], tables: [], seatOf: {}, designReqs: [], photos: [], tid: 0, bid: 1, cart: [], tier: tier || 'm' }]
+  );
+  sessionVer.set(slug, 0);
+  eventStatus.set(slug, status);
+  eventFeatures.set(slug, new Set(features || []));
+  tierCache.set(slug, tier || '');
+  if (managed) managedSet.add(slug);
+  return { slug };
+}
+// a temporary password that is easy to type from a WhatsApp message (no 0/O, 1/l/I)
+function tempPassword() {
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let p = ''; const b = crypto.randomBytes(10);
+  for (let i = 0; i < 10; i++) p += A[b[i] % A.length];
+  return p;
+}
+app.post('/api/admin/create-event', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const b = req.body || {};
+  const name = str(b.name, 80).trim();
+  const eventTitle = str(b.eventTitle, 80).trim();
+  const phone = normPhoneIL(b.phone);
+  const tier = String(b.tier || '');
+  const features = Array.isArray(b.features) ? [...new Set(b.features.filter((f) => PAID_FEATURES.includes(f)))] : [];
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  if (!/^0\d{8,9}$/.test(phone || '')) return res.status(400).json({ error: 'bad_phone' });
+  if (!TIER_CAPS[tier]) return res.status(400).json({ error: 'bad_tier' });
+  try {
+    const password = tempPassword();
+    const r = await createEvent({ name, phone, eventTitle, passwordHash: hashPassword(password), status: 'approved', managed: true, tier, features });
+    if (r.error) return res.status(r.error === 'phone_taken' ? 409 : 500).json({ error: r.error });
+    const base = siteUrl(req);
+    // the password is shown to the admin once, here; only its hash is kept
+    res.json({ ok: true, slug: r.slug, phone, password, loginUrl: base + '/login', eventUrl: base + '/e/' + encodeURIComponent(r.slug) + '/' });
+  } catch (err) {
+    console.error('POST /api/admin/create-event error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+// turn package enforcement on or off for one event (older events are open until this is on)
+app.post('/api/admin/events/:slug/managed', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const on = (req.body || {}).on === true;
+  try {
+    const { rowCount } = await pool.query('UPDATE event_owners SET managed = $2 WHERE slug = $1', [req.params.slug, on]);
+    if (!rowCount) return res.status(404).json({ error: 'not_found' });
+    if (on) managedSet.add(req.params.slug); else managedSet.delete(req.params.slug);
+    res.json({ ok: true, managed: on, cap: guestCap(req.params.slug) });
+  } catch (err) {
+    console.error('POST /api/admin/managed error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
 app.post('/api/signup', async (req, res) => {
-  if (rateLimited('signup:' + req.ip, 10, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  if (!signupOpen()) return res.status(403).json({ error: 'signup_closed' });
+  if (!isSiteAdminCookie(req) && rateLimited('signup:' + req.ip, 10, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   try {
     const name = str((req.body || {}).name, 80).trim();
     const eventTitle = str((req.body || {}).eventTitle, 80).trim();
@@ -376,48 +459,9 @@ app.post('/api/signup', async (req, res) => {
       return res.status(400).json({ error: 'missing_or_weak_fields' });
     }
     if (!/^0\d{8,9}$/.test(phone)) return res.status(400).json({ error: 'bad_phone' });
-    const existing = await pool.query(`SELECT 1 FROM event_owners WHERE ${PHONE_SQL} = $1`, [phone]);
-    if (existing.rows.length) {
-      return res.status(409).json({ error: 'phone_taken' });
-    }
-    let slug;
-    for (let i = 0; i < 8; i++) {
-      const candidate = `${slugify(eventTitle || name)}-${crypto.randomBytes(6).toString('hex')}`;
-      if (RESERVED_SLUGS.has(candidate)) continue;
-      const taken = await pool.query('SELECT 1 FROM event_owners WHERE slug = $1', [candidate]);
-      if (!taken.rows.length) {
-        slug = candidate;
-        break;
-      }
-    }
-    if (!slug) return res.status(500).json({ error: 'slug_generation_failed' });
-
-    await pool.query(
-      "INSERT INTO event_owners (slug, name, phone, password_hash, status) VALUES ($1, $2, $3, $4, 'pending')",
-      [slug, name, phone, hashPassword(password)]
-    );
-    await pool.query(
-      `INSERT INTO event_state (slug, data) VALUES ($1, $2)
-       ON CONFLICT (slug) DO NOTHING`,
-      [
-        slug,
-        {
-          ev: { hosts: eventTitle || name },
-          guests: [],
-          budget: [],
-          tables: [],
-          seatOf: {},
-          designReqs: [],
-          photos: [],
-          tid: 0,
-          bid: 1,
-          cart: [],
-          tier: 'm',
-        },
-      ]
-    );
-    sessionVer.set(slug, 0);
-    eventStatus.set(slug, 'pending');
+    const r = await createEvent({ name, phone, eventTitle, passwordHash: hashPassword(password), status: 'pending' });
+    if (r.error) return res.status(r.error === 'phone_taken' ? 409 : 500).json({ error: r.error });
+    const slug = r.slug;
     setSessionCookie(req, res, slug);
     res.json({ ok: true, slug });
   } catch (err) {
@@ -507,7 +551,7 @@ app.get('/api/me', async (req, res) => {
       slug,
     ]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
-    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, features: featureList(slug), paywall: paywallOn() });
+    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, features: featureList(slug), paywall: enforced(slug), enforced: enforced(slug), tier: ownerTier(slug), cap: guestCap(slug) });
   } catch (err) {
     console.error('GET /api/me error', err);
     res.status(500).json({ error: 'server_error' });
@@ -574,8 +618,22 @@ const PAID_FEATURES = ['seat', 'gallery', 'checkin'];
 const eventFeatures = new Map();
 function parseFeatures(t) { return new Set(String(t || '').split(',').filter((f) => PAID_FEATURES.includes(f))); }
 const paywallOn = () => process.env.PAYWALL === '1';
-function hasFeature(slug, f) { return !paywallOn() || (eventFeatures.get(slug) || new Set()).has(f); }
+const managedSet = new Set();
+// Enforced = PAYWALL=1 for everyone, or an event the site admin opened with a package.
+const enforced = (slug) => paywallOn() || managedSet.has(slug);
+const signupOpen = () => process.env.SIGNUP_OPEN === '1';
+function hasFeature(slug, f) { return !enforced(slug) || (eventFeatures.get(slug) || new Set()).has(f); }
 function featureList(slug) { return PAID_FEATURES.filter((f) => hasFeature(slug, f)); }
+// Package = how many invitations (guest rows) the event may hold. Enforced here, never by the browser.
+const TIER_CAPS = { s: 100, m: 300, l: 600 };
+const tierCache = new Map();
+const ownerTier = (slug) => tierCache.get(slug) || '';
+function guestCap(slug) {
+  if (!enforced(slug)) return 2000;
+  const t = ownerTier(slug);
+  return TIER_CAPS[t] || (+process.env.UNPAID_GUEST_CAP > 0 ? +process.env.UNPAID_GUEST_CAP : 600);
+}
+const siteUrl = (req) => (process.env.SITE_URL || '').replace(/\/+$/, '') || 'https://' + req.get('host');
 function ensureTokens(guests) {
   const seen = new Set();
   for (const g of guests || []) {
@@ -694,7 +752,12 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
       clashes.push(cur); // a different guest (self-RSVP) got the same id: keep both
       cur = null;
     }
-    if (!cur) { if (!inc.createdAt) inc.createdAt = Date.now(); out.push(inc); continue; }
+    if (!cur) {
+      if (!inc.createdAt) inc.createdAt = Date.now();
+      // only the site admin marks invitations sent, so a new guest always starts unsent
+      inc.invSent = false; inc.invSentAt = null; inc.reminded = 0;
+      out.push(inc); continue;
+    }
     const merged = { ...inc };
     if ((cur.at || 0) > (inc.at || 0)) {
       for (const k of RSVP_FIELDS) merged[k] = cur[k];
@@ -736,6 +799,12 @@ app.put('/api/state/:slug', async (req, res) => {
       guests: mergeGuests(current.guests, incoming.guests, baseMs),
     };
     delete merged.photos;
+    const cap = guestCap(slug);
+    if (merged.guests.length > cap && merged.guests.length > (current.guests || []).length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'guest_limit', cap, tier: ownerTier(slug) });
+    }
+    if (enforced(slug) && ownerTier(slug)) merged.tier = ownerTier(slug);
     if (!hasFeature(slug, 'seat')) {
       for (const k of ['tables', 'seatOf', 'tid']) { if (current[k] === undefined) delete merged[k]; else merged[k] = current[k]; }
       if (merged.ev && typeof merged.ev === 'object') merged.ev.hallImg = (current.ev && current.ev.hallImg) || null;
@@ -806,7 +875,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     if (data.ev && /^\d{4}-\d{2}-\d{2}$/.test(data.ev.deadline || '') && data.ev.deadline < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'deadline_passed' }); }
     if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
     if (!g && !str(b.name, 80).trim()) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'name_required' }); }
-    if (!g && (data.guests.length >= 2000 || data.guests.filter((x) => x.selfAdded).length >= 500)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
+    if (!g && (data.guests.length >= Math.min(2000, guestCap(slug)) || data.guests.filter((x) => x.selfAdded).length >= 500)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
     if (!g && rateLimited('rsvpnew:' + slug, 600, 60 * 60 * 1000)) { await client.query('ROLLBACK'); return res.status(429).json({ error: 'too_many_attempts' }); }
     if (!g) {
       const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
@@ -926,6 +995,7 @@ function renderIndex(title, desc, req, img) {
 // Site-owner (you, as the builder of the site - not a single event's owner) admin
 // panel: lists every signed-up event across the whole platform. Protected separately
 // from per-event owner login, with its own password (ADMIN_USER/ADMIN_PASS).
+function isSiteAdminCookie(req) { const p = verify(parseCookies(req).vanue_admin); return !!(p && p.adm === 1); }
 function requireSiteAdmin(req, res, next) {
   const hdr = req.headers.authorization || '';
   const [scheme, encoded] = hdr.split(' ');
@@ -936,7 +1006,12 @@ function requireSiteAdmin(req, res, next) {
     const h = (x) => crypto.createHash('sha256').update(String(x)).digest();
     const okU = crypto.timingSafeEqual(h(dec.slice(0, i)), h(process.env.ADMIN_USER));
     const okP = crypto.timingSafeEqual(h(dec.slice(i + 1)), h(process.env.ADMIN_PASS));
-    if (i > 0 && okU && okP) { res.set('Cache-Control', 'no-store'); return next(); }
+    if (i > 0 && okU && okP) {
+      res.set('Cache-Control', 'no-store');
+      // a short signed cookie that marks this browser as the site admin (lets him open events without the signup limit)
+      if (!isSiteAdminCookie(req)) res.append('Set-Cookie', `vanue_admin=${sign({ adm: 1, exp: Date.now() + 12 * 3600e3 })}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${12 * 3600}${req.secure ? '; Secure' : ''}`);
+      return next();
+    }
     noteFail('admin|' + req.ip);
   }
   res.set('WWW-Authenticate', 'Basic realm="VANUE site admin"');
@@ -997,6 +1072,20 @@ app.post('/api/reset-password', smallJson, async (req, res) => {
     res.json({ ok: true, slug: rows[0].slug });
   } catch (err) {
     console.error('POST /api/reset-password error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+app.post('/api/admin/events/:slug/tier', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const t = String((req.body || {}).tier || '');
+  if (t && !TIER_CAPS[t]) return res.status(400).json({ error: 'bad_tier' });
+  try {
+    const { rowCount } = await pool.query('UPDATE event_owners SET tier = $2 WHERE slug = $1', [req.params.slug, t]);
+    if (!rowCount) return res.status(404).json({ error: 'not_found' });
+    tierCache.set(req.params.slug, t);
+    res.json({ ok: true, tier: t, cap: guestCap(req.params.slug) });
+  } catch (err) {
+    console.error('POST /api/admin/tier error', err);
     res.status(500).json({ error: 'server_error' });
   }
 });
@@ -1061,7 +1150,7 @@ app.post('/api/admin/events/:slug/sent', requireSiteAdmin, smallJson, async (req
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
-      SELECT o.slug, o.name, o.phone, o.created_at, o.status, o.features, s.data, s.updated_at,
+      SELECT o.slug, o.name, o.phone, o.created_at, o.status, o.features, o.tier, o.managed, s.data, s.updated_at,
         (SELECT COUNT(*)::int FROM event_photos p WHERE p.slug = o.slug) AS photo_count
       FROM event_owners o
       LEFT JOIN event_state s ON s.slug = o.slug
@@ -1074,6 +1163,8 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
         slug: r.slug,
         status: r.status,
         features: [...parseFeatures(r.features)],
+        tier: r.tier || '',
+        managed: !!r.managed,
         ownerName: r.name,
         ownerPhone: r.phone,
         createdAt: r.created_at,
@@ -1097,10 +1188,11 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
       totalEvents: rows.filter((r) => r.status === 'approved').length,
       totalGuestsInvited: events.reduce((s, e) => s + e.guestCount, 0),
       totalRsvpYes: events.reduce((s, e) => s + e.rsvpYes, 0),
-      // No payment integration exists yet (site launched free) - this is real, not a placeholder.
       payingCustomers: 0,
       revenueThisMonth: 0
     };
+    totals.paywall = paywallOn();
+    totals.signupOpen = signupOpen();
     totals.pendingApproval = rows.filter(r => r.status === 'pending').length;
     res.json({ events, totals });
   } catch (err) {

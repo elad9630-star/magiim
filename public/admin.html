@@ -56,6 +56,24 @@
 <div class="note" id="payNote"></div>
 
 <section>
+  <h2>פתיחת אירוע ללקוח</h2>
+  <div class="bar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <label>שם הלקוח<br><input id="nName" autocomplete="off"></label>
+    <label>טלפון (זה שם המשתמש)<br><input id="nPhone" type="tel" inputmode="tel" autocomplete="off"></label>
+    <label>שם האירוע<br><input id="nTitle" placeholder="למשל: דנה ויוסי" autocomplete="off"></label>
+    <label>חבילה<br><select id="nTier" onchange="newQuote()"><option value="s">קטנה, עד 100 מוזמנים</option><option value="m" selected>רגילה, עד 300 מוזמנים</option><option value="l">גדולה, עד 600 מוזמנים</option></select></label>
+  </div>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0">
+    <label><input type="checkbox" data-nadd="seat" onchange="newQuote()"> הושבה (₪129)</label>
+    <label><input type="checkbox" data-nadd="gallery" onchange="newQuote()"> גלריה (₪79)</label>
+    <label><input type="checkbox" data-nadd="checkin" onchange="newQuote()"> צ׳ק-אין (₪59)</label>
+    <label><input type="checkbox" data-nadd="designer" onchange="newQuote()"> עיצוב אישי (₪199, רק בהצעת המחיר)</label>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b id="nQuote"></b><button onclick="createEvent()">פתיחת האירוע ויצירת סיסמה</button></div>
+  <div id="nOut"></div>
+</section>
+
+<section>
   <h2>הדרך ל-₪8,000 בחודש</h2>
   <p class="sub" style="margin-bottom:12px">זה מחשבון תכנון עם הנחות שאפשר לשנות - לא נתוני אמת, כי עדיין אין מערכת תשלומים מחוברת. משמש להערכת כמה אירועים/לקוחות צריך כדי להגיע ליעד.</p>
   <div class="sim" id="simBox"></div>
@@ -72,7 +90,9 @@
     <label><input type="checkbox" data-feat="gallery"> גלריה</label>
     <label><input type="checkbox" data-feat="checkin"> צ׳ק-אין</label>
     <span id="featNote" style="color:#8a7f73;font-size:12px"></span>
+    <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (100)</option><option value="m">רגילה (300)</option><option value="l">גדולה (600)</option></select></label>
   </div>
+  <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
   <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
   <div id="evList"></div>
 </div></div>
@@ -100,11 +120,12 @@ async function load(){
       <div class="kpi"><small>אישורי הגעה (כן)</small><b>${totals.totalRsvpYes}</b></div>
       <div class="kpi"><small>לקוחות משלמים החודש</small><b>${totals.payingCustomers}</b></div>
       <div class="kpi"><small>הכנסה החודש</small><b>₪${totals.revenueThisMonth}</b></div>`;
-    document.getElementById('payNote').textContent='האתר רץ כרגע בחינם (אין מחירון פעיל) - לכן "לקוחות משלמים" ו"הכנסה" הם 0 באמת, לא חסר דיווח. ברגע שתפעילי תשלום, המספרים האלה יתחילו לזוז.';
+    TOT=totals;
+    document.getElementById('payNote').textContent='התשלום נעשה מחוץ לאתר (העברה או פייבוקס), לכן "לקוחות משלמים" ו"הכנסה" לא נספרים כאן.'+(totals.signupOpen?' שימו לב: ההרשמה הציבורית פתוחה (SIGNUP_OPEN=1).':'');
     if(!events.length){out.innerHTML='<div class="empty">אין עדיין אף ליד רשום</div>';return}
     out.innerHTML=`<table><thead><tr>
       <th>מצב</th><th>פעולות</th><th>בעל האירוע</th><th>טלפון</th><th>אירוע</th><th>קישור</th>
-      <th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נרשם</th>
+      <th>חבילה</th><th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נרשם</th>
     </tr></thead><tbody>${events.map(e=>`
       <tr>
         <td>${statusBadge(e.status)}</td>
@@ -113,6 +134,7 @@ async function load(){
         <td>${esc(e.ownerPhone)}</td>
         <td>${esc(e.eventTitle||'—')}</td>
         <td><a href="/e/${encodeURIComponent(e.slug)}/#guest" target="_blank">${e.slug}</a></td>
+        <td>${e.managed?(TIER_NAME[e.tier]||'—')+(e.features.length?'<br><small>'+e.features.map(f=>FEAT_NAME[f]).join(', ')+'</small>':''):'<small style="color:#8a7f73">ישן, הכל פתוח</small>'}</td>
         <td>${e.guestCount}</td>
         <td><span class="stat yes">${e.rsvpYes}</span></td>
         <td><span class="stat no">${e.rsvpNo}</span></td>
@@ -140,13 +162,19 @@ async function resetLink(slug,phone){
   if(confirm('הקישור נוצר. לפתוח וואטסאפ עם הודעה מוכנה לבעל האירוע?\n(ביטול = רק להעתיק)'))window.open(wa,'_blank');
   else prompt('העתיקו את הקישור:',url)}
 async function setStatus(slug,status){
-  const msg={approved:'לאשר ולפתוח את האירוע לאורחים?',rejected:'לדחות את האירוע? אורחים לא יוכלו לפתוח אותו.',closed:'לבטל את האירוע? אורחים לא יוכלו לפתוח אותו יותר. הנתונים נשמרים ואפשר לפתוח מחדש.'}[status];
+  let msg={approved:'לאשר ולפתוח את האירוע לאורחים?',rejected:'לדחות את האירוע? אורחים לא יוכלו לפתוח אותו.',closed:'לבטל את האירוע? אורחים לא יוכלו לפתוח אותו יותר. הנתונים נשמרים ואפשר לפתוח מחדש.'}[status];
+
   if(!confirm(msg))return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/status',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({status})});
   if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}
   load()}
 /* ---- one event: guest list, sending from the admin's own WhatsApp, paid add-ons ---- */
-let EVENTS=[],CUR=null;
+let EVENTS=[],CUR=null,TOT={};setTimeout(newQuote,0);
+const TIER_NAME={s:'קטנה (100)',m:'רגילה (300)',l:'גדולה (600)'},FEAT_NAME={seat:'הושבה',gallery:'גלריה',checkin:'צ׳ק-אין'};
+/* the site's price list (same as the price page): one-time per event, VAT included; 15% off the total with 3 add-ons or more */
+const PRICE_T={s:149,m:249,l:349},PRICE_A={seat:129,gallery:79,checkin:59,designer:199};
+function quote(t,adds){const sum=(PRICE_T[t]||0)+adds.reduce((s,a)=>s+(PRICE_A[a]||0),0),disc=adds.length>=3?Math.round(sum*.15):0;return{sum,disc,total:sum-disc}}
+function quoteText(t,adds){const q=quote(t,adds);return `₪${q.total}`+(q.disc?` (במקום ₪${q.sum}, 15% הנחה)`:'')}
 const TYPE_LABEL={wedding:'חתונה',bar:'בר מצווה',bat:'בת מצווה',brit:'ברית',zeved:'בריתה',henna:'חינה',engage:'אירוסין',birthday:'יום הולדת',corporate:'אירוע חברה',house:'חנוכת בית'};
 const intl=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('972'))p=p.slice(3);p=p.replace(/^0+/,'');return /^\d{8,9}$/.test(p)?'972'+p:''};
 const fdate=d=>{if(!d)return '';try{return new Date(d+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return ''}};
@@ -165,7 +193,7 @@ async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   document.getElementById('evTitle').textContent=(e.eventTitle||CUR.ev.hosts||slug);
   document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שימו לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
   document.querySelectorAll('[data-feat]').forEach(c=>{c.checked=(e.features||[]).includes(c.dataset.feat);c.onchange=saveFeat});
-  document.getElementById('featNote').textContent='(נאכף רק אחרי שמפעילים תשלומים, עכשיו הכל פתוח)';
+  document.getElementById('tierSel').value=e.tier||'';renderMng();
   document.getElementById('evFilter').onchange=renderEv;renderEv();document.getElementById('evPanel').classList.add('on')}
 function closeEv(){document.getElementById('evPanel').classList.remove('on');CUR=null;load()}
 function renderEv(){const f=document.getElementById('evFilter').value;
@@ -177,9 +205,43 @@ function renderEv(){const f=document.getElementById('evFilter').value;
     <td>${ph?`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(inviteText(g))}" onclick="markSent(${g.id},'invite')">הזמנה</a>${g.status==='pending'?`<a class="wa rem" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(remindText(g))}" onclick="markSent(${g.id},'remind')">תזכורת</a>`:''}`:'<span style="color:#8a7f73">אין מספר תקין</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">אין מוזמנים בסינון הזה</div>'}
 async function markSent(id,kind){const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/sent',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({id,kind})});
   if(r.ok){const d=await r.json();const g=CUR.guests.find(x=>x.id===id);if(g){g.invSent=d.invSent;g.reminded=d.reminded}setTimeout(renderEv,300)}}
+async function saveTier(){const tier=document.getElementById('tierSel').value;
+  if(!tier&&CUR.e.managed){alert('לאירוע שנפתח עם חבילה צריך לבחור חבילה');document.getElementById('tierSel').value=CUR.e.tier||'';return}
+  if(!confirm('לשנות את החבילה ל'+(TIER_NAME[tier]||'ללא')+'?'+(CUR.e.managed?'':'\n(האירוע ישן ופתוח לגמרי, החבילה תיאכף רק אחרי "החלה על האירוע")'))){document.getElementById('tierSel').value=CUR.e.tier||'';return}
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/tier',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({tier})});
+  if(!r.ok){alert('השמירה נכשלה ('+r.status+')');document.getElementById('tierSel').value=CUR.e.tier||'';return}CUR.e.tier=tier;renderMng()}
+function renderMng(){const e=CUR.e,box=document.getElementById('mngBox');
+  const adds=(e.features||[]);
+  box.innerHTML=e.managed
+    ?`<b>החבילה נאכפת.</b> עד ${({s:100,m:300,l:600})[e.tier]||'?'} מוזמנים. הצעת מחיר למה שפתוח עכשיו: <b>${quoteText(e.tier,adds)}</b>`
+    :`<b>אירוע ישן: הכל פתוח בלי הגבלה.</b> <button class="ghost" style="padding:2px 8px" onclick="setManaged(true)">החלה של החבילה והתוספות על האירוע</button>`}
+async function setManaged(on){if(!CUR.e.tier){alert('קודם בוחרים חבילה');return}
+  if(!confirm('מעכשיו האירוע יקבל רק את החבילה והתוספות שסימנת. להמשיך?'))return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/managed',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({on})});
+  if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}CUR.e.managed=on;renderMng()}
+/* ---- open a new event for a customer ---- */
+function newQuote(){const t=document.getElementById('nTier').value,adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd);
+  document.getElementById('nQuote').textContent='הצעת מחיר: '+quoteText(t,adds)}
+async function createEvent(){const v=id=>document.getElementById(id).value.trim();
+  const name=v('nName'),phone=v('nPhone'),eventTitle=v('nTitle'),tier=v('nTier');
+  const adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd),features=adds.filter(a=>FEAT_NAME[a]);
+  const out=document.getElementById('nOut');
+  if(!name||!phone){out.textContent='צריך שם וטלפון של הלקוח';return}
+  if(!confirm(`לפתוח אירוע ל${name} (${phone})?\nחבילה ${TIER_NAME[tier]}${features.length?', '+features.map(f=>FEAT_NAME[f]).join(', '):''}\nהצעת מחיר: ${quoteText(tier,adds)}`))return;
+  const r=await fetch('/api/admin/create-event',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({name,phone,eventTitle,tier,features})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){out.textContent=d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה':d.error==='bad_phone'?'מספר הטלפון לא תקין':'הפתיחה נכשלה ('+r.status+')';return}
+  const msg=`היי ${name}, האירוע שלך ב-VANUE מוכן 🎉\nכניסה לדף הניהול: ${d.loginUrl}\nטלפון: ${d.phone}\nסיסמה זמנית: ${d.password}\nאחרי הכניסה אפשר לבנות את ההזמנה ולהוסיף מוזמנים. את ההודעות לאורחים אנחנו שולחים בשבילך.`;
+  const p=d.phone.replace(/^0/,'972');
+  out.innerHTML=`<div style="background:#eef7f0;border:1px solid #1f7a3a;border-radius:10px;padding:12px;margin-top:10px">
+    <b>האירוע נפתח.</b> הסיסמה מוצגת רק עכשיו, אחר כך אי אפשר לראות אותה (רק ליצור קישור איפוס).<br>
+    טלפון לכניסה: <b>${esc(d.phone)}</b> · סיסמה זמנית: <b style="font-family:monospace;font-size:16px">${esc(d.password)}</b><br>
+    <a class="wa" target="_blank" href="https://wa.me/${p}?text=${encodeURIComponent(msg)}">שליחת הפרטים בוואטסאפ</a>
+    <button class="ghost" style="padding:4px 10px" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(msg))}).then(()=>alert('ההודעה הועתקה'))">העתקת ההודעה</button></div>`;
+  ['nName','nPhone','nTitle'].forEach(id=>document.getElementById(id).value='');load()}
 async function saveFeat(){const list=[...document.querySelectorAll('[data-feat]')].filter(c=>c.checked).map(c=>c.dataset.feat);
   const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/features',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({features:list})});
-  if(!r.ok){alert('השמירה נכשלה ('+r.status+')');return}CUR.e.features=list}
+  if(!r.ok){alert('השמירה נכשלה ('+r.status+')');return}CUR.e.features=list;renderMng()}
 async function enterEv(){if(!confirm('להיכנס לדף הניהול של האירוע הזה? (הכניסה מחליפה כניסה קודמת שלך כבעל אירוע בדפדפן הזה)'))return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/enter',{method:'POST',headers:{'x-admin-action':'1'}});
   if(!r.ok){alert('הכניסה נכשלה ('+r.status+')');return}window.open('/e/'+encodeURIComponent(CUR.slug)+'/#dash','_blank')}
