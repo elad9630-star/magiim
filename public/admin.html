@@ -110,7 +110,7 @@ async function setStatus(slug,status){
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/status',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({status})});
   if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}
   load()}
-function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
 /* revenue planning calculator - same assumptions/formula as the original sales-demo simulator */
 const SIM=[['sEv','אירועים בחודש',35],['sPr','מחיר חבילה ממוצע ₪',240],['sAt','% שקונים תוספת',50],['sAd','תוספת ממוצעת ₪',99],['sPro','ספקי פרו (₪149)',15],['sPrem','ספקי פרימיום (₪299)',5],['sLd','לידים לספקים (₪25 לליד)',40],['sMk','פרסום ממומן ₪',1500]];
