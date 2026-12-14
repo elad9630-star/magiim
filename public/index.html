@@ -484,7 +484,7 @@ button.genv-seal{border:0;padding:0;line-height:1}
 .L-wain{display:grid;grid-template-columns:1fr 320px;gap:60px;align-items:center}
 .L-wa h2{font-size:clamp(40px,5vw,72px);line-height:.95;margin:14px 0 30px}
 .L-wa .L-kicker{color:var(--crimson)}
-.L-foot{background:var(--night);color:#8f8472;padding:40px 0}.L-foot .wrap{display:flex;justify-content:space-between;align-items:center}.L-foot .L-logo{color:#efe6d6}
+.L-foot{background:var(--night);color:#8f8472;padding:40px 0}.L-foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}.L-foot .L-logo{color:#efe6d6}
 .rv{opacity:0;transform:translateY(28px);transition:opacity .9s cubic-bezier(.2,.8,.2,1),transform .9s cubic-bezier(.2,.8,.2,1)}
 .rv.in{opacity:1;transform:none}
 .L-copy .rv:nth-child(2){transition-delay:.1s}.L-copy .rv:nth-child(3){transition-delay:.25s}.L-copy .rv:nth-child(4){transition-delay:.35s}.L-copy .rv:nth-child(5){transition-delay:.45s}
@@ -933,7 +933,7 @@ body.hub-ok .help-bot{display:flex}
    <details><summary>איך הקייטרינג יודע כמה מנות טבעוניות?</summary><p>בדף הניהול יש ספירת מנות לפי סוג, ולחיצה אחת מורידה אותה כקובץ מוכן לקייטרינג.</p></details>
   </section>
  </div>
- <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
+ <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span><div style="flex-basis:100%;margin-top:8px;font-size:14px"><a href="/terms" onclick="event.preventDefault();go('terms')" style="color:inherit;text-decoration:underline"><b>ביטול עסקה</b></a>: אפשר לבטל במייל, בווטסאפ, בטלפון או בדואר רשום<span data-si="email" hidden> · מייל: <a data-si-val style="color:inherit"></a></span><span data-si="phone" hidden> · טלפון: <a data-si-val style="color:inherit"></a></span></div></div></footer>
 </section>
 
 <!-- ============ PRIVACY ============ -->
