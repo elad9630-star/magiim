@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title id="pageTitle">__OG_TITLE__</title>
+<meta name="description" content="__OG_DESC__">
+__HEAD_EXTRA__
 <meta property="og:type" content="website">
 <meta property="og:title" id="ogTitle" content="__OG_TITLE__">
 <meta property="og:description" id="ogDesc" content="__OG_DESC__">
@@ -1165,19 +1167,7 @@ body.hub-ok .help-bot{display:flex}
 </div></section>
 
 <!-- ============ ADMIN (business owner) ============ -->
-<section class="view" id="v-admin"><div class="wrap">
- <div class="pagehead"><div><div class="eyebrow">בעל העסק</div><h1>הניהול שלך</h1><p>לידים מהפרסומת, לקוחות משלמים ואירועים פעילים.</p></div></div>
- <div class="kpis" id="aKpis"></div>
- <div style="height:20px"></div>
- <h2 style="font-size:28px;margin-bottom:4px">הדרך ל-₪8,000 בחודש</h2><p style="color:var(--mute);margin:0">שנו את המספרים וראו כמה נשאר נטו מכל מקורות ההכנסה.</p>
- <div class="sim" id="simBox"></div><div id="simOut" style="max-width:560px;margin-bottom:50px"></div>
- <h2 style="font-size:28px;margin-bottom:14px">לידים מהפרסומת</h2>
- <table><thead><tr><th>שם</th><th>טלפון</th><th>מקור</th><th>נכנס</th><th>סטטוס</th><th></th></tr></thead><tbody id="leadsBody"></tbody></table>
- <div style="height:40px"></div>
- <h2 style="font-size:28px;margin-bottom:4px">בקשות עיצוב אישי ע״י מעצבת (₪199)</h2><p style="color:var(--mute);margin:0 0 14px">כשלקוח קונה את התוספת, הבקשה שלו מופיעה כאן - את מקבלת בריף, מעצבת בחוץ, ומעלה את התוצאה חזרה.</p>
- <div id="designReqs"></div>
- <div style="height:80px"></div>
-</div></section>
+<section class="view" id="v-admin"></section>
 
 <!-- ============ PRICING ============ -->
 <section class="view" id="v-pricing"><div class="wrap">
@@ -4234,17 +4224,7 @@ function closeRemind(){$('#remModal').classList.remove('on')}
 function sendRemind(){const pend=guests.filter(g=>g.status==='pending');if(SLUG!=='demo'){toast('שליחה אוטומטית לכולם עוד לא פעילה. אפשר לשלוח לכל מוזמן בכפתור "שליחה ידנית"');return}pend.forEach(g=>g.reminded++);closeRemind();renderDash();toast(`תזכורת נשלחה ל-${pend.length} מוזמנים (הדגמה)`)}
 
 /* ---------- admin ---------- */
-const LS={paid:['שילם','yes'],sent:['נשלחה הודעה','pending'],noreply:['לא ענה','no']};
-function renderAdmin(){const paid=leads.filter(l=>l.status==='paid').length;const price=+PRICE.replace(/\D/g,'');
- $('#aKpis').innerHTML=`<div class="kpi"><small>לידים החודש</small><b>${leads.length}</b><span>מכל הפרסומות</span></div>
-  <div class="kpi"><small>שילמו</small><b>${paid}</b><span>המרה ${Math.round(paid/leads.length*100)}%</span></div>
-  <div class="kpi"><small>הכנסות</small><b>₪${(paid*price).toLocaleString('he-IL')}</b><span>לפי ${PRICE} לאירוע</span></div>
-  <div class="kpi"><small>אירועים פעילים</small><b>${paid}</b><span>כולל ${esc(ev.hosts)}</span></div>`;
- $('#leadsBody').innerHTML=leads.map((l,i)=>`<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.phone)}</td><td class="side">${l.src}</td><td class="side">${l.ago?`לפני ${l.ago} שע׳`:'עכשיו'}</td>
-  <td><select class="st ${LS[l.status][1]}" data-i="${i}">${Object.entries(LS).map(([k,v])=>`<option value="${k}" ${k===l.status?'selected':''}>${v[0]}</option>`).join('')}</select></td>
-  <td><a class="wa" target="_blank" href="https://wa.me/${intlPhone(l.phone)}">ווטסאפ</a></td></tr>`).join('');
- $$('#leadsBody .st').forEach(s=>s.onchange=()=>{leads[+s.dataset.i].status=s.value;renderAdmin()});
- renderDesignReqs()}
+function renderAdmin(){}
 /* ===== custom design requests (עיצוב אישי addon) ===== */
 let designReqs=[{id:1,client:'נועה & איתי',brief:'משהו בסגנון בוהו-שיק, גוונים חמים, בלי פרחים ורודים - מעדיפים כתום/חרדל.',status:'pending',createdAt:Date.now()-2*864e5,finalImg:null}];
 function requestCustomDesign(){if(designReqs.some(r=>r.client===ev.hosts&&r.status==='pending'))return false;
@@ -4484,14 +4464,7 @@ let qIds=[];
 function openQuote(ids){qIds=ids;$('#qTo').textContent='הבקשה תישלח ל: '+ids.map(id=>vendors.find(v=>v.id===id).n).join(', ');$('#qModal').classList.add('on')}
 function sendQuote(){vLeads.push({ids:qIds,at:Date.now()});$('#qModal').classList.remove('on');toast(`הבקשה נשלחה ל-${qIds.length} ספקים. ההצעות יגיעו אליכם בווטסאפ`)}
 
-/* ===== revenue simulator (admin) ===== */
-const SIM=[['sEv','אירועים בחודש',35],['sPr','מחיר חבילה ממוצע ₪',240],['sAt','% שקונים תוספת',50],['sAd','תוספת ממוצעת ₪',99],['sPro','ספקי פרו (₪149)',15],['sPrem','ספקי פרימיום (₪299)',5],['sLd','לידים לספקים (₪25 לליד)',40],['sMk','פרסום ממומן ₪',1500]];
-function sim(){const box=$('#simBox');if(!box.dataset.ok){box.innerHTML=SIM.map(([id,l,v])=>`<div class="field"><label>${l}</label><input type="number" id="${id}" value="${v}"></div>`).join('');box.dataset.ok=1;$$('#simBox input').forEach(i=>i.oninput=sim)}
- const v=id=>+$('#'+id).value||0,net=x=>x/1.18;
- const S=[['אישורי הגעה',v('sEv')*(net(v('sPr'))-21)],['תוספות',v('sEv')*v('sAt')/100*(net(v('sAd'))-2)],['מנויי ספקים',net(v('sPro')*149+v('sPrem')*299)],['לידים לספקים',net(v('sLd')*25)],['עלויות קבועות',-400],['פרסום',-v('sMk')]];
- const tot=S.reduce((s,x)=>s+x[1],0),pct=Math.max(0,Math.min(100,tot/8000*100)),f=n=>(n<0?'-':'')+'₪'+Math.round(Math.abs(n)).toLocaleString('he-IL');
- $('#simOut').innerHTML=`<table>${S.map(x=>`<tr><td>${x[0]}</td><td class="num" style="color:${x[1]<0?'var(--no)':'inherit'}">${f(x[1])}</td></tr>`).join('')}<tr><td><b>נטו בחודש (לפני מס הכנסה)</b></td><td class="num"><b>${f(tot)}</b></td></tr></table>
-  <div class="goal ${tot<8000?'miss':''}"><i style="width:${pct}%"></i></div><div class="side">${tot>=8000?'עוברים את היעד של ₪8,000':'חסרים '+f(8000-tot)+' ליעד של ₪8,000'}</div>`}
+function sim(){}
 /* ===== v4: hero, reveal, meals ===== */
 (()=>{const seq=['p2','p1-champ','p4','p3-champ','p6-blush','p1-pearl','p5','p2-blush'];let i=0;const put=()=>{$('#heroCard').innerHTML=inviteHTML({...ev,design:seq[i%seq.length],font:['frank','bellefair','david','noto'][i%4]})};put();
  setInterval(()=>{const c=$('#heroCard');if(!c.offsetParent)return;c.style.opacity=0;setTimeout(()=>{i++;put();c.style.opacity=1},600)},3200)})();

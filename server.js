@@ -397,11 +397,18 @@ app.get('/api/backup-export', async (req, res) => {
 // owner pages, the admin and the API are all marked noindex (guests with a link still open them).
 const INDEXABLE = new Set(['/', '/terms', '/privacy', '/accessibility']);
 app.use((req, res, next) => {
-  if (!INDEXABLE.has(req.path) && !req.path.startsWith('/img/') && req.path !== '/robots.txt') res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  if (!INDEXABLE.has(req.path) && !req.path.startsWith('/img/') && req.path !== '/robots.txt' && req.path !== '/sitemap.xml') res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
   next();
 });
 app.get('/robots.txt', (req, res) => {
-  res.type('text/plain').send('User-agent: *\nDisallow: /api/\nDisallow: /admin\nAllow: /\n');
+  res.type('text/plain').send('User-agent: *\nDisallow: /api/\nDisallow: /admin\nAllow: /\n\nSitemap: ' + siteUrl(req) + '/sitemap.xml\n');
+});
+// Only the public pages that may appear on Google.
+app.get('/sitemap.xml', (req, res) => {
+  const base = siteUrl(req);
+  const urls = [['/', '1.0'], ['/terms', '0.3'], ['/privacy', '0.3'], ['/accessibility', '0.3']];
+  res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    urls.map(([u, pr]) => `  <url><loc>${base}${u}</loc><priority>${pr}</priority></url>`).join('\n') + '\n</urlset>\n');
 });
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
 app.get('/admin.html', (req, res) => res.redirect('/admin'));
@@ -1176,8 +1183,37 @@ app.delete('/api/photos/:slug/:id', async (req, res) => {
 // with the og:title/og:description swapped in per event so a WhatsApp link to an
 // invitation shows a real preview card (name, date, venue) instead of a bare link.
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-const DEFAULT_OG_TITLE = 'VANUE · אישורי הגעה לאירועים';
-const DEFAULT_OG_DESC = 'אישורי הגעה, סידורי הושבה ותקציב - הכל במקום אחד.';
+const DEFAULT_OG_TITLE = 'VANUE · אישורי הגעה בווטסאפ, הזמנות דיגיטליות והושבה';
+const DEFAULT_OG_DESC = 'הזמנה דיגיטלית מעוצבת שיוצאת בווטסאפ, אישורי הגעה בלחיצה, בחירת מנה וסידורי הושבה לחתונה, בר ובת מצווה וכל אירוע. בלי אפליקציה, מ-₪199 לאירוע.';
+// Title and description per public page, for Google and link previews.
+const PAGE_META = {
+  '/terms': ['תנאי שימוש וביטול · VANUE', 'תנאי השימוש של VANUE: מה כלול בשירות, תשלום, ביטול עסקה והחזרים.'],
+  '/privacy': ['מדיניות פרטיות · VANUE', 'איזה מידע VANUE שומרת על בעלי אירועים ומוזמנים, למה, לכמה זמן ואיך מבקשים לעיין בו או למחוק אותו.'],
+  '/accessibility': ['הצהרת נגישות · VANUE', 'הצהרת הנגישות של VANUE: רמת הנגישות באתר, מה הותאם ואיך פונים לרכז הנגישות.'],
+  '/signup': ['קבלת הצעת מחיר · VANUE', DEFAULT_OG_DESC],
+  '/login': ['כניסת בעלי אירוע · VANUE', DEFAULT_OG_DESC],
+  '/reset': ['סיסמה חדשה · VANUE', DEFAULT_OG_DESC],
+};
+const SEO_PATHS = new Set(['/', '/terms', '/privacy', '/accessibility']);
+const TIER_OFFERS = [['עד 200 מוזמנים', 199], ['עד 400 מוזמנים', 349], ['עד 600 מוזמנים', 549], ['600+ מוזמנים', 749]];
+function headExtra(req) {
+  if (!req || !SEO_PATHS.has(req.path)) return '';
+  const base = siteUrl(req);
+  let out = `<link rel="canonical" href="${escapeHtml(base + req.path)}">`;
+  if (req.path === '/') {
+    const ld = { '@context': 'https://schema.org', '@graph': [
+      { '@type': 'Organization', '@id': base + '/#org', name: 'VANUE', url: base + '/', logo: base + '/img/og.jpg',
+        email: process.env.CONTACT_EMAIL || 'byvanue@gmail.com', areaServed: 'IL' },
+      { '@type': 'WebSite', '@id': base + '/#site', name: 'VANUE', url: base + '/', inLanguage: 'he', publisher: { '@id': base + '/#org' } },
+      { '@type': 'Service', name: 'אישורי הגעה והזמנות דיגיטליות לאירועים', serviceType: 'אישורי הגעה לאירועים',
+        provider: { '@id': base + '/#org' }, areaServed: 'IL', inLanguage: 'he',
+        description: DEFAULT_OG_DESC,
+        offers: TIER_OFFERS.map(([n, p]) => ({ '@type': 'Offer', name: n, price: String(p), priceCurrency: 'ILS' })) },
+    ] };
+    out += `\n<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`;
+  }
+  return out;
+}
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -1186,8 +1222,9 @@ function renderIndex(title, desc, req, img) {
   const origin = req ? `${req.protocol}://${req.get('host')}` : '';
   const url = escapeHtml(origin + (req ? req.path : '/'));
   const image = escapeHtml(origin + (img || '/img/og.jpg'));
+  const extra = headExtra(req);
   return INDEX_HTML.replace(/__OG_TITLE__/g, () => t).replace(/__OG_DESC__/g, () => d)
-    .replace(/__OG_URL__/g, () => url).replace(/__OG_IMAGE__/g, () => image);
+    .replace(/__OG_URL__/g, () => url).replace(/__OG_IMAGE__/g, () => image).replace('__HEAD_EXTRA__', () => extra);
 }
 // Site-owner (you, as the builder of the site - not a single event's owner) admin
 // panel: lists every signed-up event across the whole platform. Protected separately
@@ -1408,7 +1445,8 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
 
 app.get(['/', '/signup', '/login', '/reset', '/terms', '/privacy', '/accessibility'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
-  res.send(renderIndex(DEFAULT_OG_TITLE, DEFAULT_OG_DESC, req));
+  const m = PAGE_META[req.path] || [DEFAULT_OG_TITLE, DEFAULT_OG_DESC];
+  res.send(renderIndex(m[0], m[1], req));
 });
 const icsEsc = (t) => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
 const ICS_TZ = ['BEGIN:VTIMEZONE', 'TZID:Asia/Jerusalem', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0300', 'DTSTART:19700327T020000',
