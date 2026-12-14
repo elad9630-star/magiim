@@ -423,6 +423,25 @@ const isPhoto = (p) => typeof p === 'string' && /^data:image\/(png|jpe?g|gif|web
 const STATUSES = new Set(['yes', 'no', 'pending']);
 const toInt = (v, lo, hi, dflt) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : dflt; };
 // Types of guest fields are forced on every save, so a value can never smuggle HTML.
+// Invitation layout (sizes, positions, hidden texts, parents' names) is set only by the owner
+// through PUT /api/state; keep it to known keys and safe numbers.
+const LAYOUT_KEYS = ['pre', 'names', 'type', 'parents', 'date', 'time', 'venue', 'addr', 'note'];
+function num(v, a, b) { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0; }
+function cleanLayout(ev) {
+  const ts = {}, off = {}, hide = {};
+  for (const k of LAYOUT_KEYS) {
+    if (ev.ts && ev.ts[k] != null) ts[k] = num(ev.ts[k], 40, 200);
+    const o = ev.off && ev.off[k];
+    if (o && typeof o === 'object') off[k] = { x: num(o.x, -80, 80), y: num(o.y, -120, 120) };
+    if (ev.hide && ev.hide[k]) hide[k] = true;
+  }
+  ev.ts = ts; ev.off = off; ev.hide = hide;
+  const side = (p) => ({ t: String((p && p.t) || '').slice(0, 60), n: String((p && p.n) || '').slice(0, 300) });
+  if (ev.parents && typeof ev.parents === 'object') ev.parents = { r: side(ev.parents.r), l: side(ev.parents.l) };
+  else delete ev.parents;
+  for (const k of ['typeLabel', 'timeLabel']) if (ev[k] != null) ev[k] = String(ev[k]).slice(0, 60);
+}
+
 function cleanGuest(g) {
   if (!g || typeof g !== 'object') return null;
   const out = { ...g };
@@ -537,6 +556,7 @@ app.put('/api/state/:slug', async (req, res) => {
       for (const k of Object.keys(merged.ev)) {
         if (typeof merged.ev[k] === 'string' && !/Img$/.test(k)) merged.ev[k] = merged.ev[k].slice(0, 2000);
       }
+      cleanLayout(merged.ev);
     }
     const up = await client.query(
       `INSERT INTO event_state (slug, data, updated_at)

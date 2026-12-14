@@ -690,6 +690,27 @@ body.hub-ok .toast{bottom:84px}
  .hub-fab span:last-child{display:none}.hub-fab{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){.demobar,.hub-in,.demobar .hub-grid button{transition:none}}
+
+/* v9: free text editing on the invitation */
+.inv-parents{display:grid;grid-template-columns:1fr 1fr;gap:4cqw;width:86%;margin:2.2cqw auto 1cqw;font-family:var(--f2);font-size:3.4cqw;line-height:1.45}
+.inv-parents b{display:block;font-size:.78em;letter-spacing:.14em;color:var(--ac);font-weight:600;margin-bottom:.8cqw}
+.inv-parents span{white-space:pre-line}
+#previewInv [data-k]{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;border-radius:4px;transition:box-shadow .15s}
+#previewInv [data-k]:hover{box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 55%,transparent)}
+#previewInv [data-k].dragging{cursor:grabbing;box-shadow:0 0 0 1.5px var(--ac);transition:none}
+.parents-f .field input{margin-bottom:8px}
+.label2 small{font-weight:400;color:var(--mute)}
+.tstyle{margin-top:22px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
+.tstyle-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+.tstyle-h b{font-family:var(--serif);font-size:19px;font-weight:500}.tstyle-h p{margin:4px 0 0;font-size:14px;color:var(--mute);line-height:1.5}
+.tstyle .btn.sm{padding:8px 14px;font-size:14px;flex:none}
+.trow{display:grid;grid-template-columns:minmax(96px,1.1fr) 2fr 46px 34px 34px auto;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.trow input[type=range]{width:100%;accent-color:var(--gold)}
+.trow output{font-size:13px;color:var(--mute);text-align:center;font-variant-numeric:tabular-nums}
+.trow button{border:1px solid var(--line);background:#fff;border-radius:999px;height:34px;cursor:pointer;color:var(--ink);font:inherit;font-size:13.5px}
+.trow .tvis{padding:0 12px}.trow button:hover:not(:disabled){border-color:var(--gold)}.trow button:disabled{opacity:.4;cursor:default}
+.trow.off .tn{color:var(--mute);text-decoration:line-through}
+@media(max-width:600px){.trow{grid-template-columns:1fr 34px 34px auto;row-gap:4px}.trow input[type=range]{grid-column:1/-1;grid-row:2}.trow output{display:none}}
 </style>
 </head>
 <body>
@@ -863,6 +884,19 @@ body.hub-ok .toast{bottom:84px}
     <h2>פרטי האירוע</h2><p class="sub">מה שיופיע בהזמנה.</p>
     <div class="field"><label>שורת פתיחה</label><textarea id="f-pre" rows="2"></textarea></div>
     <div class="field"><label>שמות בעלי השמחה</label><input id="f-hosts"></div>
+    <div class="row2">
+     <div class="field"><label>כיתוב סוג האירוע</label><input id="f-typeLabel"></div>
+     <div class="field"><label>כיתוב לפני השעה</label><input id="f-timeLabel" placeholder="קבלת פנים"></div>
+    </div>
+    <div class="label2">הורי הכלה והחתן <small>(לא חובה)</small></div>
+    <div class="row2 parents-f">
+     <div class="field"><input id="f-prt" aria-label="כותרת הטור הימני" placeholder="הורי הכלה"><textarea id="f-prn" rows="2" aria-label="שמות בטור הימני" placeholder="רונית ודוד לוי"></textarea></div>
+     <div class="field"><input id="f-plt" aria-label="כותרת הטור השמאלי" placeholder="הורי החתן"><textarea id="f-pln" rows="2" aria-label="שמות בטור השמאלי" placeholder="מירב ואבי כהן"></textarea></div>
+    </div>
+    <div class="tstyle">
+     <div class="tstyle-h"><div><b>עריכת הטקסט בהזמנה</b><p>גוררים כל טקסט בתצוגה המקדימה כדי להזיז אותו. כאן משנים גודל, מזיזים למעלה או למטה, או מסתירים.</p></div><button type="button" class="btn ghost sm" id="tsReset">איפוס</button></div>
+     <div id="tstyles"></div>
+    </div>
     <div class="row2">
      <div class="field"><label>תאריך</label><input type="date" id="f-date"></div>
      <div class="field"><label>שעת קבלת פנים</label><input type="time" id="f-time"></div>
@@ -3636,8 +3670,16 @@ function ornament(t){
   pos.forEach((p,i)=>s+=`<i class="dot" style="right:${p[0]}%;top:${p[1]}%;width:${p[2]}cqw;height:${p[2]}cqw;background:${c[i%5]}"></i>`);return s}
  return '';
 }
-function textHTML(e,ty){return `<div class="inv-pre">${esc(e.pre)}</div><div class="inv-names">${esc(e.hosts)}</div><div class="inv-type">${ty.label}</div><div class="inv-rule"></div>
- <div class="inv-date">${fmtDate(e.date)}</div><div class="inv-time">${e.time?'קבלת פנים '+esc(e.time):''}</div><div class="inv-venue">${esc(e.venue)}</div><div class="inv-addr">${esc(e.address)}</div>${e.note?`<div class="inv-note">${esc(e.note)}</div>`:''}`}
+const INV_ELS=[['pre','שורת הפתיחה'],['names','השמות הגדולים'],['type','סוג האירוע'],['parents','הורי החתן והכלה'],['date','תאריך'],['time','שעה'],['venue','שם המקום'],['addr','כתובת'],['note','הערה']];
+function clampN(v,a,b){v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):0}
+function tk(e,k){const s=clampN((e.ts||{})[k]||100,40,200),o=(e.off||{})[k]||{},x=clampN(o.x,-80,80),y=clampN(o.y,-120,120);let c='';if(s!==100)c+=`zoom:${s/100};`;if(x||y)c+=`translate:${x}cqw ${y}cqw;`;return ` data-k="${k}"`+(c?` style="${c}"`:'')}
+function invHid(e,k){return !!(e.hide||{})[k]}
+function parentsHTML(e){const P=e.parents||{},a=P.r||{},b=P.l||{};if(!(String(a.n||'').trim()||String(b.n||'').trim()))return '';
+ const col=c=>`<div><b>${esc(c.t||'')}</b><span>${esc(c.n||'')}</span></div>`;return `<div class="inv-parents"${tk(e,'parents')}>${col(a)}${col(b)}</div>`}
+function invBody(e,ty){const h=k=>invHid(e,k),tl=e.timeLabel==null?'קבלת פנים':e.timeLabel;
+ return `${h('pre')?'':`<div class="inv-pre"${tk(e,'pre')}>${esc(e.pre)}</div>`}${h('names')?'':`<div class="inv-names"${tk(e,'names')}>${esc(e.hosts)}</div>`}${h('type')?'':`<div class="inv-type"${tk(e,'type')}>${esc(e.typeLabel||ty.label)}</div>`}${h('parents')?'':parentsHTML(e)}<div class="inv-rule"></div>
+ ${h('date')?'':`<div class="inv-date"${tk(e,'date')}>${fmtDate(e.date)}</div>`}${h('time')||!e.time?'':`<div class="inv-time"${tk(e,'time')}>${esc((tl?tl+' ':'')+e.time)}</div>`}${h('venue')?'':`<div class="inv-venue"${tk(e,'venue')}>${esc(e.venue)}</div>`}${h('addr')?'':`<div class="inv-addr"${tk(e,'addr')}>${esc(e.address)}</div>`}${e.note&&!h('note')?`<div class="inv-note"${tk(e,'note')}>${esc(e.note)}</div>`:''}`}
+function textHTML(e,ty){return invBody(e,ty)}
 function inviteHTML(e){
  const D=dById(e.design),f=fontOf(e.font),ty=TYPES.find(t=>t.id===e.type);
  const f2=f.serif?f.css:"'Assistant',sans-serif";
@@ -3651,15 +3693,7 @@ function inviteHTML(e){
  const bottom=e.template==='botanic'?ornament('botanic').replace('class="orn"','class="orn bottom"'):'';
  return `<div class="inv-wrap"><div class="inv t-${e.template}" style="--bg:${p.bg};--ink:${p.ink};--ac:${p.ac};--f2:${f2};font-family:${f.css}">
   ${ornament(e.template)}
-  <div class="inv-pre">${esc(e.pre)}</div>
-  <div class="inv-names">${esc(e.hosts)}</div>
-  <div class="inv-type">${ty.label}</div>
-  <div class="inv-rule"></div>
-  <div class="inv-date">${fmtDate(e.date)}</div>
-  <div class="inv-time">${e.time?'קבלת פנים '+esc(e.time):''}</div>
-  <div class="inv-venue">${esc(e.venue)}</div>
-  <div class="inv-addr">${esc(e.address)}</div>
-  ${e.note?`<div class="inv-note">${esc(e.note)}</div>`:''}
+  ${invBody(e,ty)}
   ${bottom}
  </div></div>`;
 }
@@ -3722,7 +3756,11 @@ function renderBuilder(){
  $('#nextBtn').textContent=step===4?(IS_OWNER&&SLUG!=='demo'?'שמירת השינויים':'יצירת האירוע ←'):'הבא';
  $('#types').innerHTML=TYPES.map(t=>`<button class="type ${t.id===ev.type?'on':''}" data-t="${t.id}"><b>${t.label}</b><span>${t.d}</span></button>`).join('');
  $$('#types .type').forEach(b=>b.onclick=()=>{const t=TYPES.find(x=>x.id===b.dataset.t);const pv=TYPES.find(x=>x.id===ev.type)||{};Object.assign(ev,{type:t.id,pre:(!ev.pre||ev.pre===pv.pre)?t.pre:ev.pre,hosts:(!ev.hosts||ev.hosts===pv.hosts)?t.hosts:ev.hosts});renderBuilder()});
- ['pre','hosts','date','time','venue','address','note','deadline'].forEach(k=>{const el=$('#f-'+k);el.value=ev[k];el.oninput=()=>{ev[k]=el.value;updPreview()}});
+ ['pre','hosts','date','time','venue','address','note','deadline','typeLabel'].forEach(k=>{const el=$('#f-'+k);el.value=ev[k]??'';el.oninput=()=>{ev[k]=el.value;updPreview()}});
+ {const ty=TYPES.find(t=>t.id===ev.type)||TYPES[0];$('#f-typeLabel').placeholder=ty.label;const tl=$('#f-timeLabel');tl.value=ev.timeLabel==null?'קבלת פנים':ev.timeLabel;tl.oninput=()=>{ev.timeLabel=tl.value;updPreview()}}
+ {const isW=['wedding','engage','henna'].includes(ev.type);if(!ev.parents)ev.parents={r:{t:isW?'הורי הכלה':'',n:''},l:{t:isW?'הורי החתן':'',n:''}};
+  [['prt','r','t'],['prn','r','n'],['plt','l','t'],['pln','l','n']].forEach(([id,side,f])=>{const el=$('#f-'+id);ev.parents[side]=ev.parents[side]||{t:'',n:''};el.value=ev.parents[side][f]||'';el.oninput=()=>{ev.parents[side][f]=el.value;updPreview()}})}
+ renderTStyles();
  const cats=['הכל','תבליט','זהב','קו עדין','רקעים מצולמים','גרפיים'];
  $('#dchips').innerHTML=cats.map(c=>`<button class="chip ${dcat===c?'on':''}">${c}</button>`).join('');
  $$('#dchips .chip').forEach(b=>b.onclick=()=>{dcat=b.textContent;renderBuilder()});
@@ -3744,6 +3782,26 @@ function renderBuilder(){
  updPreview();
 }
 let dcat='הכל';
+function renderTStyles(){
+ ev.ts=ev.ts||{};ev.hide=ev.hide||{};ev.off=ev.off||{};
+ $('#tstyles').innerHTML=INV_ELS.map(([k,n])=>{const v=clampN(ev.ts[k]||100,40,200),hid=!!ev.hide[k];
+  return `<div class="trow ${hid?'off':''}" data-k="${k}"><span class="tn">${n}</span><input type="range" min="50" max="180" step="5" value="${v}" aria-label="גודל ${n}" ${hid?'disabled':''}><output>${v}%</output><button type="button" class="tmv" data-d="-2" aria-label="להזיז את ${n} למעלה" ${hid?'disabled':''}>↑</button><button type="button" class="tmv" data-d="2" aria-label="להזיז את ${n} למטה" ${hid?'disabled':''}>↓</button><button type="button" class="tvis" aria-pressed="${!hid}">${hid?'הצגה':'הסתרה'}</button></div>`}).join('');
+ $$('#tstyles .trow').forEach(r=>{const k=r.dataset.k,rg=r.querySelector('input'),out=r.querySelector('output');
+  rg.oninput=()=>{ev.ts[k]=+rg.value;out.textContent=rg.value+'%';updPreview()};
+  r.querySelectorAll('.tmv').forEach(b=>b.onclick=()=>{const o=ev.off[k]||{x:0,y:0};ev.off[k]={x:clampN(o.x,-80,80),y:clampN(clampN(o.y,-120,120)+ +b.dataset.d,-120,120)};updPreview()});
+  r.querySelector('.tvis').onclick=()=>{ev.hide[k]=!ev.hide[k];renderTStyles();updPreview()}});
+ $('#tsReset').onclick=()=>{ev.ts={};ev.hide={};ev.off={};renderTStyles();updPreview();toast('הטקסטים חזרו למקום ולגודל המקוריים')};
+}
+let _drag=null;
+(function(){const pv=$('#previewInv');if(!pv)return;
+ pv.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-k]');if(!el||!pv.contains(el)||e.button>0)return;const inv=el.closest('.inv');if(!inv)return;
+  const k=el.dataset.k,o=(ev.off||{})[k]||{},s=clampN((ev.ts||{})[k]||100,40,200)/100;
+  _drag={el,k,sx:e.clientX,sy:e.clientY,ox:clampN(o.x,-80,80),oy:clampN(o.y,-120,120),u:Math.max(.5,inv.getBoundingClientRect().width/100*s),x:null,y:null};
+  try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('dragging');e.preventDefault()});
+ pv.addEventListener('pointermove',e=>{const d=_drag;if(!d)return;d.x=clampN(d.ox+(e.clientX-d.sx)/d.u,-80,80);d.y=clampN(d.oy+(e.clientY-d.sy)/d.u,-120,120);d.el.style.translate=`${d.x.toFixed(1)}cqw ${d.y.toFixed(1)}cqw`});
+ const end=()=>{const d=_drag;if(!d)return;_drag=null;if(d.x!=null){ev.off=ev.off||{};ev.off[d.k]={x:+d.x.toFixed(1),y:+d.y.toFixed(1)}}updPreview()};
+ pv.addEventListener('pointerup',end);pv.addEventListener('pointercancel',end);
+})();
 function updPreview(){$('#previewInv').innerHTML=inviteHTML(ev);$('#capTpl').textContent=dById(ev.design).n+' · '+fontOf(ev.font).n;updWa()}
 function waLink(){return SLUG==='demo'?location.origin+'/e/demo':location.origin+'/e/'+encodeURIComponent(SLUG)}
 function updWa(){$('#waName').innerHTML=esc(ev.hosts)+'<small>חשבון עסקי</small>';
