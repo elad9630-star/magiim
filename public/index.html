@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/500.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/700.css">
@@ -611,25 +612,108 @@ td{border-color:var(--line)}
 .demo-note{background:#f6efe0;color:#5e4a22}
 .modal{background:rgba(42,37,31,.35)}
 .bootspin{border-top-color:var(--gold)}
-</style><style>.gact{border:0;background:transparent;color:var(--mute);font:inherit;font-size:15px;cursor:pointer;padding:4px 6px;border-radius:6px}.gact:hover{background:var(--soft);color:var(--ink)}</style>
+</style><style>.gact{border:0;background:transparent;color:var(--mute);font:inherit;font-size:15px;cursor:pointer;padding:4px 6px;border-radius:6px}.gact:hover{background:var(--soft);color:var(--ink)}
+/* ===== v8: designer typography + tile hub navigation ===== */
+body{font-size:clamp(16px,.25vw + 15.2px,18px);line-height:1.7;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+:where(h1,h2,h3):not([class*="inv"]){line-height:1.15;letter-spacing:-.005em;font-weight:500}
+.L-hero h1{font-size:clamp(56px,8.6vw,132px);line-height:.98;letter-spacing:-.02em;font-weight:700}
+.sec-head h2{font-size:clamp(30px,3.6vw,48px);line-height:1.18;max-width:600px}
+.pagehead h1{font-size:clamp(36px,4.8vw,62px);line-height:1.04;letter-spacing:-.015em}
+.panel h2{font-size:clamp(26px,2.8vw,34px);letter-spacing:-.01em}
+.step h3,.feat h3{font-size:clamp(20px,1.8vw,24px)}.box h3{font-size:clamp(19px,1.6vw,22px)}
+.eyebrow,.L-kicker{display:inline-flex;align-items:center;gap:12px;font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.18em;color:var(--crimson)}
+.eyebrow::before,.L-kicker::before{content:'';width:28px;height:1px;background:var(--gold);flex:none}
+.eyebrow:empty{display:none}
+.L-btn,.btn{font-weight:600;letter-spacing:.015em;transition:transform .2s,box-shadow .2s,background .2s,border-color .2s}
+.L-btn:hover,.btn:not(.ghost):not(.green):hover{box-shadow:inset 0 0 0 1px rgba(184,149,90,.55),0 16px 32px -14px rgba(42,37,31,.55)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--gold);background:var(--soft)}
+.box{padding:26px 28px;border:1px solid var(--line);border-radius:18px}
+.box h3{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.kpi{padding:24px 26px}
+.kpi b{font-size:clamp(42px,4.6vw,58px);font-weight:500;letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
+.kpi small{font-size:12.5px;letter-spacing:.08em}
+.steps,.feat{border-top:1px solid var(--gold)}
+.plan{border-color:var(--line);box-shadow:var(--sh)}
+.plan li::before{width:6px;height:6px;margin-top:11px;background:var(--gold);transform:rotate(45deg)}
+.step .n{font-weight:400;font-size:48px;color:var(--gold)}
+.plan .price{font-weight:500;font-variant-numeric:lining-nums}
+.faq summary{font-weight:500}.faq summary::after{color:var(--gold);font-weight:400}
+::selection{background:rgba(184,149,90,.25);color:var(--ink)}
+.L-copy p,.sec-head p{line-height:1.75}
+/* hub: no top bar, a tile grid that opens on demand */
+.demobar{position:fixed;inset:0;z-index:900;height:auto;border:0;background:rgba(42,37,31,.30);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;opacity:0;visibility:hidden;transition:opacity .22s,visibility .22s}
+.demobar.open{opacity:1;visibility:visible}
+.hub-in{background:var(--card);border:1px solid var(--line);border-radius:24px;box-shadow:0 30px 80px -30px rgba(42,37,31,.45);width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:28px;transform:translateY(10px) scale(.985);transition:transform .25s}
+.demobar.open .hub-in{transform:none}
+.hub-h{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.demobar .hub-h b{display:inline-flex;align-items:center;gap:10px;margin:0;font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.16em;color:var(--crimson);white-space:normal}
+.demobar .hub-h b::before{content:'';width:24px;height:1px;background:var(--gold)}
+.hub-sub{font-family:var(--serif);font-size:clamp(26px,3vw,34px);font-weight:500;margin:6px 0 0;line-height:1.15}
+.demobar .hub-x{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:0;font-size:16px;display:grid;place-items:center}
+.demobar .hub-x:hover{border-color:var(--gold)}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.demobar .hub-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:right;padding:18px 16px 16px;border:1px solid var(--line);border-radius:18px;background:var(--paper);color:var(--ink);white-space:normal;height:auto;min-height:124px;transition:transform .18s,box-shadow .18s,border-color .18s,background .18s}
+.demobar .hub-grid button:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:var(--sh);background:#fff}
+.demobar .hub-grid button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hub-grid button i{font-style:normal;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--gold);color:var(--crimson);font-size:17px;margin-bottom:8px;background:#fff}
+.hub-grid button span{font-family:var(--serif);font-size:19px;font-weight:500;line-height:1.2}
+.hub-grid button small{font-size:13px;color:var(--mute);line-height:1.35}
+.demobar .hub-grid button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.demobar .hub-grid button.on small{color:#d8cdb9}.demobar .hub-grid button.on i{background:transparent;border-color:#c9a45c;color:#e8d5ac}
+.demobar .hub-grid .hub-out{grid-column:1/-1;min-height:0;flex-direction:row;justify-content:center;padding:12px;background:transparent;color:var(--mute);font-size:15px}
+.hub-dots{display:inline-grid;grid-template-columns:repeat(2,5px);gap:3px}.hub-dots i{width:5px;height:5px;border-radius:1.5px;background:currentColor;display:block}
+.hub-fab,.qnav{display:none}
+.hub-fab{position:fixed;bottom:18px;left:18px;z-index:800;align-items:center;gap:10px;padding:12px 18px;border-radius:999px;border:1px solid var(--line);background:rgba(255,253,249,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--ink);font:600 15px var(--sans);cursor:pointer;box-shadow:0 12px 30px -14px rgba(42,37,31,.45)}
+.hub-fab:hover{border-color:var(--gold)}
+.qnav{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:800;gap:4px;padding:5px;border-radius:999px;border:1px solid var(--line);background:rgba(255,253,249,.95);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 14px 34px -16px rgba(42,37,31,.5);max-width:calc(100vw - 20px)}
+.qnav button{border:0;background:none;padding:10px 16px;border-radius:999px;font:600 14.5px var(--sans);color:var(--mute);cursor:pointer;white-space:nowrap}
+.qnav button:hover{color:var(--ink)}
+.qnav button.on{background:var(--ink);color:#fff}
+.qnav .qmore{padding:10px 14px;color:var(--ink)}
+body.hub-ok .hub-fab{display:inline-flex}
+body.hub-ok:is([data-view=dash],[data-view=seat],[data-view=guest],[data-view=checkin],[data-view=budget]) .qnav{display:flex}
+body.hub-ok:is([data-view=dash],[data-view=seat],[data-view=guest],[data-view=checkin],[data-view=budget]) .hub-fab{display:none}
+body.hub-ok{padding-bottom:84px}
+body.hub-ok .toast{bottom:84px}
+@media(max-width:600px){
+ body{line-height:1.65}
+ .L-hero h1{font-size:clamp(48px,14vw,76px);line-height:1}
+ .box{padding:22px 20px}
+ .kpi{padding:18px 18px}.kpi b{font-size:40px}
+ .eyebrow,.L-kicker{letter-spacing:.14em}
+ .hub-in{padding:20px;border-radius:20px}
+ .hub-grid{grid-template-columns:1fr 1fr;gap:10px}
+ .demobar .hub-grid button{min-height:112px;padding:14px 12px}
+ .hub-grid button span{font-size:17px}
+ .qnav button{padding:10px 12px;font-size:14px}
+ .hub-fab span:last-child{display:none}.hub-fab{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.demobar,.hub-in,.demobar .hub-grid button{transition:none}}
+</style>
 </head>
 <body>
 
 <a class="skip" href="#mainContent">דילוג לתוכן</a>
 <div id="bootMsg" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:999;background:var(--paper,#fbf8f2);align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:24px;font-size:18px"><div class="bootspin" aria-hidden="true"></div><p id="bootTxt">טוענים את האירוע…</p><button id="bootRetry" class="btn ghost sm" style="display:none" onclick="location.reload()">לנסות שוב</button></div>
 <script>if(/^\/e\//.test(location.pathname))document.getElementById('bootMsg').style.display='flex'</script>
-<div class="demobar"><div class="wrap">
- <b>גרסת טיוטה · לעיניך בלבד</b>
- <button data-v="landing" class="on">דף הנחיתה</button>
- <button data-v="build">יצירת אירוע</button>
- <button data-v="guest">מה האורח רואה</button>
- <button data-v="dash">ניהול האירוע</button>
- <button data-v="seat">סידורי הושבה</button>
- <button data-v="budget">תקציב</button>
- <button data-v="pricing">מחירון</button>
- <button data-v="admin">הניהול שלך</button>
- <button onclick="logout()" style="margin-right:auto">התנתקות</button>
+<button class="hub-fab" type="button" aria-haspopup="dialog" aria-controls="hub" aria-expanded="false" onclick="hubOpen()"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>כל האפשרויות</span></button>
+<div class="demobar" id="hub" role="dialog" aria-modal="true" aria-labelledby="hubTitle"><div class="hub-in">
+ <div class="hub-h"><div><b id="hubTitle">גרסת טיוטה · לעיניך בלבד</b><p class="hub-sub">לאן ממשיכים?</p></div><button type="button" class="hub-x" onclick="hubClose()" aria-label="סגירת התפריט">✕</button></div>
+ <div class="hub-grid">
+  <button data-v="dash"><i aria-hidden="true">◷</i><span>ניהול האירוע</span><small>מי מגיע ומי עוד לא ענה</small></button>
+  <button data-v="seat"><i aria-hidden="true">◎</i><span>סידורי הושבה</span><small>שולחנות ומקומות ישיבה</small></button>
+  <button data-v="guest"><i aria-hidden="true">✉</i><span>מה האורח רואה</span><small>ההזמנה ואישור ההגעה</small></button>
+  <button data-v="build"><i aria-hidden="true">✎</i><span>עיצוב ההזמנה</span><small>תאריך, מקום וסגנון</small></button>
+  <button data-v="checkin"><i aria-hidden="true">✓</i><span>עמדת כניסה</span><small>מסמנים מי הגיע</small></button>
+  <button data-v="budget"><i aria-hidden="true">₪</i><span>תקציב</span><small>ספקים ותשלומים</small></button>
+  <button data-v="pricing"><i aria-hidden="true">◇</i><span>מחירון</span><small>חבילות ותוספות</small></button>
+  <button data-v="landing" class="on"><i aria-hidden="true">✦</i><span>דף הבית</span><small>הכירו את מגיעים</small></button>
+  <button data-v="admin">הניהול שלך</button>
+  <button onclick="logout()" class="hub-out">התנתקות</button>
+ </div>
 </div></div>
+<nav class="qnav" aria-label="מעבר מהיר"><button type="button" data-q="dash">ניהול האירוע</button><button type="button" data-q="seat">הושבה</button><button type="button" data-q="guest">אישורי הגעה</button><button type="button" class="qmore" onclick="hubOpen()" aria-label="כל האפשרויות" aria-haspopup="dialog" aria-controls="hub"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></nav>
 
 <!-- ============ LANDING ============ -->
 <section class="view on" id="v-landing">
@@ -640,10 +724,10 @@ td{border-color:var(--line)}
   <div class="L-heroin wrap">
    <div class="L-copy">
     <div class="L-kicker rv">הזמנות · אישורי הגעה · הושבה</div>
-    <h1 class="rv">ההזמנה<br>שכולם<br><em>עונים לה.</em></h1>
-    <div class="L-script rv">בלי לרדוף אחרי אף אחד</div>
-    <p class="rv">הזמנה בעיצוב של בית דפוס יוקרתי יוצאת בווטסאפ לכל המוזמנים. הם מאשרים בלחיצה ובוחרים מנה, ואתם רואים הכל בזמן אמת.</p>
-    <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">פותחים אירוע ב-3 דקות</button><a class="L-link" href="#price" onclick="document.getElementById('price').scrollIntoView({behavior:'smooth'});return false">לכל החבילות ←</a></div>
+    <h1 class="rv">ההזמנה<br>שנעים<br><em>לענות לה.</em></h1>
+    <div class="L-script rv">בלי טלפונים, בלי לחץ</div>
+    <p class="rv">הזמנה מעוצבת בקפידה יוצאת בווטסאפ לכל המוזמנים. הם מאשרים הגעה בלחיצה ובוחרים מנה, ואתם רואים את התשובות בזמן אמת.</p>
+    <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">פותחים את האירוע שלכם</button><a class="L-link" href="#price" onclick="document.getElementById('price').scrollIntoView({behavior:'smooth'});return false">לכל החבילות ←</a></div>
    </div>
    <div class="L-stage">
     <div class="L-glow"></div>
@@ -661,17 +745,17 @@ td{border-color:var(--line)}
 
  <div class="wrap">
   <section class="sec" id="how">
-   <div class="sec-head rv"><h2>שלושה צעדים, ואתם רק סופרים אנשים.</h2><p>בלי אקסלים ובלי טלפונים לכל דודה. הכל מהנייד.</p></div>
+   <div class="sec-head rv"><h2>שלושה צעדים פשוטים, והתשובות מגיעות אליכם.</h2><p>בלי טבלאות ובלי סבב טלפונים למשפחה. הכול מהנייד.</p></div>
    <div class="steps rv">
-    <div class="step"><div class="n">01</div><h3>מעצבים</h3><p>44 עיצובים, גופנים עבריים, או העלאת עיצוב משלכם. רואים את התוצאה תוך כדי.</p></div>
-    <div class="step"><div class="n">02</div><h3>שולחים</h3><p>כל מוזמן מקבל בווטסאפ את ההזמנה וקישור אישי. מאשר, בוחר מנה, מוסיף ליומן ומנווט בווייז.</p></div>
-    <div class="step"><div class="n">03</div><h3>מנהלים</h3><p>מי מגיע, כמה מנות מכל סוג, מי עוד לא ענה. תזכורת בלחיצה, והושבה אוטומטית.</p></div>
+    <div class="step"><div class="n">01</div><h3>מעצבים</h3><p>בוחרים מתוך 44 עיצובים וגופנים עבריים, או מעלים עיצוב משלכם. התוצאה מתעדכנת מול העיניים.</p></div>
+    <div class="step"><div class="n">02</div><h3>שולחים</h3><p>כל מוזמן מקבל בווטסאפ את ההזמנה וקישור אישי. ובו מאשרים הגעה, בוחרים מנה, מוסיפים ליומן ומנווטים בווייז.</p></div>
+    <div class="step"><div class="n">03</div><h3>מנהלים</h3><p>רואים מי מגיע, כמה מנות מכל סוג ומי עוד לא ענה. תזכורת עדינה בלחיצה, וסידור הושבה אוטומטי.</p></div>
    </div>
   </section>
  </div>
 
  <section class="L-deck" id="designs">
-  <div class="wrap sec-head rv"><h2>פריסת קלפים.<br><em class="L-em">בחרו אחד.</em></h2><p>נייר מובלט, פשתן, זהב וקו עדין. גוללים הצידה ולוחצים על עיצוב כדי להתחיל ממנו.</p></div>
+  <div class="wrap sec-head rv"><h2>העיצובים שלנו.<br><em class="L-em">בחרו את שלכם.</em></h2><p>נייר מובלט, פשתן, זהב וקו עדין. גוללים הצידה ולוחצים על עיצוב כדי להתחיל ממנו.</p></div>
   <div class="gallery" id="gallery"></div>
  </section>
 
@@ -688,7 +772,7 @@ td{border-color:var(--line)}
  </div>
 
  <section class="L-wa" id="L-wa" hidden><div class="wrap L-wain">
-  <div class="rv"><div class="L-kicker">ככה זה מרגיש מהצד של האורח</div><h2>השאירו מספר.<br><em class="L-em">ההצעה כבר בווטסאפ.</em></h2>
+  <div class="rv"><div class="L-kicker">ככה זה מרגיש מהצד של האורח</div><h2>השאירו מספר.<br><em class="L-em">והפרטים יגיעו בווטסאפ.</em></h2>
    <form class="leadform" id="leadForm"><input id="lName" placeholder="השם שלך" required><input id="lPhone" placeholder="מספר נייד" inputmode="tel" required><button class="L-btn" type="submit">שלחו לי</button></form>
    <div class="fine">בלי שיחות מכירה. הודעה אחת עם המחיר והקישור.</div></div>
   <div class="phone"><div class="screen"><div class="wa-head"><div class="wa-av">מ</div><div>מגיעים · אישורי הגעה<small>חשבון עסקי</small></div></div><div class="wa-body" id="waBody"></div></div></div>
@@ -697,17 +781,17 @@ td{border-color:var(--line)}
  <div class="wrap">
   <section class="sec" id="price">
    <div class="plan rv">
-    <div><div class="eyebrow">החבילה הפופולרית</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
+    <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
      <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 רשומות. יש גם חבילה קטנה ב-₪149.</p>
      <button class="L-btn" onclick="go('signup')">פותחים אירוע</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
     <div class="r"><ul><li>הזמנה מעוצבת, כל 44 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
   </section>
   <section class="sec faq" id="faq" style="padding-top:0">
-   <div class="sec-head"><h2>שאלות שתמיד שואלים.</h2></div>
-   <details><summary>המוזמנים צריכים להוריד אפליקציה?</summary><p>לא. הם מקבלים קישור בווטסאפ ומאשרים בדפדפן.</p></details>
+   <div class="sec-head"><h2>שאלות שעולות לפני שמתחילים.</h2></div>
+   <details><summary>המוזמנים צריכים להוריד אפליקציה?</summary><p>לא. הם מקבלים קישור בווטסאפ ומאשרים ישר מהדפדפן, בלי להוריד כלום.</p></details>
    <details><summary>אפשר לשנות את ההזמנה אחרי השליחה?</summary><p>כן. כל שינוי מתעדכן בקישור של כל המוזמנים.</p></details>
-   <details><summary>מה עם מבוגרים שלא מסתדרים?</summary><p>אפשר לעדכן את הסטטוס שלהם ידנית מדף הניהול. שיחות קוליות אוטומטיות יגיעו בקרוב.</p></details>
+   <details><summary>ומה עם מוזמנים שפחות מסתדרים עם הטלפון?</summary><p>אפשר לעדכן את הסטטוס שלהם ידנית מדף הניהול. שיחות קוליות אוטומטיות יגיעו בקרוב.</p></details>
    <details><summary>איך הקייטרינג יודע כמה מנות טבעוניות?</summary><p>בדף הניהול יש ספירת מנות לפי סוג, ולחיצה אחת שולחת אותה כקובץ.</p></details>
   </section>
  </div>
@@ -740,12 +824,12 @@ td{border-color:var(--line)}
 <section class="view" id="v-signup"><div class="wrap" style="max-width:420px">
  <div class="pagehead"><div><div class="eyebrow">פתיחת אירוע חדש</div><h1>יוצרים חשבון</h1></div></div>
  <div id="signupErr" style="color:var(--no);display:none;margin-bottom:10px"></div>
- <label>שם מלא</label><input id="suName" placeholder="השם שלך">
+ <label>שם מלא</label><input id="suName" placeholder="השם המלא">
  <label>טלפון (ישמש להתחברות)</label><input id="suPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
  <label>שם האירוע (לדוגמה: נועה ואיתי)</label><input id="suEvent" placeholder="שם האירוע שלך">
  <label>סיסמה</label><input id="suPass" type="password" placeholder="לפחות 8 תווים">
  <button class="send" id="suBtn" style="margin-top:14px">פתיחת האירוע שלי</button>
- <p style="margin-top:14px;font-size:14px">כבר יש לך אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
+ <p style="margin-top:14px;font-size:14px">כבר יש לכם אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
 </div></section>
 
 <section class="view" id="v-login"><div class="wrap" style="max-width:420px">
@@ -755,7 +839,7 @@ td{border-color:var(--line)}
  <label>סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
  <button class="send" id="liBtn" style="margin-top:14px">התחברות</button>
  <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? איפוס עצמי עוד לא זמין. בינתיים פנו אלינו ונעזור.</p>
- <p style="margin-top:14px;font-size:14px">עדיין אין לך אירוע? <a href="#" onclick="event.preventDefault();go('signup')">פתיחת אירוע חדש</a></p>
+ <p style="margin-top:14px;font-size:14px">עדיין אין לכם אירוע? <a href="#" onclick="event.preventDefault();go('signup')">פתיחת אירוע חדש</a></p>
 </div></section>
 
 
@@ -3587,16 +3671,25 @@ function go(v){
  if(HIDDEN_VIEWS.has(v))v=SLUG==='demo'?'landing':'dash';
  if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ document.body.dataset.view=v;$$('.qnav button[data-q]').forEach(b=>{const on=b.dataset.q===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});hubClose(true);
  ({build:renderBuilder,guest:renderGuest,dash:renderDash,admin:()=>{renderAdmin();sim()},seat:renderSeat,vendors:renderVendors,pricing:renderPricing,budget:renderBudget,gallery:renderGallery,checkin:renderCheckin}[v]||(()=>{}))();scrollTo(0,0)}
 $$('.demobar button[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+$$('.qnav button[data-q]').forEach(b=>b.onclick=()=>go(b.dataset.q));
+document.body.dataset.view=(document.querySelector('.view.on')||{id:'v-landing'}).id.slice(2);
+let _hubPrev=null;
+function hubOpen(){const h=$('#hub');if(!h||h.style.display==='none')return;_hubPrev=document.activeElement;h.classList.add('open');$$('[aria-controls=hub]').forEach(b=>b.setAttribute('aria-expanded','true'));setTimeout(()=>{const f=h.querySelector('.hub-grid button.on')||h.querySelector('.hub-grid button');if(f)f.focus()},40)}
+function hubClose(silent){const h=$('#hub');if(!h||!h.classList.contains('open'))return;h.classList.remove('open');$$('[aria-controls=hub]').forEach(b=>b.setAttribute('aria-expanded','false'));if(!silent&&_hubPrev&&_hubPrev.focus)_hubPrev.focus()}
+$('#hub').addEventListener('click',e=>{if(e.target.id==='hub')hubClose()});
+document.addEventListener('keydown',e=>{const h=$('#hub');if(!h||!h.classList.contains('open'))return;if(e.key==='Escape'){hubClose();return}if(e.key!=='Tab')return;const f=[...h.querySelectorAll('button')].filter(b=>b.style.display!=='none');if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}});
 function updateNavForAuth(){
  const bar=$('.demobar');
  const adm=$('.demobar button[data-v=admin]'),out=$('.demobar button[onclick^=logout]');
  if(adm)adm.style.display='none'; /* platform admin (leads/revenue) is not for visitors or customers */
  if(out)out.style.display=LOGGED_IN?'':'none';
- if(SLUG==='demo'){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='מצב הדגמה';return}
- if(IS_OWNER){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='האירוע שלך'}
- else{bar.style.display='none'}
+ if(SLUG==='demo'){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='מצב הדגמה'}
+ else if(IS_OWNER){bar.style.display='';const b=$('.demobar b');if(b)b.textContent='האירוע שלך'}
+ else{bar.style.display='none';hubClose(true)}
+ document.body.classList.toggle('hub-ok',bar.style.display!=='none')
 }
 
 /* ---------- landing ---------- */
@@ -3761,14 +3854,14 @@ function renderDash(){
  $('#cd').textContent=isNaN(days)?'—':days>0?days:days===0?'היום':'עבר';$('#cdDate').textContent=days>0?'ימים · '+fmtDate(ev.date,{day:'numeric',month:'long'}):'';
  const noInv=guests.filter(g=>!g.invSent).length;
  $('#inviteTxt').textContent=noInv?`${noInv} מוזמנים עדיין לא קיבלו הזמנה.`:'לכולם נשלחה הזמנה.';
- $('#pendTxt').textContent=s.pend?`${s.pend} הזמנות עוד לא ענו. אפשר לשלוח להן תזכורת עכשיו.`:'כולם ענו. אין למי להזכיר.';
+ $('#pendTxt').textContent=s.pend?`${s.pend} מוזמנים עוד לא ענו. אפשר לשלוח להם תזכורת עדינה.`:'כולם כבר ענו. אין צורך בתזכורת.';
  const pendCalls=guests.filter(g=>g.status==='pending'&&!g.calledAt).length;
- $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא ענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כולם כוסו - בתשובה או בשיחה.';
+ $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא ענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כל המוזמנים כבר ענו, בהודעה או בשיחה.';
  $('#stdTxt').textContent=ev.stdSentAt?`נשלח לכל המוזמנים ב-${new Date(ev.stdSentAt).toLocaleDateString('he-IL')}.`:'הודעה קצרה וחגיגית שיוצאת לפני ההזמנה הרשמית, כדי שישריינו תאריך.';
  $('#stdBtn').textContent=ev.stdSentAt?'שליחה חוזרת':'שליחת Save the Date';
  if(days>0||isNaN(days)){$('#thanksTxt').textContent='ייפתח אוטומטית אחרי תאריך האירוע.';$('#thanksBtn').disabled=true;$('#thanksBtn').textContent='יופעל אחרי האירוע'}
  else{$('#thanksBtn').disabled=false;$('#thanksTxt').textContent=ev.thanksSentAt?`נשלח ל-${s.yesG} אורחים שהגיעו ב-${new Date(ev.thanksSentAt).toLocaleDateString('he-IL')}.`:`האירוע עבר - אפשר לשלוח תודה עם תמונה ל-${s.yesG} שהגיעו.`;$('#thanksBtn').textContent=ev.thanksSentAt?'שליחה חוזרת':'שליחת הודעת תודה'}
- $('#recent').innerHTML=guests.filter(g=>g.at&&g.status!=='pending').sort((a,b)=>b.at-a.at).slice(0,5).map(g=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(g.name)} <span style="color:${g.status==='yes'?'var(--yes)':'var(--no)'}">${g.status==='yes'?'· '+g.count:'· לא'}</span>${g.msg?`<br><small style="color:var(--mute)">״${esc(g.msg)}״</small>`:''}</span><span class="side">${ago(g.at)}</span></div>`).join('')||'<p>עוד אין תשובות</p>';
+ $('#recent').innerHTML=guests.filter(g=>g.at&&g.status!=='pending').sort((a,b)=>b.at-a.at).slice(0,5).map(g=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(g.name)} <span style="color:${g.status==='yes'?'var(--yes)':'var(--no)'}">${g.status==='yes'?'· '+g.count:'· לא'}</span>${g.msg?`<br><small style="color:var(--mute)">״${esc(g.msg)}״</small>`:''}</span><span class="side">${ago(g.at)}</span></div>`).join('')||'<p>התשובות הראשונות יופיעו כאן</p>';
 }
 $('#q').oninput=renderRows;
 function renderRows(){const q=$('#q').value.trim();
@@ -3777,7 +3870,7 @@ function renderRows(){const q=$('#q').value.trim();
   <td class="num">${g.status==='yes'?g.count:'–'}</td><td class="hide-m side">${mealSum(g)}</td>
   <td><select class="st ${g.status}" data-id="${g.id}">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===g.status?'selected':''}>${l}</option>`).join('')}</select></td>
   <td class="hide-m side">${g.reminded?g.reminded+' נשלחו':'–'}</td>
-  <td><a class="wa" target="_blank" href="https://wa.me/${intlPhone(g.phone)}?text=${encodeURIComponent(`היי ${g.name}, `+guestLink(g))}">ווטסאפ</a> <button class="gact" data-ed="${g.id}" aria-label="עריכת ${esc(g.name)}" title="עריכה">✎</button><button class="gact" data-dl="${g.id}" aria-label="מחיקת ${esc(g.name)}" title="מחיקה">✕</button></td></tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--mute);padding:30px">${guests.length?'אין תוצאות':'עוד אין מוזמנים. אפשר להוסיף בכפתור "+ מוזמן"'}</td></tr>`;
+  <td><a class="wa" target="_blank" href="https://wa.me/${intlPhone(g.phone)}?text=${encodeURIComponent(`היי ${g.name}, `+guestLink(g))}">ווטסאפ</a> <button class="gact" data-ed="${g.id}" aria-label="עריכת ${esc(g.name)}" title="עריכה">✎</button><button class="gact" data-dl="${g.id}" aria-label="מחיקת ${esc(g.name)}" title="מחיקה">✕</button></td></tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--mute);padding:30px">${guests.length?'אין תוצאות':'הרשימה עוד ריקה. מוסיפים את המוזמן הראשון בכפתור "+ מוזמן"'}</td></tr>`;
  $$('#tbody .st').forEach(s=>s.onchange=()=>{const g=guests.find(x=>x.id===+s.dataset.id);g.status=s.value;g.count=s.value==='yes'?g.invited:0;g.at=Date.now();renderDash();toast('הסטטוס עודכן')});
  $$('#tbody [data-ed]').forEach(b=>b.onclick=()=>editGuest(+b.dataset.ed));
  $$('#tbody [data-dl]').forEach(b=>b.onclick=()=>delGuest(+b.dataset.dl));
@@ -3953,7 +4046,7 @@ function renderBudget(){
    <td><input type="number" data-b="${b.id}" data-f="paid" value="${b.paid}" style="width:90px;border:0;background:transparent;font:inherit"></td>
    <td class="hide-m remcell">₪${((+b.cost||0)-(+b.paid||0)).toLocaleString()}</td>
    <td class="hide-m"><input data-b="${b.id}" data-f="note" value="${esc(b.note)}" placeholder="הערה" style="width:100%;border:0;background:transparent;font:inherit"></td>
-   <td><button class="btn ghost sm" onclick="delBudgetRow(${b.id})">מחיקה</button></td></tr>`).join('')||'<tr><td colspan="7" class="side">אין עדיין ספקים בתקציב</td></tr>';
+   <td><button class="btn ghost sm" onclick="delBudgetRow(${b.id})">מחיקה</button></td></tr>`).join('')||'<tr><td colspan="7" class="side">עוד לא נוספו ספקים לתקציב</td></tr>';
  $$('#bbody [data-b]').forEach(i=>i.oninput=()=>{const row=budget.find(b=>b.id===+i.dataset.b);row[i.dataset.f]=i.dataset.f==='cost'||i.dataset.f==='paid'?+i.value:i.value;
   if(i.dataset.f==='cost'||i.dataset.f==='paid'){
    const tr=i.closest('tr');if(tr)tr.querySelector('.remcell').textContent='₪'+((+row.cost||0)-(+row.paid||0)).toLocaleString();
@@ -3975,7 +4068,7 @@ let photos=[];
 function renderGallery(){
  drawQR('#galQR',galleryURL());
  const own=!GUEST_MODE&&SLUG!=='demo',list=photos.filter(p=>isImgData(p)||isPhotoUrl(p));
- $('#galGrid').innerHTML=list.length?list.map((p,i)=>`<div class="galitem"><img src="${esc(p)}" alt="תמונה ${i+1} מהאירוע" loading="lazy">${own&&isPhotoUrl(p)?`<button class="btn ghost sm galdel" data-u="${esc(p)}" aria-label="מחיקת תמונה ${i+1}">מחיקה</button>`:''}</div>`).join(''):'<p class="side">עדיין אין תמונות - היו הראשונים להעלות</p>';
+ $('#galGrid').innerHTML=list.length?list.map((p,i)=>`<div class="galitem"><img src="${esc(p)}" alt="תמונה ${i+1} מהאירוע" loading="lazy">${own&&isPhotoUrl(p)?`<button class="btn ghost sm galdel" data-u="${esc(p)}" aria-label="מחיקת תמונה ${i+1}">מחיקה</button>`:''}</div>`).join(''):'<p class="side">עדיין אין תמונות. היו הראשונים להעלות</p>';
  $$('#galGrid .galdel').forEach(b=>b.onclick=async()=>{if(!confirm('למחוק את התמונה מהגלריה?'))return;
   try{const r=await fetch(b.dataset.u,{method:'DELETE'});if(!r.ok)throw 0;const k=photos.indexOf(b.dataset.u);if(k>=0)photos.splice(k,1);renderGallery();toast('התמונה נמחקה')}catch(e){toast('המחיקה נכשלה, נסו שוב')}});
 }
