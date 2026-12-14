@@ -69,7 +69,7 @@
     <label><input type="checkbox" data-nadd="checkin" onchange="newQuote()"> צ׳ק-אין (₪59)</label>
     <label><input type="checkbox" data-nadd="designer" onchange="newQuote()"> עיצוב אישי (₪199, רק בהצעת המחיר)</label>
   </div>
-  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b id="nQuote"></b><button onclick="createEvent()">פתיחת האירוע ויצירת סיסמה</button></div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b id="nQuote"></b><button onclick="openNewEvent()">פתיחת האירוע ויצירת סיסמה</button></div>
   <div id="nOut"></div>
 </section>
 
@@ -222,7 +222,7 @@ async function setManaged(on){if(!CUR.e.tier){alert('קודם בוחרים חב�
 /* ---- open a new event for a customer ---- */
 function newQuote(){const t=document.getElementById('nTier').value,adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd);
   document.getElementById('nQuote').textContent='הצעת מחיר: '+quoteText(t,adds)}
-async function createEvent(){const v=id=>document.getElementById(id).value.trim();
+async function openNewEvent(){const v=id=>document.getElementById(id).value.trim();
   const name=v('nName'),phone=v('nPhone'),eventTitle=v('nTitle'),tier=v('nTier');
   const adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd),features=adds.filter(a=>FEAT_NAME[a]);
   const out=document.getElementById('nOut');
