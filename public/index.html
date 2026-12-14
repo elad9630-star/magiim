@@ -4433,12 +4433,12 @@ async function buildOgImg(){
   inv.querySelectorAll('*').forEach(el=>{if(el.closest('.art'))return;const cs=getComputedStyle(el);
    if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)return;let op=1;for(let a=el;a&&a!==inv;a=a.parentElement)op*=+getComputedStyle(a).opacity||1;
    el.childNodes.forEach(n=>{if(n.nodeType!==3||!n.data.trim())return;
-    ctx.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;ctx.fillStyle=cs.color;ctx.globalAlpha=op;ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='middle';
+    ctx.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;ctx.fillStyle=cs.color;ctx.globalAlpha=op;ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='alphabetic';const _mt=ctx.measureText('אA'),_a=_mt.fontBoundingBoxAscent||parseFloat(cs.fontSize)*.8,_d=_mt.fontBoundingBoxDescent||parseFloat(cs.fontSize)*.2;const _y=r=>r.top+(r.height-(_a+_d))/2+_a;
     if('letterSpacing' in ctx)ctx.letterSpacing=cs.letterSpacing==='normal'?'0px':cs.letterSpacing;
     const re=/\S+/g;let m;const rg=document.createRange();
     while((m=re.exec(n.data))){rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);const rs=rg.getClientRects();
-     if(rs.length===1){const r=rs[0];ctx.textAlign='center';ctx.fillText(m[0],r.left+r.width/2,r.top+r.height/2)}
-     else for(let i=0;i<m[0].length;i++){rg.setStart(n,m.index+i);rg.setEnd(n,m.index+i+1);const r=rg.getBoundingClientRect();if(r.width){ctx.textAlign='center';ctx.fillText(m[0][i],r.left+r.width/2,r.top+r.height/2)}}}
+     if(rs.length===1){const r=rs[0];ctx.textAlign='center';ctx.fillText(m[0],r.left+r.width/2,_y(r))}
+     else for(let i=0;i<m[0].length;i++){rg.setStart(n,m.index+i);rg.setEnd(n,m.index+i+1);const r=rg.getBoundingClientRect();if(r.width){ctx.textAlign='center';ctx.fillText(m[0][i],r.left+r.width/2,_y(r))}}}
     ctx.globalAlpha=1})});
   ctx.restore();
   return cv.toDataURL('image/jpeg',.84);
