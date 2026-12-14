@@ -389,6 +389,7 @@ td.num{font-family:var(--serif);font-size:18px}
 .tbl.tblpin{position:absolute;width:104px;min-height:auto;padding:5px;transform:translate(-50%,-50%);box-shadow:0 6px 16px -8px rgba(0,0,0,.35);background:rgba(255,255,255,.94);max-height:150px;overflow:auto}
 .tbl.tblpin .ring{width:30px;height:30px;font-size:14px}.tbl.tblpin .shapen{display:none}.tbl.tblpin .chipg{font-size:11px;padding:2px 5px}
 .tbl.tblpin .ring{cursor:grab}
+.tbl.tblpin.full{border:2px solid var(--yes)}.tbl.tblpin.over{border:2px solid var(--no)}
 .drop{outline:2px dashed var(--clay);outline-offset:2px}
 .chipg{display:flex;justify-content:space-between;font-size:14px;padding:5px 8px;background:#fff;border:1px solid var(--line);margin-bottom:4px;cursor:grab}
 .chipg small{color:var(--mute)}
@@ -4319,7 +4320,7 @@ function autoSeat(){seatOf={};const by={},ys=yesG(),u=new Map(),tg=new Map(),tsd
 const chipG=g=>`<div class="chipg" draggable="true" data-g="${g.id}"><span><i class="gtag" style="background:${gcol(g.group)}"></i>${esc(g.name)}</span><small>${mealTag(g)}${g.count}</small></div>`;
 function tileHTML(t){const u=used(t),sh=TSHAPES.find(s=>s.id===t.shape)||TSHAPES[0],pin=ev.hallImg?`style="left:${t.x??10}%;top:${t.y??10}%"`:'',
  st=u>t.cap?'over':u===t.cap?'full':'low';
- return `<div class="tbl shape-${sh.id} ${ev.hallImg?'tblpin':''} ${st}" data-t="${t.id}" ${pin}><span class="tlight"></span><div class="ring" ${ev.hallImg?`data-drag="${t.id}"`:''}>${esc(t.n)}</div><div class="shapen">${sh.n}</div><div class="cap">${u}/${t.cap}</div>${yesG().filter(g=>seatOf[g.id]===t.id).map(chipG).join('')}</div>`}
+ return `<div class="tbl shape-${sh.id} ${ev.hallImg?'tblpin':''} ${st}" data-t="${t.id}" ${pin}><span class="tlight" role="img" aria-label="${st==='over'?'עומס יתר':st==='full'?'השולחן מלא':'יש עוד מקום'}" title="${st==='over'?'עומס יתר':st==='full'?'השולחן מלא':'יש עוד מקום'}"></span><div class="ring" ${ev.hallImg?`data-drag="${t.id}"`:''}>${esc(t.n)}</div><div class="shapen">${sh.n}</div><div class="cap">${u}/${t.cap}</div>${yesG().filter(g=>seatOf[g.id]===t.id).map(chipG).join('')}</div>`}
 function renderSeat(){if(!tables.length)buildMix();
  const ys=yesG(),ok=g=>tables.some(t=>t.id===seatOf[g.id]),un=ys.filter(g=>!ok(g)),tot=ys.reduce((s,g)=>s+g.count,0),st=ys.reduce((s,g)=>s+(ok(g)?g.count:0),0);
  $('#seatStats').textContent=`${st} מתוך ${tot} מגיעים הושבו · ${tables.length} שולחנות · ${tables.reduce((s,t)=>s+t.cap,0)} מקומות`;
