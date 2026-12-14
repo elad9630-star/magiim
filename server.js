@@ -83,6 +83,9 @@ async function initDb() {
   // when the event owner accepted the terms in the site (proof), and which version
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS terms_at TIMESTAMPTZ');
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS terms_ver TEXT');
+  // an account the site admin opened with a temporary password must set its own password on first login
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS must_change_pw BOOLEAN NOT NULL DEFAULT false');
+  (await pool.query('SELECT slug FROM event_owners WHERE must_change_pw')).rows.forEach((r) => mustChangePw.add(r.slug));
   const sv = await pool.query('SELECT slug, session_ver, status, features, tier, managed FROM event_owners');
   sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); eventFeatures.set(r.slug, parseFeatures(r.features)); tierCache.set(r.slug, r.tier || ''); if (r.managed) managedSet.add(r.slug); });
   await pool.query(`
@@ -395,7 +398,7 @@ app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // --- Auth: signup / login / logout / me ---
 // Opening events: only the site admin, from /admin (public signup is closed unless SIGNUP_OPEN=1).
-async function createEvent({ name, phone, eventTitle, passwordHash, status, managed, tier, features }) {
+async function createEvent({ name, phone, eventTitle, passwordHash, status, managed, tier, features, tempPw }) {
   const existing = await pool.query(`SELECT 1 FROM event_owners WHERE ${PHONE_SQL} = $1`, [phone]);
   if (existing.rows.length) return { error: 'phone_taken' };
   let slug;
@@ -407,8 +410,8 @@ async function createEvent({ name, phone, eventTitle, passwordHash, status, mana
   }
   if (!slug) return { error: 'slug_generation_failed' };
   await pool.query(
-    'INSERT INTO event_owners (slug, name, phone, password_hash, status, managed, tier, features) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-    [slug, name, phone, passwordHash, status, !!managed, tier || '', (features || []).join(',')]
+    'INSERT INTO event_owners (slug, name, phone, password_hash, status, managed, tier, features, must_change_pw) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+    [slug, name, phone, passwordHash, status, !!managed, tier || '', (features || []).join(','), !!tempPw]
   );
   await pool.query(
     `INSERT INTO event_state (slug, data) VALUES ($1, $2) ON CONFLICT (slug) DO NOTHING`,
@@ -417,6 +420,7 @@ async function createEvent({ name, phone, eventTitle, passwordHash, status, mana
   sessionVer.set(slug, 0);
   eventStatus.set(slug, status);
   eventFeatures.set(slug, new Set(features || []));
+  if (tempPw) mustChangePw.add(slug);
   tierCache.set(slug, tier || '');
   if (managed) managedSet.add(slug);
   return { slug };
@@ -441,7 +445,7 @@ app.post('/api/admin/create-event', requireSiteAdmin, smallJson, async (req, res
   if (!TIER_CAPS[tier]) return res.status(400).json({ error: 'bad_tier' });
   try {
     const password = tempPassword();
-    const r = await createEvent({ name, phone, eventTitle, passwordHash: hashPassword(password), status: 'approved', managed: true, tier, features });
+    const r = await createEvent({ name, phone, eventTitle, passwordHash: hashPassword(password), status: 'approved', managed: true, tier, features, tempPw: true });
     if (r.error) return res.status(r.error === 'phone_taken' ? 409 : 500).json({ error: r.error });
     const base = siteUrl(req);
     // the password is shown to the admin once, here; only its hash is kept
@@ -545,6 +549,33 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
   }
 });
 
+// --- API: the event owner changes the password (required after the temporary one from the site admin) ---
+// Only the owner: a session the site admin opened from /admin can't change it. The site admin's own
+// access to the event does not depend on this password, so it keeps working after the change.
+app.post('/api/change-password', smallJson, async (req, res) => {
+  const slug = currentSlug(req);
+  if (!slug || slug === 'demo') return res.status(401).json({ error: 'not_authenticated' });
+  if (isSiteAdminCookie(req)) return res.status(403).json({ error: 'admin_session' });
+  if (!req.is('application/json')) return res.status(400).json({ error: 'bad_request' });
+  const { current, password } = req.body || {};
+  if (typeof current !== 'string' || !current) return res.status(400).json({ error: 'missing_fields' });
+  if (typeof password !== 'string' || password.length < 8 || password.length > 200) return res.status(400).json({ error: 'weak_password' });
+  if (password === current) return res.status(400).json({ error: 'same_password' });
+  const key = 'chpw|' + slug;
+  if (tooManyFails(key) || rateLimited('chpw:' + req.ip, 20, 15 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  try {
+    const { rows } = await pool.query('SELECT password_hash FROM event_owners WHERE slug = $1', [slug]);
+    if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
+    if (!checkPassword(current, rows[0].password_hash)) { noteFail(key); return res.status(403).json({ error: 'wrong_password' }); }
+    await pool.query('UPDATE event_owners SET password_hash = $2, must_change_pw = false WHERE slug = $1', [slug, hashPassword(password)]);
+    mustChangePw.delete(slug);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('POST /api/change-password error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
 app.post('/api/logout', (req, res) => {
   // logs out this device only (the check-in tablet or a partner's phone stay logged in); a password reset logs out all
   clearSessionCookie(res);
@@ -559,7 +590,7 @@ app.get('/api/me', async (req, res) => {
       slug,
     ]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
-    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, termsOk: rows[0].terms_ver === TERMS_VERSION, adminView: isSiteAdminCookie(req), features: featureList(slug), paywall: enforced(slug), enforced: enforced(slug), tier: ownerTier(slug), cap: guestCap(slug) });
+    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, termsOk: rows[0].terms_ver === TERMS_VERSION, mustChangePw: mustChangePw.has(slug), adminView: isSiteAdminCookie(req), features: featureList(slug), paywall: enforced(slug), enforced: enforced(slug), tier: ownerTier(slug), cap: guestCap(slug) });
   } catch (err) {
     console.error('GET /api/me error', err);
     res.status(500).json({ error: 'server_error' });
@@ -664,6 +695,7 @@ function featureList(slug) { return PAID_FEATURES.filter((f) => hasFeature(slug,
 // Package = how many invitations (guest rows) the event may hold. Enforced here, never by the browser.
 const TIER_CAPS = { s: 200, m: 400, l: 600, x: 1200 };
 const tierCache = new Map();
+const mustChangePw = new Set(); // slugs still on the temporary password the site admin gave
 const ownerTier = (slug) => tierCache.get(slug) || '';
 function guestCap(slug) {
   if (!enforced(slug)) return 2000;
@@ -818,6 +850,7 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
 app.put('/api/state/:slug', async (req, res) => {
   const slug = req.params.slug;
   if (!isOwner(req, slug)) return res.status(401).json({ error: 'not_authenticated' });
+  if (mustChangePw.has(slug) && !isSiteAdminCookie(req)) return res.status(403).json({ error: 'must_change_password' });
   let client;
   try {
     client = await pool.connect();
@@ -1122,12 +1155,13 @@ app.post('/api/reset-password', smallJson, async (req, res) => {
   if (rateLimited('reset:' + req.ip, 20, 15 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   try {
     const { rows } = await pool.query(
-      `UPDATE event_owners SET password_hash = $2, reset_hash = NULL, reset_exp = NULL, session_ver = session_ver + 1
+      `UPDATE event_owners SET password_hash = $2, reset_hash = NULL, reset_exp = NULL, must_change_pw = false, session_ver = session_ver + 1
        WHERE reset_hash = $1 AND reset_exp > now() RETURNING slug, session_ver`,
       [resetHash(token), hashPassword(password)]
     );
     if (!rows.length) return res.status(400).json({ error: 'bad_link' });
     sessionVer.set(rows[0].slug, rows[0].session_ver);
+    mustChangePw.delete(rows[0].slug);
     setSessionCookie(req, res, rows[0].slug);
     res.json({ ok: true, slug: rows[0].slug });
   } catch (err) {

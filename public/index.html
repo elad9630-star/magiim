@@ -4507,6 +4507,33 @@ function applySnapshot(d){
  if(d.cart){cart.clear();d.cart.forEach(x=>cart.add(x))}
  if(d.tier)tier=d.tier;
 }
+/* an account opened with a temporary password: the owner sets their own password before anything else */
+function pwGate(){
+ const w=document.createElement('div');w.id='pwGate';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','pgH');
+ w.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(20,18,15,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+ const inp='width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cfc6b8;border-radius:10px;font-size:16px;margin:4px 0 10px';
+ w.innerHTML=`<div style="background:#fff;color:#1c1a17;max-width:420px;width:100%;border-radius:16px;padding:22px;line-height:1.6">
+  <h2 id="pgH" style="margin:0 0 6px;font-size:22px">בחירת סיסמה אישית</h2>
+  <p style="margin:0 0 12px">קיבלתם סיסמה זמנית. כדי להמשיך, בחרו סיסמה משלכם.</p>
+  <label for="pgCur">הסיסמה הזמנית</label><input id="pgCur" type="password" autocomplete="current-password" style="${inp}">
+  <label for="pgNew">סיסמה חדשה (8 תווים לפחות)</label><input id="pgNew" type="password" autocomplete="new-password" style="${inp}">
+  <label for="pgNew2">שוב את הסיסמה החדשה</label><input id="pgNew2" type="password" autocomplete="new-password" style="${inp}">
+  <div id="pgErr" role="alert" style="color:#a3261b;font-size:14px;min-height:20px"></div>
+  <button type="button" id="pgBtn" class="btn" style="width:100%;margin-top:6px">שמירת הסיסמה</button></div>`;
+ document.body.appendChild(w);const $=q=>w.querySelector(q),err=$('#pgErr'),btn=$('#pgBtn');setTimeout(()=>$('#pgCur').focus(),50);
+ w.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();btn.click();return}if(e.key!=='Tab')return;const f=[...w.querySelectorAll('input,button')];const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}});
+ btn.onclick=async()=>{const cur=$('#pgCur').value,nw=$('#pgNew').value,nw2=$('#pgNew2').value;
+  if(!cur){err.textContent='צריך להקליד את הסיסמה הזמנית';return}
+  if(nw.length<8){err.textContent='הסיסמה החדשה צריכה 8 תווים לפחות';return}
+  if(nw!==nw2){err.textContent='שתי הסיסמאות החדשות לא זהות';return}
+  if(nw===cur){err.textContent='הסיסמה החדשה צריכה להיות שונה מהזמנית';return}
+  btn.disabled=true;err.textContent='';
+  try{const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:cur,password:nw})});
+   if(r.ok){ME_MUSTPW=false;w.remove();toast('הסיסמה נשמרה');if(!ME_TERMS)termsGate();return}
+   const d=await r.json().catch(()=>({}));
+   err.textContent=d.error==='wrong_password'?'הסיסמה הזמנית לא נכונה':r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.':r.status===401?'פג תוקף הכניסה. כנסו שוב.':'הסיסמה לא נשמרה. נסו שוב.'}catch(e){err.textContent='אין חיבור. נסו שוב.'}
+  btn.disabled=false};
+}
 /* the event owner accepts the terms once (and again when they change); the server stores when */
 function termsGate(){
  if(ME_ADMINVIEW){const n=document.createElement('div');n.setAttribute('role','status');n.textContent='בעלי האירוע עוד לא אישרו את תנאי השימוש. הם יתבקשו לאשר בכניסה שלהם.';
@@ -4528,7 +4555,7 @@ function termsGate(){
    err.textContent=r.status===401?'פג תוקף הכניסה. כנסו שוב ונסו שוב.':'האישור לא נשמר. נסו שוב.'}catch(e){err.textContent='אין חיבור. נסו שוב.'}
   btn.disabled=false};
 }
-let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null,FEATURES=null,ME_TERMS=true,ME_ADMINVIEW=false,ME_CAP=0;
+let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null,FEATURES=null,ME_TERMS=true,ME_ADMINVIEW=false,ME_CAP=0,ME_MUSTPW=false;
 const FEATURE_OF={seat:'seat',gallery:'gallery',checkin:'checkin'};const canUse=f=>SLUG==='demo'||!FEATURES||FEATURES.includes(f);let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
 const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
 let _saveWarnAt=0;function saveFailed(st,e){if(Date.now()-_saveWarnAt<60000)return;_saveWarnAt=Date.now();
@@ -4585,7 +4612,7 @@ let IS_OWNER=false,LOGGED_IN=false;
 async function checkAuth(){
  try{
   const r=await fetch('/api/me');
-  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER){ME_STATUS=me.status||'approved';ME_TERMS=me.termsOk!==false;ME_ADMINVIEW=!!me.adminView;ME_CAP=me.enforced&&+me.cap||0;if(Array.isArray(me.features))FEATURES=me.features;
+  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER){ME_STATUS=me.status||'approved';ME_TERMS=me.termsOk!==false;ME_ADMINVIEW=!!me.adminView;ME_MUSTPW=!!me.mustChangePw&&!ME_ADMINVIEW;ME_CAP=me.enforced&&+me.cap||0;if(Array.isArray(me.features))FEATURES=me.features;
    if(me.enforced){PAID_TIER=me.tier||'';PAID_ADDONS=new Set(me.features||[]);if(PAID_TIER)tier=PAID_TIER;cart=new Set();renderPricing()}}return}
  }catch(e){}
  IS_OWNER=false;
@@ -4685,7 +4712,8 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
   if(t){const n=document.createElement('div');n.setAttribute('role','status');n.textContent=t;
    n.style.cssText='position:sticky;top:0;z-index:50;background:#fff4dc;color:#5a3d00;border-bottom:1px solid #e8c98a;padding:10px 16px;text-align:center;font-size:15px';
    document.body.prepend(n)}}
- if(IS_OWNER&&SLUG!=='demo'&&!ME_TERMS)termsGate();
+ if(IS_OWNER&&SLUG!=='demo'&&ME_MUSTPW)pwGate();
+ else if(IS_OWNER&&SLUG!=='demo'&&!ME_TERMS)termsGate();
  setInterval(saveState,2000);setInterval(pullState,15000);
  updateNavForAuth();
  /* deep-link from a scanned QR: #gallery or #checkin opens straight to that page for guests */

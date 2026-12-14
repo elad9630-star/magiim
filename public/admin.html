@@ -255,7 +255,7 @@ async function openNewEvent(){const v=id=>document.getElementById(id).value.trim
   const r=await fetch('/api/admin/create-event',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({name,phone,eventTitle,tier,features})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok){out.textContent=d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה':d.error==='bad_phone'?'מספר הטלפון לא תקין':'הפתיחה נכשלה ('+r.status+')';return}
-  const msg=`היי ${name}, האירוע שלכם ב-VANUE מוכן 🎉\nכניסה לדף הניהול: ${d.loginUrl}\nטלפון: ${d.phone}\nסיסמה זמנית: ${d.password}\nבכניסה הראשונה תתבקשו לאשר את תנאי השימוש: ${location.origin}/terms\nאחרי הכניסה אפשר לבנות את ההזמנה ולהוסיף מוזמנים. את ההודעות לאורחים אנחנו שולחים בשבילכם.`;
+  const msg=`היי ${name}, האירוע שלכם ב-VANUE מוכן 🎉\nכניסה לדף הניהול: ${d.loginUrl}\nטלפון: ${d.phone}\nסיסמה זמנית: ${d.password}\nבכניסה הראשונה תתבקשו לבחור סיסמה משלכם ולאשר את תנאי השימוש: ${location.origin}/terms\nאחרי הכניסה אפשר לבנות את ההזמנה ולהוסיף מוזמנים. את ההודעות לאורחים אנחנו שולחים בשבילכם.`;
   const p=intl(d.phone);
   out.innerHTML=`<div style="background:#eef7f0;border:1px solid #1f7a3a;border-radius:10px;padding:12px;margin-top:10px">
     <b>האירוע נפתח.</b> הסיסמה מוצגת רק עכשיו, אחר כך אי אפשר לראות אותה (רק ליצור קישור איפוס).<br>
