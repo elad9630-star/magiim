@@ -101,9 +101,19 @@ async function load(){
 const ST={pending:['ממתין לאישור','#b26b00'],approved:['פעיל','#1f7a3a'],rejected:['נדחה','#a32020'],closed:['בוטל','#666']};
 function statusBadge(s){const x=ST[s]||[s,'#666'];return `<b style="color:${x[1]}">${x[0]}</b>`}
 function actions(e){const s=esc(e.slug),b=(st,t)=>`<button type="button" onclick="setStatus('${s}','${st}')" style="margin:2px;padding:4px 10px;cursor:pointer">${t}</button>`;
-  if(e.status==='pending')return b('approved','אישור')+b('rejected','דחייה');
-  if(e.status==='approved')return b('closed','ביטול האירוע');
-  return b('approved','פתיחה מחדש')}
+  const rl=`<button type="button" onclick="resetLink('${s}','${esc(String(e.ownerPhone||'').replace(/\D/g,''))}')" style="margin:2px;padding:4px 10px;cursor:pointer">קישור לאיפוס סיסמה</button>`;
+  if(e.status==='pending')return b('approved','אישור')+b('rejected','דחייה')+rl;
+  if(e.status==='approved')return b('closed','ביטול האירוע')+rl;
+  return b('approved','פתיחה מחדש')+rl}
+async function resetLink(slug,phone){
+  if(!confirm('ליצור קישור חד-פעמי לבחירת סיסמה חדשה? הוא תקף 24 שעות. שלחו אותו רק לבעל האירוע.'))return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/reset-link',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:'{}'});
+  if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}
+  const {url}=await r.json();
+  const p=phone.replace(/^0/,'972');
+  const wa='https://wa.me/'+p+'?text='+encodeURIComponent('שלום, זה הקישור לבחירת סיסמה חדשה ב-VANUE (תקף 24 שעות, לשימוש אחד): '+url);
+  if(confirm('הקישור נוצר. לפתוח וואטסאפ עם הודעה מוכנה לבעל האירוע?\n(ביטול = רק להעתיק)'))window.open(wa,'_blank');
+  else prompt('העתיקו את הקישור:',url)}
 async function setStatus(slug,status){
   const msg={approved:'לאשר ולפתוח את האירוע לאורחים?',rejected:'לדחות את האירוע? אורחים לא יוכלו לפתוח אותו.',closed:'לבטל את האירוע? אורחים לא יוכלו לפתוח אותו יותר. הנתונים נשמרים ואפשר לפתוח מחדש.'}[status];
   if(!confirm(msg))return;

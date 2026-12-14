@@ -69,6 +69,9 @@ async function initDb() {
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS session_ver INTEGER NOT NULL DEFAULT 0');
   // events that existed before approval was added stay open ('approved' default)
   await pool.query("ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved'");
+  // one-time password reset link made by the site admin (only a hash is kept)
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS reset_hash TEXT');
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS reset_exp TIMESTAMPTZ');
   const sv = await pool.query('SELECT slug, session_ver, status FROM event_owners');
   sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); });
   await pool.query(`
@@ -766,6 +769,8 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     const phone = str(b.phone, 20).trim();
     let g = token ? data.guests.find((x) => x.token === token) : null;
     let matchedByPhone = false;
+    // The general link needs a valid phone number, so one person can't answer twice.
+    if (!token && !/^0\d{8,9}$/.test(normPhone(phone))) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'phone_required' }); }
     if (!g && !token && normPhone(phone).length >= 9) {
       const np = normPhone(phone);
       g = data.guests.find((x) => normPhone(x.phone) === np && !(x.at && x.status !== 'pending'))
@@ -776,6 +781,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     }
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
     if (data.ev && data.ev.date && data.ev.date < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_passed' }); }
+    if (data.ev && /^\d{4}-\d{2}-\d{2}$/.test(data.ev.deadline || '') && data.ev.deadline < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'deadline_passed' }); }
     if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
     if (!g && !str(b.name, 80).trim()) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'name_required' }); }
     if (!g && (data.guests.length >= 2000 || data.guests.filter((x) => x.selfAdded).length >= 500)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
@@ -933,6 +939,44 @@ app.post('/api/admin/events/:slug/status', requireSiteAdmin, smallJson, async (r
     res.status(500).json({ error: 'server_error' });
   }
 });
+// The site admin makes a one-time link (24 hours) for an owner who forgot the password,
+// and sends it to them. Only a hash of the link is stored.
+const resetHash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+app.post('/api/admin/events/:slug/reset-link', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  try {
+    const token = crypto.randomBytes(24).toString('base64url');
+    const { rowCount } = await pool.query(
+      "UPDATE event_owners SET reset_hash = $2, reset_exp = now() + interval '24 hours' WHERE slug = $1",
+      [req.params.slug, resetHash(token)]
+    );
+    if (!rowCount) return res.status(404).json({ error: 'not_found' });
+    res.json({ ok: true, url: `${req.protocol}://${req.get('host')}` + '/reset#' + token });
+  } catch (err) {
+    console.error('POST /api/admin/reset-link error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+app.post('/api/reset-password', smallJson, async (req, res) => {
+  const { token, password } = req.body || {};
+  if (typeof token !== 'string' || token.length < 20 || token.length > 80) return res.status(400).json({ error: 'bad_link' });
+  if (typeof password !== 'string' || password.length < 8 || password.length > 200) return res.status(400).json({ error: 'weak_password' });
+  if (rateLimited('reset:' + req.ip, 20, 15 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  try {
+    const { rows } = await pool.query(
+      `UPDATE event_owners SET password_hash = $2, reset_hash = NULL, reset_exp = NULL, session_ver = session_ver + 1
+       WHERE reset_hash = $1 AND reset_exp > now() RETURNING slug, session_ver`,
+      [resetHash(token), hashPassword(password)]
+    );
+    if (!rows.length) return res.status(400).json({ error: 'bad_link' });
+    sessionVer.set(rows[0].slug, rows[0].session_ver);
+    setSessionCookie(req, res, rows[0].slug);
+    res.json({ ok: true, slug: rows[0].slug });
+  } catch (err) {
+    console.error('POST /api/reset-password error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
@@ -983,7 +1027,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   }
 });
 
-app.get(['/', '/signup', '/login'], (req, res) => {
+app.get(['/', '/signup', '/login', '/reset'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.send(renderIndex(DEFAULT_OG_TITLE, DEFAULT_OG_DESC, req));
 });

@@ -21,8 +21,10 @@ const TONES = {
 };
 const SERIF = new Set(['frank', 'david', 'bellefair', 'noto', 'suez']);
 
+const DARK_TO_LIGHT = { navy: 'champ', black: 'pearl', burg: 'blush' }; // dark tones were removed
 function design(id) {
   const m = /^p([1-6])(?:-([a-z]+))?$/.exec(String(id || ''));
+  if (m && DARK_TO_LIGHT[m[2]]) m[2] = DARK_TO_LIGHT[m[2]];
   if (!m || (m[2] && !TONES[m[2]])) return { img: 'p2.jpg', area: AREA.p2, c: PHOTO };
   const base = 'p' + m[1];
   return { img: m[2] ? `v/${base}-${m[2]}.jpg` : `${base}.jpg`, area: AREA[base], c: m[2] ? TONES[m[2]] : (BASE_COLORS[base] || PHOTO) };

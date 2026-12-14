@@ -862,7 +862,7 @@ body.hub-ok .help-bot{display:flex}
   <section class="sec" id="how">
    <div class="sec-head rv"><h2>שלושה צעדים פשוטים, והתשובות מגיעות אליכם.</h2><p>בלי טבלאות ובלי סבב טלפונים למשפחה. הכול מהנייד.</p></div>
    <div class="steps rv">
-    <div class="step"><div class="n">01</div><h3>מעצבים</h3><p>בוחרים מתוך 54 עיצובים וגופנים עבריים, או מעלים עיצוב משלכם. התוצאה מתעדכנת מול העיניים.</p></div>
+    <div class="step"><div class="n">01</div><h3>מעצבים</h3><p>בוחרים מתוך 36 עיצובים וגופנים עבריים, או מעלים עיצוב משלכם. התוצאה מתעדכנת מול העיניים.</p></div>
     <div class="step"><div class="n">02</div><h3>שולחים</h3><p>כל מוזמן מקבל בווטסאפ את ההזמנה וקישור אישי. ובו מאשרים הגעה, בוחרים מנה, מוסיפים ליומן ומנווטים בווייז.</p></div>
     <div class="step"><div class="n">03</div><h3>מנהלים</h3><p>רואים מי מגיע, כמה מנות מכל סוג ומי עוד לא ענה. תזכורת עדינה בלחיצה, וסידור הושבה אוטומטי.</p></div>
    </div>
@@ -899,7 +899,7 @@ body.hub-ok .help-bot{display:flex}
     <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
      <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 הזמנות. יש גם חבילה קטנה ב-₪149.</p>
      <button class="L-btn" onclick="go('signup')">פותחים אירוע</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
-    <div class="r"><ul><li>הזמנה מעוצבת, כל 54 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
+    <div class="r"><ul><li>הזמנה מעוצבת, כל 36 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
   </section>
   <section class="sec faq" id="faq" style="padding-top:0">
@@ -979,10 +979,18 @@ body.hub-ok .help-bot{display:flex}
  <label>טלפון</label><input id="liPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
  <label>סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
  <button class="send" id="liBtn" style="margin-top:14px">התחברות</button>
- <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? איפוס עצמי עוד לא זמין. בינתיים פנו אלינו ונעזור<span data-si="email" hidden>: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> · <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
+ <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? פנו אלינו ונשלח לכם קישור אישי לבחירת סיסמה חדשה<span data-si="email" hidden>: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> · <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
  <p style="margin-top:14px;font-size:14px">עדיין אין לכם אירוע? <a href="#" onclick="event.preventDefault();go('signup')">פתיחת אירוע חדש</a></p>
 </div></section>
 
+
+<section class="view" id="v-reset"><div class="wrap" style="max-width:420px">
+ <div class="pagehead"><div><div class="eyebrow">כניסת בעלי אירוע</div><h1>סיסמה חדשה</h1></div></div>
+ <div id="rsErr" style="color:var(--no);display:none;margin-bottom:10px"></div>
+ <label for="rsPass">סיסמה חדשה (8 תווים לפחות)</label><input id="rsPass" type="password" autocomplete="new-password">
+ <label for="rsPass2">שוב את הסיסמה החדשה</label><input id="rsPass2" type="password" autocomplete="new-password">
+ <button class="send" id="rsBtn" style="margin-top:14px">שמירה וכניסה</button>
+</div></section>
 
 <!-- ============ BUILDER ============ -->
 <section class="view" id="v-build"><div class="wrap">
@@ -3678,18 +3686,18 @@ const PHOTOS=[
 const TONES=[
  ['champ','שמפניה',{bg:'#f8f0e2',ink:'#5b4a36',ac:'#b08f58'}],['blush','ורוד עתיק',{bg:'#f9eeea',ink:'#6b4a48',ac:'#b07f78'}],
  ['pearl','פנינה',{bg:'#f6f5f2',ink:'#3f3f3f',ac:'#8a8a86'}],['sand','חול',{bg:'#f0e6d7',ink:'#4f4030',ac:'#9c8160'}],
- ['mist','כחול אבק',{bg:'#eef2f6',ink:'#2f4151',ac:'#6f8597'}],['navy','נייבי וזהב',{bg:'#1f2a3c',ink:'#f1e7d2',ac:'#d1ae66',dark:1}],
- ['black','שחור וזהב',{bg:'#141414',ink:'#f0e8d8',ac:'#c9a45c',dark:1}],['burg','בורדו וזהב',{bg:'#5a1f2a',ink:'#f7ebe2',ac:'#ddb873',dark:1}]
+ ['mist','כחול אבק',{bg:'#eef2f6',ink:'#2f4151',ac:'#6f8597'}]
 ];
 TONES.forEach(([k])=>PHOTOS.forEach((d,i)=>IMG['p'+(i+1)+'-'+k]='/img/v/p'+(i+1)+'-'+k+'.jpg'));
 const AREA={arch:{t:30,b:10,x:17},oval:{t:23,b:21,x:21},rect:{t:12,b:12,x:13},scallop:{t:12,b:12,x:13},deco:{t:12,b:12,x:14},none:{t:12,b:12,x:12}};
 const DESIGNS=[
  ...PHOTOS.map((d,i)=>({id:'p'+(i+1),n:d[0],kind:'photo',img:d[1],area:d[2],panel:!!d[3],colors:d[4]||P2.photo,cat:'מקוריים'})),
- ...TONES.flatMap(([k,tn,c])=>PHOTOS.map((d,i)=>({id:'p'+(i+1)+'-'+k,n:d[0]+' · '+tn,kind:'photo',img:'p'+(i+1)+'-'+k,area:d[2],panel:!!d[3],colors:c,cat:c.dark?'כהים':'בהירים'})))
+ ...TONES.flatMap(([k,tn,c])=>PHOTOS.map((d,i)=>({id:'p'+(i+1)+'-'+k,n:d[0]+' · '+tn,kind:'photo',img:'p'+(i+1)+'-'+k,area:d[2],panel:!!d[3],colors:c,cat:'בהירים'})))
 ];
 // old designs that were removed: point saved events at the closest classic
-const LEGACY_PAL={ivory:'p2',cream:'p1-champ',blush:'p2-blush',sand:'p1-sand',sage:'p5-pearl',euca:'p5-pearl',dblue:'p4-mist',navy:'p1-navy',charcoal:'p1-black',terra:'p2-blush',lav:'p3-pearl',mocha:'p1-black',olive:'p1-black',champ:'p1-champ',burg:'p1-burg',forest:'p1-navy',peach:'p2-blush',white:'p3-pearl',black:'p1-black',rose:'p6-blush'};
-const LEGACY=Object.fromEntries(GEN.map((d,i)=>['g'+(i+1),LEGACY_PAL[d[5]]||'p2']).concat(TPLS.map(t=>['c-'+t.id,t.id==='gold'?'p1-navy':'p1'])));
+const LEGACY_PAL={ivory:'p2',cream:'p1-champ',blush:'p2-blush',sand:'p1-sand',sage:'p5-pearl',euca:'p5-pearl',dblue:'p4-mist',navy:'p1-champ',charcoal:'p1-pearl',terra:'p2-blush',lav:'p3-pearl',mocha:'p1-sand',olive:'p5-pearl',champ:'p1-champ',burg:'p1-blush',forest:'p5-pearl',peach:'p2-blush',white:'p3-pearl',black:'p1-pearl',rose:'p6-blush'};
+const LEGACY=Object.fromEntries(GEN.map((d,i)=>['g'+(i+1),LEGACY_PAL[d[5]]||'p2']).concat(TPLS.map(t=>['c-'+t.id,t.id==='gold'?'p1-champ':'p1']),
+ [1,2,3,4,5,6].flatMap(n=>[['p'+n+'-navy','p'+n+'-champ'],['p'+n+'-black','p'+n+'-pearl'],['p'+n+'-burg','p'+n+'-blush']])));
 const dById=id=>DESIGNS.find(d=>d.id===(LEGACY[id]||id))||DESIGNS[0];
 
 /* procedural ornaments */
@@ -3881,7 +3889,7 @@ function updateNavForAuth(){
 /* ---------- landing ---------- */
 $('#priceTxt').textContent=PRICE;
 $('#strip').innerHTML=[...new Set(TYPES.map(t=>t.label))].map(l=>`<span>${l}</span>`).join('<b aria-hidden="true">·</b>');
-const SAMPLES=[['p2','wedding','frank'],['p1-navy','bar','david'],['p4-blush','bat','bellefair'],['p6','wedding','noto'],['p3-champ','engage','frank'],['p5-mist','brit','assistant'],['p1-burg','henna','bellefair'],['p2-sand','birthday','suez']];
+const SAMPLES=[['p2','wedding','frank'],['p1-champ','bar','david'],['p4-blush','bat','bellefair'],['p6','wedding','noto'],['p3-champ','engage','frank'],['p5-mist','brit','assistant'],['p1-blush','henna','bellefair'],['p2-sand','birthday','suez']];
 $('#gallery').innerHTML=SAMPLES.map(([d,ty,fo])=>{const D=dById(d),Y=TYPES.find(x=>x.id===ty);
  return `<figure onclick="startFrom('${d}','${ty}','${fo}')">${inviteHTML({...ev,type:ty,pre:Y.pre,hosts:Y.hosts,design:d,font:fo,note:''})}<figcaption><b>${D.n}</b><span>${Y.label}</span></figcaption></figure>`}).join('');
 function startFrom(d,ty,fo){const Y=TYPES.find(x=>x.id===ty);Object.assign(ev,{type:ty,pre:Y.pre,hosts:Y.hosts,design:d,font:fo});step=2;go('build')}
@@ -3913,10 +3921,10 @@ function renderBuilder(){
  {const isW=['wedding','engage','henna'].includes(ev.type);if(!ev.parents)ev.parents={r:{t:isW?'הורי הכלה':'',n:''},l:{t:isW?'הורי החתן':'',n:''}};
   [['prt','r','t'],['prn','r','n'],['plt','l','t'],['pln','l','n']].forEach(([id,side,f])=>{const el=$('#f-'+id);ev.parents[side]=ev.parents[side]||{t:'',n:''};el.value=ev.parents[side][f]||'';el.oninput=()=>{ev.parents[side][f]=el.value;updPreview()}})}
  renderTStyles();
- const cats=['הכל','מקוריים','בהירים','כהים'];
+ const cats=['הכל','מקוריים','גוונים'];
  $('#dchips').innerHTML=cats.map(c=>`<button class="chip ${dcat===c?'on':''}">${c}</button>`).join('');
  $$('#dchips .chip').forEach(b=>b.onclick=()=>{dcat=b.textContent;renderBuilder()});
- const list=DESIGNS.filter(d=>d.kind!=='custom'&&(dcat==='הכל'||d.cat===dcat));
+ const list=DESIGNS.filter(d=>d.kind!=='custom'&&(dcat==='הכל'||d.cat===dcat||(dcat==='גוונים'&&d.cat==='בהירים')));
  $('#tpls').innerHTML=`<div class="tpl up ${ev.design==='custom'?'on':''}" id="upTile">${ev.customImg?inviteHTML({...ev,design:'custom'}):'<b>+</b>העלאת עיצוב משלכם<br><small>תמונה שעוצבה מראש</small>'}<small>העיצוב שלי</small></div>`+
   list.map(d=>`<div class="tpl ${d.id===ev.design?'on':''}" data-d="${d.id}">${inviteHTML({...ev,design:d.id,font:d.font||ev.font,palette:d.kind==='css'?d.pal:ev.palette,note:''})}<small>${d.n}</small></div>`).join('');
  $$('#tpls .tpl[data-d]').forEach(el=>el.onclick=()=>{const d=dById(el.dataset.d);ev.design=d.id;if(d.kind==='css'){ev.font=d.font;ev.palette=d.pal}renderBuilder()});
@@ -3998,12 +4006,13 @@ function renderGuest(){
  if(!draft)draft={name:g.name,phone:g.phone,msg:g.msg||'',meals:g.meals?[...g.meals]:null,mealNote:g.mealNote||'',status:g.status==='pending'?null:g.status,count:g.count||1,done:g.status!=='pending',consent:!!g.consent};
  const c=$('#rsvpCard');c.innerHTML='';
  const box=document.createElement('div');box.className='rsvp2';box.style.cssText=`--bg:${p.bg};--ink:${p.ink};--ac:${p.ac}`;c.appendChild(box);
+ if(GUEST_MODE&&!draft.done&&rsvpClosed()){box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">אישורי ההגעה נסגרו</h3><p class="hint">${ev.date&&ev.date<todayIL()?'האירוע כבר התקיים.':'המועד לאישור הגעה עבר. לשינוי פנו ישירות למארחים.'}</p>`;return}
  if(draft.done){box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">${draft.status==='yes'?'מחכים לראותכם!':'תודה שעדכנתם'}</h3>
    <p class="hint">${draft.status==='yes'?`רשמנו ${draft.count} ${draft.count>1?'אורחים':'אורח'}.`:'חבל, נתגעגע.'}</p>${draft.status==='yes'?afterBtns():''}
    <button class="send" style="background:transparent;color:var(--ink);border:1px solid var(--ac);box-shadow:none;font-size:16px" onclick="draft.done=false;renderGuest()">שינוי תשובה</button>`;if(draft.locked)box.lastElementChild.outerHTML='<p class="hint">לשינוי התשובה פנו למארחים</p>';return}
  box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">אישור הגעה</h3><p class="hint">${ev.deadline?`נשמח לתשובה עד ${fmtDate(ev.deadline,{day:'numeric',month:'long'})}`:''}</p>
   <label for="rvName">שם מלא</label><input id="rvName" autocomplete="name" value="${esc(draft.name)}" placeholder="איך קוראים לך?">
-  <label for="rvPhone">טלפון</label><input id="rvPhone" type="tel" autocomplete="tel" value="${esc(draft.phone)}" placeholder="050-0000000" inputmode="tel" dir="ltr" style="text-align:left">
+  <label for="rvPhone">טלפון${GUEST_MODE&&!(guests.find(x=>x.id===asId)||{}).token?' (חובה)':''}</label><input id="rvPhone" type="tel" autocomplete="tel" value="${esc(draft.phone)}" placeholder="050-0000000" inputmode="tel" dir="ltr" style="text-align:left">
   <label>מגיעים?</label><div class="yn"><button class="${draft.status==='yes'?'on':''}" aria-pressed="${draft.status==='yes'}" data-s="yes">בטח שמגיעים!</button><button class="${draft.status==='no'?'on':''}" aria-pressed="${draft.status==='no'}" data-s="no">לצערי לא</button></div>
   ${draft.status==='yes'?`<div class="cnt"><span>כמה תהיו?</span><div><button data-c="-1" aria-label="פחות אורחים, כרגע ${draft.count}">−</button><b aria-live="polite">${draft.count}</b><button data-c="1" aria-label="עוד אורח, כרגע ${draft.count}">+</button></div></div>`:''}
   ${mealsHTML()}
@@ -4022,13 +4031,17 @@ function renderGuest(){
 /* re-render the guest form without the page jumping: the tapped control stays where the finger is */
 function keepSpot(sel,fn){const el=document.querySelector(sel),y0=el?el.getBoundingClientRect().top:null;fn();
  const el2=document.querySelector(sel);if(y0==null||!el2)return;const d=el2.getBoundingClientRect().top-y0;if(Math.abs(d)>1)window.scrollBy({top:d,left:0,behavior:'instant'});try{el2.focus({preventScroll:true})}catch(e){}}
+function todayIL(){return new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'})}
+function rsvpClosed(){const t=todayIL();return !!((ev.date&&ev.date<t)||(/^\d{4}-\d{2}-\d{2}$/.test(ev.deadline||'')&&ev.deadline<t))}
+function phoneOk(p){p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('972'))p=p.slice(3);p=p.replace(/^0+/,'');return /^\d{8,9}$/.test(p)}
 async function submitRsvp(){if(!draft.consent)return;const g=guests.find(x=>x.id===asId);
  if(GUEST_MODE&&!g.token&&!(draft.name||'').trim()){toast('נא לכתוב את השם שלכם');$('#rvName')?.focus();return}
+ if(GUEST_MODE&&!g.token&&!phoneOk(draft.phone)){toast('נא לכתוב מספר טלפון תקין');$('#rvPhone')?.focus();return}
  if(GUEST_MODE){const btn=$('#rvSend');if(btn)btn.disabled=true;
   const body={token:g.token||null,name:draft.name||g.name,phone:draft.phone,msg:draft.msg,status:draft.status,count:draft.status==='yes'?(draft.count||1):0,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',consent:true};
   try{const r=await fetch('/api/rsvp/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw d.error||0;
    if(d.guest){Object.assign(g,d.guest);asId=g.id;try{localStorage.setItem('magiim_tok_'+SLUG,g.token)}catch(e){}}if(!d.guest)draft.locked=true;if(typeof d.count==='number')draft.count=d.count;draft.done=true;renderGuest();toast('התשובה נקלטה, תודה!')}
-  catch(e){if(btn)btn.disabled=false;toast(e==='too_many_attempts'?'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות':e==='name_required'?'נא לכתוב את השם שלכם':e==='already_answered'?'כבר התקבלה תשובה מהמספר הזה. לשינוי, פתחו את הקישור האישי שקיבלתם או פנו לבעלי האירוע':e==='event_passed'?'האירוע כבר התקיים, אישורי ההגעה נסגרו':e==='event_inactive'?'האירוע אינו פעיל כרגע. פנו למארחים':e==='event_full'?'רשימת המוזמנים מלאה. כדאי לפנות ישירות למארחים':e==='guest_not_found'?'הקישור האישי כבר לא בתוקף. בקשו מהמארחים קישור חדש':'לא הצלחנו לשלוח את התשובה. נסו שוב בעוד רגע')}
+  catch(e){if(btn)btn.disabled=false;toast(e==='too_many_attempts'?'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות':e==='name_required'?'נא לכתוב את השם שלכם':e==='phone_required'?'נא לכתוב מספר טלפון תקין':e==='already_answered'?'כבר התקבלה תשובה מהמספר הזה. לשינוי, פתחו את הקישור האישי שקיבלתם או פנו לבעלי האירוע':e==='event_passed'?'האירוע כבר התקיים, אישורי ההגעה נסגרו':e==='deadline_passed'?'המועד לאישור הגעה עבר. לשינוי פנו ישירות למארחים':e==='event_inactive'?'האירוע אינו פעיל כרגע. פנו למארחים':e==='event_full'?'רשימת המוזמנים מלאה. כדאי לפנות ישירות למארחים':e==='guest_not_found'?'הקישור האישי כבר לא בתוקף. בקשו מהמארחים קישור חדש':'לא הצלחנו לשלוח את התשובה. נסו שוב בעוד רגע')}
   return}
  if(SLUG!=='demo'){draft.done=true;renderGuest();toast('זו תצוגה מקדימה, התשובה לא נשמרה');return}
  Object.assign(g,{name:draft.name||g.name,phone:draft.phone,msg:draft.msg,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',status:draft.status,count:draft.status==='yes'?(draft.count||1):0,at:Date.now(),consent:true});draft.done=true;renderGuest();toast('התשובה נקלטה ומופיעה בדף הניהול')}
@@ -4375,7 +4388,7 @@ function sim(){const box=$('#simBox');if(!box.dataset.ok){box.innerHTML=SIM.map(
  $('#simOut').innerHTML=`<table>${S.map(x=>`<tr><td>${x[0]}</td><td class="num" style="color:${x[1]<0?'var(--no)':'inherit'}">${f(x[1])}</td></tr>`).join('')}<tr><td><b>נטו בחודש (לפני מס הכנסה)</b></td><td class="num"><b>${f(tot)}</b></td></tr></table>
   <div class="goal ${tot<8000?'miss':''}"><i style="width:${pct}%"></i></div><div class="side">${tot>=8000?'עוברים את היעד של ₪8,000':'חסרים '+f(8000-tot)+' ליעד של ₪8,000'}</div>`}
 /* ===== v4: hero, reveal, meals ===== */
-(()=>{const seq=['p2','p1-navy','p4','p3-champ','p6-blush','p1-black','p5','p2-burg'];let i=0;const put=()=>{$('#heroCard').innerHTML=inviteHTML({...ev,design:seq[i%seq.length],font:['frank','bellefair','david','noto'][i%4]})};put();
+(()=>{const seq=['p2','p1-champ','p4','p3-champ','p6-blush','p1-pearl','p5','p2-blush'];let i=0;const put=()=>{$('#heroCard').innerHTML=inviteHTML({...ev,design:seq[i%seq.length],font:['frank','bellefair','david','noto'][i%4]})};put();
  setInterval(()=>{const c=$('#heroCard');if(!c.offsetParent)return;c.style.opacity=0;setTimeout(()=>{i++;put();c.style.opacity=1},600)},3200)})();
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 $$('.rv').forEach(el=>io.observe(el));
@@ -4498,6 +4511,15 @@ $('#liBtn').onclick=async()=>{
  }catch(e){showFormError('#loginErr','שגיאת תקשורת, נסו שוב')}
 };
 
+$('#rsBtn').onclick=async()=>{
+ const p1=$('#rsPass').value,p2=$('#rsPass2').value,token=location.hash.replace('#','');
+ if(p1.length<8){showFormError('#rsErr','הסיסמה צריכה להיות באורך 8 תווים לפחות');return}
+ if(p1!==p2){showFormError('#rsErr','שתי הסיסמאות לא זהות');return}
+ try{const r=await fetch('/api/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,password:p1})});const d=await r.json().catch(()=>({}));
+  if(!r.ok){showFormError('#rsErr',d.error==='bad_link'?'הקישור לא בתוקף או שכבר השתמשו בו. בקשו מאיתנו קישור חדש':r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה':'תקלה זמנית, נסו שוב בעוד רגע');return}
+  location.href='/e/'+d.slug+'/#dash'}catch(e){showFormError('#rsErr','שגיאת תקשורת, נסו שוב')}
+};
+
 /* ---------- owner deletes the whole event ---------- */
 function openDelEvent(){if(SLUG==='demo'||!IS_OWNER){toast(SLUG==='demo'?'בגרסה האמיתית כאן בעל האירוע מוחק את כל האירוע':'רק בעל האירוע יכול למחוק אותו');return}
  $('#delPass').value='';$('#delSure').checked=false;$('#delErr').style.display='none';$('#delModal').classList.add('on');setTimeout(()=>$('#delPass').focus(),30)}
@@ -4567,6 +4589,7 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
  const h=location.hash.replace('#','');
  if(location.pathname==='/signup'){go('signup')}
  else if(location.pathname==='/login'){go('login')}
+ else if(location.pathname==='/reset'){go('reset')}
  else if(SLUG!=='demo'&&!IS_OWNER){go(['gallery','checkin','guest'].includes(h)?h:'guest')}
  else if(IS_OWNER&&SLUG!=='demo')go(['dash','build','seat','budget','pricing','guest','gallery','checkin'].includes(h)?h:'dash');
  else if(['gallery','checkin','guest','dash'].includes(h))go(h);
