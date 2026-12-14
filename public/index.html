@@ -862,10 +862,10 @@ body.hub-ok .help-bot{display:flex}
    <button class="L-btn sm" onclick="go('signup')">דברו איתנו</button></header>
   <div class="L-heroin wrap">
    <div class="L-copy">
-    <div class="L-kicker rv">הזמנות · אישורי הגעה · הושבה</div>
+    <div class="L-kicker rv">הזמנות דיגיטליות · אישורי הגעה בווטסאפ · הושבה</div>
     <h1 class="rv">ההזמנה שנעים <em>לענות לה.</em></h1>
     <div class="L-orn rv" aria-hidden="true"><i></i><span>✦</span><i></i></div>
-    <p class="rv">הזמנה מעוצבת בקפידה יוצאת בווטסאפ לכל המוזמנים. הם מאשרים הגעה בלחיצה ובוחרים מנה, ואתם רואים את התשובות בזמן אמת.</p>
+    <p class="rv">הזמנה מעוצבת יוצאת בווטסאפ לכל המוזמנים. הם מאשרים הגעה ובוחרים מנה בלחיצה, בלי להוריד אפליקציה, ואתם רואים מי מגיע בזמן אמת. לחתונה, בר ובת מצווה, ברית וכל אירוע.</p>
     <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">לקבלת הצעת מחיר</button><a class="L-link" href="#price" onclick="document.getElementById('price').scrollIntoView({behavior:'smooth'});return false">לכל החבילות ←</a></div>
    </div>
    <div class="L-stage" aria-hidden="true">
@@ -915,13 +915,17 @@ body.hub-ok .help-bot{display:flex}
   <section class="sec" id="price">
    <div class="plan rv">
     <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
-     <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 400 מוזמנים ברשימה. יש גם חבילה קטנה ב-₪199.</p>
+     <p style="color:var(--mute);margin:0 0 10px">תשלום חד-פעמי לאירוע, עד 400 מוזמנים ברשימה. בלי מנוי ובלי הפתעות.</p>
+     <p style="color:var(--mute);margin:0 0 28px;font-size:15px">כל החבילות: עד 200 מוזמנים ₪199 · עד 400 ₪349 · עד 600 ₪549 · מעל 600 ₪749</p>
      <button class="L-btn" onclick="go('signup')">לקבלת הצעת מחיר</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
     <div class="r"><ul><li>הזמנה מעוצבת, כל 36 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>סידורי הושבה ומספר שולחן</li><li>דף ניהול חי ותזכורת למי שלא ענה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
   </section>
   <section class="sec faq" id="faq" style="padding-top:0">
    <div class="sec-head"><h2>שאלות שעולות לפני שמתחילים.</h2></div>
+   <details><summary>כמה זה עולה?</summary><p>תשלום חד-פעמי לפי גודל רשימת המוזמנים: עד 200 ₪199, עד 400 ₪349, עד 600 ₪549, מעל 600 ₪749. סידורי הושבה ומספר שולחן כלולים בכל חבילה. אפשר להוסיף גלריית תמונות מהאורחים ב-₪79 והודעת תודה אחרי האירוע ב-₪50.</p></details>
+   <details><summary>איך מתחילים?</summary><p>משאירים פרטים ומדברים איתנו בווטסאפ, בטלפון או בזום. נתאים לכם חבילה ונשלח הצעת מחיר, ואחרי התשלום נפתח לכם את דף הניהול עם פרטי כניסה.</p></details>
+   <details><summary>זה מתאים רק לחתונות?</summary><p>לא. אפשר לפתוח הזמנה לבר ובת מצווה, ברית, יום הולדת וכל אירוע שצריך בו לדעת מי מגיע.</p></details>
    <details><summary>המוזמנים צריכים להוריד אפליקציה?</summary><p>לא. הם מקבלים קישור בווטסאפ ומאשרים ישר מהדפדפן, בלי להוריד כלום.</p></details>
    <details><summary>אפשר לשנות את ההזמנה אחרי השליחה?</summary><p>כן. כל שינוי מתעדכן בקישור של כל המוזמנים.</p></details>
    <details><summary>ומה עם מוזמנים שפחות מסתדרים עם הטלפון?</summary><p>אפשר לעדכן את הסטטוס שלהם ידנית מדף הניהול. שיחות קוליות אוטומטיות יגיעו בקרוב.</p></details>
@@ -4248,7 +4252,7 @@ const gcol=n=>{const k=GROUPS.find(x=>x[0]===n);if(k)return k[2];if(!n)return '#
   const g=G(fam?'משפחת '+pk(L):pk(F)+' '+pk(L),'05'+(2+Math.floor(R()*3))+String(Math.floor(R()*1e7)).padStart(7,'0'),gr[1],inv,st,Math.max(1,inv-(R()<.25?1:0)),0,st==='pending'?null:Math.floor(R()*200));g.group=gr[0];guests.push(g)}})();
 
 /* ===== pricing ===== */
-const TIERS=[{id:'s',n:'קטנה',d:'ברית, יום הולדת, אירוע קטן',rec:200,p:199},{id:'m',n:'רגילה',d:'רוב החתונות ובר המצוות',rec:400,p:349},{id:'l',n:'גדולה',d:'אירועים גדולים',rec:600,p:549},{id:'x',n:'ענקית',d:'מעל 600 מוזמנים',rec:1200,p:749}];
+const TIERS=[{id:'s',n:'קטנה',d:'ברית, יום הולדת, אירוע קטן',rec:200,p:199},{id:'m',n:'רגילה',d:'רוב החתונות ובר המצוות',rec:400,p:349},{id:'l',n:'גדולה',d:'חתונות גדולות ואירועים משפחתיים רחבים',rec:600,p:549},{id:'x',n:'ענקית',d:'מעל 600 מוזמנים',rec:1200,p:749}];
 const ADDONS=[{id:'gallery',n:'גלריית תמונות מהאורחים',d:'QR על השולחנות, כל התמונות באלבום אחד',p:79},{id:'thanks',n:'הודעת תודה אחרי האירוע',d:'אנחנו שולחים הודעת תודה בווטסאפ לכל מי שהגיע',p:50},{id:'save',soon:1,n:'Save the Date',d:'הודעה מעוצבת חודשים לפני ההזמנה',p:49},{id:'calls',soon:1,n:'שיחות קוליות אוטומטיות',d:'למבוגרים ולטלפונים כשרים, 3 סבבים',p:99}];
 let tier='m',cart=new Set();
 /* what this event already paid for (filled from /api/me when payments are on) */
