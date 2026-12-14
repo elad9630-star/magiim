@@ -744,6 +744,63 @@ body.hub-ok .help-bot{display:flex}
  .help-bot{right:12px;width:56px;height:56px}.help-bot svg{width:40px;height:40px}
  .help-panel{right:12px;left:12px;width:auto;bottom:146px;max-height:62vh}
 }
+
+/* ===== classic homepage (VANUE) ===== */
+#v-landing{--gold:#a8884f;--paperL:#faf6ee;background:var(--paperL)}
+#v-landing .L-hero{background:linear-gradient(180deg,#fbf8f2,#f4ede1);border-bottom:1px solid #e4d9c6;padding-bottom:70px;overflow:hidden;position:relative}
+#v-landing .L-hero::before{content:"";position:absolute;inset:18px;border:1px solid rgba(168,136,79,.35);pointer-events:none}
+#v-landing .L-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-top:40px;padding-bottom:22px;border-bottom:1px solid rgba(168,136,79,.3);position:relative;z-index:2}
+#v-landing .L-top nav{display:flex;gap:26px;justify-self:start}
+#v-landing .L-top nav a{color:var(--ink);text-decoration:none;font-size:15px;letter-spacing:.04em}
+#v-landing .L-top nav a:hover{color:var(--gold)}
+#v-landing .L-top .L-btn{justify-self:end}
+#v-landing .L-logo{font-size:30px;font-weight:500;letter-spacing:.28em;color:var(--ink)}
+#v-landing .L-logo i{color:var(--gold)}
+#v-landing .L-heroin{min-height:auto;padding-top:64px;grid-template-columns:1.05fr .95fr;gap:56px}
+#v-landing .L-kicker{color:var(--gold);letter-spacing:.22em;font-size:13px}
+#v-landing .L-hero h1{font-size:clamp(44px,5.6vw,80px);line-height:1.12;letter-spacing:0;font-weight:500;margin:20px 0 0;color:var(--ink)}
+#v-landing .L-hero h1 em,#v-landing .L-em{font-style:normal;color:var(--gold);-webkit-text-stroke:0;font-weight:500}
+#v-landing .L-orn{display:flex;align-items:center;gap:14px;color:var(--gold);margin:26px 0 22px;max-width:260px}
+#v-landing .L-orn i{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(168,136,79,.7),transparent)}
+#v-landing .L-orn span{font-size:14px}
+#v-landing .L-copy p{font-size:19px;line-height:1.75;color:#5b5145;max-width:520px;margin:0 0 34px}
+#v-landing .L-btn{background:var(--ink);color:#faf6ee;border-radius:2px;padding:16px 30px;font-weight:500;letter-spacing:.06em;box-shadow:none;border:1px solid var(--ink)}
+#v-landing .L-btn:hover{background:#3a332b;transform:none}
+#v-landing .L-btn.sm{padding:10px 20px;font-size:15px}
+#v-landing .L-link{color:var(--ink);border-bottom:1px solid var(--gold);text-decoration:none;padding-bottom:2px}
+#v-landing .L-cta{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+#v-landing .L-stage{height:auto;display:grid;place-items:center;padding:10px 0;position:relative}
+#v-landing .L-card,#v-landing .L-card2{width:min(330px,72vw)}
+#v-landing .L-card{position:relative;z-index:2;padding:10px;background:#fff;box-shadow:0 30px 60px -30px rgba(60,45,20,.45),0 0 0 1px rgba(168,136,79,.25)}
+#v-landing .L-card .inv{box-shadow:none}
+#v-landing .L-card2{position:absolute;aspect-ratio:3/5;background:#efe6d4;transform:rotate(-5deg) translate(26px,8px);box-shadow:0 20px 40px -26px rgba(60,45,20,.4),0 0 0 1px rgba(168,136,79,.2)}
+#v-landing .L-marq{background:transparent;color:var(--ink);border:0;border-bottom:1px solid #e4d9c6;padding:26px 0;white-space:normal;text-align:center}
+#v-landing .L-marq #strip{animation:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:19px;font-family:var(--serif)}
+#v-landing .L-marq #strip span{margin:0;color:var(--ink);-webkit-text-stroke:0}
+#v-landing .L-marq #strip b{color:var(--gold);font-weight:400}
+#v-landing .sec-head h2{font-weight:500;letter-spacing:0}
+#v-landing .step{border-top:1px solid rgba(168,136,79,.45);padding-top:22px}
+#v-landing .step .n{font-family:var(--serif);font-size:44px;color:var(--gold);font-weight:400}
+#v-landing .L-deck .gallery figure:nth-child(n){transform:none}
+#v-landing .L-deck .gallery figure:hover{transform:translateY(-8px)}
+#v-landing .feat>div{border:1px solid #e4d9c6;border-radius:2px;background:#fffdf9}
+#v-landing .feat>div span{color:var(--gold);letter-spacing:.12em}
+#v-landing .plan{border:1px solid rgba(168,136,79,.5);outline:1px solid rgba(168,136,79,.25);outline-offset:6px;border-radius:2px;background:#fffdf9}
+#v-landing .plan .price{font-weight:500;color:var(--ink)}
+#v-landing .faq summary{font-weight:500}
+#v-landing .L-foot{background:#f4ede1;border-top:1px solid #e4d9c6}
+@media(max-width:900px){
+ #v-landing .L-hero::before{inset:10px}
+ #v-landing .L-top{grid-template-columns:1fr auto;padding-top:28px}
+ #v-landing .L-top nav{display:none}
+ #v-landing .L-logo{justify-self:start;font-size:24px;letter-spacing:.22em}
+ #v-landing .L-heroin{grid-template-columns:1fr;padding-top:38px;gap:44px;text-align:center}
+ #v-landing .L-orn{margin-inline:auto}
+ #v-landing .L-copy p{margin-inline:auto;font-size:17px}
+ #v-landing .L-cta{justify-content:center}
+ #v-landing .L-hero h1{font-size:clamp(38px,10.5vw,56px)}
+ #v-landing .L-card,#v-landing .L-card2{width:min(280px,70vw)}
+}
 </style>
 </head>
 <body>
@@ -772,27 +829,21 @@ body.hub-ok .help-bot{display:flex}
 <!-- ============ LANDING ============ -->
 <section class="view on" id="v-landing">
  <div class="L-hero">
-  <header class="L-top wrap"><div class="L-logo">VANUE<i>.</i></div>
-   <nav><a href="#how">איך זה עובד</a><a href="#designs">עיצובים</a><a href="#price">מחיר</a><a href="#faq">שאלות</a></nav>
+  <header class="L-top wrap"><nav aria-label="ניווט בדף"><a href="#how">איך זה עובד</a><a href="#designs">עיצובים</a><a href="#price">מחיר</a><a href="#faq">שאלות</a></nav>
+   <div class="L-logo">VANUE<i>.</i></div>
    <button class="L-btn sm" onclick="go('signup')">פותחים אירוע</button></header>
   <div class="L-heroin wrap">
    <div class="L-copy">
     <div class="L-kicker rv">הזמנות · אישורי הגעה · הושבה</div>
-    <h1 class="rv">ההזמנה<br>שנעים<br><em>לענות לה.</em></h1>
-    <div class="L-script rv">בלי טלפונים, בלי לחץ</div>
+    <h1 class="rv">ההזמנה שנעים <em>לענות לה.</em></h1>
+    <div class="L-orn rv" aria-hidden="true"><i></i><span>✦</span><i></i></div>
     <p class="rv">הזמנה מעוצבת בקפידה יוצאת בווטסאפ לכל המוזמנים. הם מאשרים הגעה בלחיצה ובוחרים מנה, ואתם רואים את התשובות בזמן אמת.</p>
     <div class="L-cta rv"><button class="L-btn" onclick="go('signup')">פותחים את האירוע שלכם</button><a class="L-link" href="#price" onclick="document.getElementById('price').scrollIntoView({behavior:'smooth'});return false">לכל החבילות ←</a></div>
    </div>
-   <div class="L-stage">
-    <div class="L-glow"></div>
-    <div class="L-env">
-     <div class="env-back"></div>
-     <div class="env-card"><div id="heroCard"></div><div class="vellum"><span id="heroBand">נועה & איתי</span></div></div>
-     <div class="env-front"></div><div class="env-flap"></div><div class="env-seal">V</div>
-    </div>
+   <div class="L-stage" aria-hidden="true">
+    <div class="L-card2"></div><div class="L-card"><div id="heroCard"></div></div>
    </div>
   </div>
-  <div class="L-scroll">גללו</div>
  </div>
 
  <div class="L-marq"><div id="strip"></div></div>
@@ -809,7 +860,7 @@ body.hub-ok .help-bot{display:flex}
  </div>
 
  <section class="L-deck" id="designs">
-  <div class="wrap sec-head rv"><h2>העיצובים שלנו.<br><em class="L-em">בחרו את שלכם.</em></h2><p>נייר מובלט, פשתן, זהב וקו עדין. גוללים הצידה ולוחצים על עיצוב כדי להתחיל ממנו.</p></div>
+  <div class="wrap sec-head rv"><h2>העיצובים שלנו. <em class="L-em">בחרו את שלכם.</em></h2><p>נייר מובלט, פשתן, זהב וקו עדין. גוללים הצידה ולוחצים על עיצוב כדי להתחיל ממנו.</p></div>
   <div class="gallery" id="gallery"></div>
  </section>
 
@@ -3811,7 +3862,7 @@ function updateNavForAuth(){
 
 /* ---------- landing ---------- */
 $('#priceTxt').textContent=PRICE;
-$('#strip').innerHTML=Array(3).fill(TYPES.map(t=>`<span>${t.label}</span>`).join('')).join('');
+$('#strip').innerHTML=[...new Set(TYPES.map(t=>t.label))].map(l=>`<span>${l}</span>`).join('<b aria-hidden="true">·</b>');
 const SAMPLES=[['p2','wedding','frank'],['p1-navy','bar','david'],['p4-blush','bat','bellefair'],['p6','wedding','noto'],['p3-champ','engage','frank'],['p5-mist','brit','assistant'],['p1-burg','henna','bellefair'],['p2-sand','birthday','suez']];
 $('#gallery').innerHTML=SAMPLES.map(([d,ty,fo])=>{const D=dById(d),Y=TYPES.find(x=>x.id===ty);
  return `<figure onclick="startFrom('${d}','${ty}','${fo}')">${inviteHTML({...ev,type:ty,pre:Y.pre,hosts:Y.hosts,design:d,font:fo,note:''})}<figcaption><b>${D.n}</b><span>${Y.label}</span></figcaption></figure>`}).join('');
