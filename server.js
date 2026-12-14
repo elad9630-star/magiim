@@ -255,6 +255,22 @@ function noteFail(key) {
 
 const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout']);
 
+// --- health check (no DB) and public business/contact details from env vars ---
+app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true }); });
+const envStr = (k, max = 120) => String(process.env[k] || '').trim().slice(0, max);
+app.get('/api/site-info', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json({
+    businessLabel: envStr('BUSINESS_ID_LABEL', 20),
+    businessId: envStr('BUSINESS_ID', 30),
+    contactEmail: envStr('CONTACT_EMAIL'),
+    contactPhone: envStr('CONTACT_PHONE', 30),
+    a11yName: envStr('A11Y_NAME'),
+    a11yPhone: envStr('A11Y_PHONE', 30),
+    a11yEmail: envStr('A11Y_EMAIL'),
+  });
+});
+
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
 app.get('/admin.html', (req, res) => res.redirect('/admin'));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
@@ -911,9 +927,28 @@ app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
   res.send(renderIndex(title, desc, req, ogImg));
 });
 
+// Free Render services sleep after ~15 min without visits, so the first guest waits ~1 min.
+// The app visits its own public address every 10 minutes to stay awake (free: one service fits
+// in Render's 750 free hours a month). A tiny DB query twice a day keeps the free Supabase
+// project from pausing after a quiet week. Set KEEP_AWAKE=0 to turn both off.
+function startKeepAwake() {
+  if (process.env.KEEP_AWAKE === '0') return;
+  const base = process.env.RENDER_EXTERNAL_URL;
+  if (base && typeof fetch === 'function') {
+    setInterval(() => {
+      fetch(base.replace(/\/$/, '') + '/healthz', { signal: AbortSignal.timeout(20000) })
+        .catch((err) => console.warn('keep-awake ping failed:', err.message));
+    }, 10 * 60 * 1000).unref();
+  }
+  setInterval(() => {
+    pool.query('select 1').catch((err) => console.warn('db keep-alive failed:', err.message));
+  }, 12 * 60 * 60 * 1000).unref();
+}
+
 initDb()
   .then(() => {
     app.listen(PORT, () => console.log(`magiim server listening on ${PORT}`));
+    startKeepAwake();
   })
   .catch((err) => {
     console.error('Failed to init DB', err);

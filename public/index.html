@@ -753,7 +753,7 @@ body.hub-ok .help-bot{display:flex}
 <script>if(/^\/e\//.test(location.pathname))document.getElementById('bootMsg').style.display='flex'</script>
 <button class="hub-fab" type="button" aria-haspopup="dialog" aria-controls="hub" aria-expanded="false" onclick="hubOpen()"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>כל האפשרויות</span></button>
 <div class="demobar" id="hub" role="dialog" aria-modal="true" aria-labelledby="hubTitle"><div class="hub-in">
- <div class="hub-h"><div><b id="hubTitle">גרסת טיוטה · לעיניך בלבד</b><p class="hub-sub">לאן ממשיכים?</p></div><button type="button" class="hub-x" onclick="hubClose()" aria-label="סגירת התפריט">✕</button></div>
+ <div class="hub-h"><div><b id="hubTitle">כל האפשרויות</b><p class="hub-sub">לאן ממשיכים?</p></div><button type="button" class="hub-x" onclick="hubClose()" aria-label="סגירת התפריט">✕</button></div>
  <div class="hub-grid">
   <button data-v="dash"><i aria-hidden="true">◷</i><span>ניהול האירוע</span><small>מי מגיע ומי עוד לא ענה</small></button>
   <button data-v="seat"><i aria-hidden="true">◎</i><span>סידורי הושבה</span><small>שולחנות ומקומות ישיבה</small></button>
@@ -849,18 +849,21 @@ body.hub-ok .help-bot{display:flex}
    <details><summary>איך הקייטרינג יודע כמה מנות טבעוניות?</summary><p>בדף הניהול יש ספירת מנות לפי סוג, ולחיצה אחת שולחת אותה כקובץ.</p></details>
   </section>
  </div>
- <footer class="L-foot"><div class="wrap"><div class="L-logo">מגיעים<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span> · ע.מ./ח.פ (להשלמה) · ליצירת קשר: info@example.com · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a></span></div></footer>
+ <footer class="L-foot"><div class="wrap"><div class="L-logo">מגיעים<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
 </section>
 
 <!-- ============ PRIVACY ============ -->
 <section class="view" id="v-privacy"><div class="wrap" style="max-width:760px">
  <div class="pagehead"><div><div class="eyebrow">מסמך משפטי</div><h1>מדיניות פרטיות</h1></div></div>
  <div style="line-height:1.9;font-size:16px">
- <p><b>איזה מידע נאסף:</b> שם מלא, מספר טלפון, מספר אורחים, העדפת מנה והערה חופשית - כפי שהוזן בטופס אישור ההגעה. אם הועלו תמונות לגלריית האירוע, הן נשמרות גם כן.</p>
- <p><b>למה המידע משמש:</b> אך ורק לניהול האירוע - ריכוז אישורי הגעה, הושבה, תיאום עם ספקים (למשל כמות מנות), ויצירת קשר לגבי האירוע עצמו. המידע לא נמכר ולא מועבר לצד שלישי למטרות שיווק.</p>
- <p><b>מחיקת מידע:</b> המידע נשמר כל עוד האירוע קיים באתר. בעלי האירוע יכולים למחוק בכל רגע מוזמן מהרשימה או תמונה מהגלריה, וגם למחוק את כל האירוע בכפתור "מחיקת האירוע" בדף הניהול. מחיקת האירוע מוחקת לצמיתות את ההזמנה, את פרטי האורחים ותשובותיהם, את התמונות ואת החשבון.</p>
- <p><b>פניות:</b> לכל שאלה או בקשה להסרת מידע ניתן לפנות לבעל/ת האירוע או למפעילת האתר בפרטי הקשר שבתחתית העמוד.</p>
- <p style="color:var(--mute);font-size:14px">מסמך זה הוא טיוטה כללית לצורכי הדגמה, ואינו ייעוץ משפטי.</p>
+ <p><b>מי אנחנו:</b> "מגיעים" הוא שירות לניהול אירועים: הזמנה, אישורי הגעה, הושבה וגלריית תמונות. בעלי האירוע מחליטים אילו פרטים לאסוף ומה לעשות בהם, ואנחנו מפעילים את המערכת עבורם.</p>
+ <p><b>איזה מידע נאסף:</b> מבעלי האירוע: שם, מספר טלפון וסיסמה (נשמרת מוצפנת ואיננו יכולים לראות אותה). מהאורחים: שם מלא, מספר טלפון, מספר מגיעים, העדפת מנה והערה חופשית, כפי שהוזנו בטופס אישור ההגעה. אם הועלו תמונות לגלריית האירוע, גם הן נשמרות.</p>
+ <p><b>למה המידע משמש:</b> רק לניהול האירוע: ריכוז אישורי הגעה, הושבה, ספירת מנות ויצירת קשר בנוגע לאירוע. המידע לא נמכר, לא מועבר לצד שלישי לשיווק ולא משמש לפרסום. אין באתר כלי מעקב או פרסומות.</p>
+ <p><b>איפה המידע נשמר:</b> בשרתים של ספקי אחסון בענן באיחוד האירופי (פרנקפורט), בחיבור מוצפן. אנחנו שומרים גם גיבוי מוצפן של הנתונים כדי שלא ילכו לאיבוד.</p>
+ <p><b>עוגיות ואחסון בדפדפן:</b> לבעלי אירוע נשמרת עוגיית התחברות אחת, רק כדי שיישארו מחוברים. אצל האורחים נשמר בדפדפן קוד קצר שמאפשר לעדכן את התשובה. אין עוגיות פרסום.</p>
+ <p><b>מחיקת מידע:</b> המידע נשמר כל עוד האירוע קיים באתר. בעלי האירוע יכולים למחוק בכל רגע מוזמן מהרשימה או תמונה מהגלריה, וגם למחוק את כל האירוע בכפתור "מחיקת האירוע" בדף הניהול. מחיקת האירוע מוחקת לצמיתות את ההזמנה, את פרטי האורחים ותשובותיהם, את התמונות ואת החשבון. עותקי גיבוי ישנים נמחקים מעצמם תוך כמה שבועות.</p>
+ <p><b>זכויות ופניות:</b> כל אדם רשאי לבקש לעיין במידע עליו, לתקן אותו או למחוק אותו. אורחים יכולים לפנות לבעלי האירוע, או אלינו<span data-si="email" hidden> במייל <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> או בטלפון <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
+ <p style="color:var(--mute);font-size:14px">עודכן לאחרונה: דצמבר 2026.</p>
  </div>
 </div></section>
 
@@ -868,9 +871,27 @@ body.hub-ok .help-bot{display:flex}
 <section class="view" id="v-accessibility"><div class="wrap" style="max-width:760px">
  <div class="pagehead"><div><div class="eyebrow">הצהרת נגישות</div><h1>נגישות האתר</h1></div></div>
  <div style="line-height:1.9;font-size:16px">
- <p>אתר זה שואף לעמוד בדרישות תקן הנגישות הישראלי (ת"י 5568, רמה AA). אנו פועלים לשפר את חווית השימוש עבור כלל המשתמשים, כולל משתמשי קוראי מסך ונווטי מקלדת.</p>
- <p>נתקלתם בבעיית נגישות? נשמח שתדווחו לנו בפרטי הקשר שבתחתית העמוד, ונטפל בפנייה בהקדם.</p>
- <p style="color:var(--mute);font-size:14px">מסמך זה הוא טיוטה כללית לצורכי הדגמה.</p>
+ <p>אנחנו רוצים שכל אחד ואחת יוכלו לאשר הגעה ולנהל אירוע בקלות. האתר נבנה בהתאם להנחיות תקן הנגישות הישראלי (ת"י 5568, המבוסס על WCAG 2.0 ברמה AA), ואנחנו ממשיכים לשפר אותו.</p>
+ <p><b>מה עשינו:</b> ניווט במקלדת, כותרות ותוויות לקוראי מסך, ניגודיות צבעים ברורה, תמיכה מלאה בעברית מימין לשמאל, והתאמה לטלפונים ולטאבלטים.</p>
+ <p><b>מה עוד לא מושלם:</b> עורך ההזמנה ומפת ההושבה מבוססים על גרירה בעכבר או באצבע, ולכן עלולים להיות פחות נוחים במקלדת או בקורא מסך. דף אישור ההגעה לאורחים נגיש במלואו. אם קשה לכם בחלק כלשהו, פנו אלינו ונעזור.</p>
+ <p><b>פניות בנושא נגישות:</b> נתקלתם בבעיה? נשמח לשמוע ולטפל בהקדם<span data-si="a11yname" hidden>. רכז/ת הנגישות: <span data-si-val></span></span><span data-si="a11yphone" hidden>, טלפון: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="a11yemail" hidden>, מייל: <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
+ <p style="color:var(--mute);font-size:14px">ההצהרה עודכנה לאחרונה: דצמבר 2026.</p>
+ </div>
+</div></section>
+
+<!-- ============ TERMS ============ -->
+<section class="view" id="v-terms"><div class="wrap" style="max-width:760px">
+ <div class="pagehead"><div><div class="eyebrow">מסמך משפטי</div><h1>תנאי שימוש וביטול</h1></div></div>
+ <div style="line-height:1.9;font-size:16px">
+ <p><b>השירות:</b> "מגיעים" מאפשר לבעלי אירוע ליצור הזמנה דיגיטלית, לאסוף אישורי הגעה, לסדר הושבה ולשתף גלריית תמונות.</p>
+ <p><b>מחיר:</b> כרגע השירות ניתן ללא תשלום. האתר לא גובה כסף ולא שומר פרטי כרטיס אשראי. אם בעתיד יתווסף מסלול בתשלום, המחיר והתנאים יוצגו מראש, ואף אחד לא יחויב בלי אישור מפורש.</p>
+ <p><b>ביטול:</b> אפשר להפסיק להשתמש בשירות בכל רגע, בלי דמי ביטול. כדי למחוק הכול, לחצו על "מחיקת האירוע" בדף הניהול. המחיקה סופית ולא ניתן לשחזר אחריה.</p>
+ <p><b>הודעות וואטסאפ:</b> האתר לא שולח הודעות בעצמו. כל הודעה יוצאת מהטלפון של בעלי האירוע, בלחיצה שלהם. בעלי האירוע אחראים לשלוח רק לאנשים שהם מזמינים לאירוע, ולא לשלוח הודעות פרסומיות.</p>
+ <p><b>אחריות בעלי האירוע:</b> על רשימת המוזמנים, על התוכן והתמונות שהם מעלים, ועל כך שיש להם רשות לשתף אותם.</p>
+ <p><b>זמינות:</b> אנחנו עושים מאמץ שהאתר יעבוד תמיד ושהנתונים יגובו, אבל ייתכנו תקלות. מומלץ לשמור מדי פעם עותק של רשימת המוזמנים בכפתור "ייצוא לאקסל".</p>
+ <p><b>פרטיות:</b> השימוש במידע מוסבר ב<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a>.</p>
+ <p><b>יצירת קשר:</b> לשאלות פנו אלינו<span data-si="email" hidden> במייל <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> או בטלפון <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
+ <p style="color:var(--mute);font-size:14px">עודכן לאחרונה: דצמבר 2026.</p>
  </div>
 </div></section>
 
@@ -3743,6 +3764,16 @@ function inviteHTML(e){
 /* ---------- navigation ---------- */
 const OWNER_ONLY_VIEWS=new Set(['build','dash','seat','vendors','budget','pricing','admin','checkin']);
 const HIDDEN_VIEWS=new Set(['admin']);
+
+/* business & contact details come from the server (env vars); each line stays hidden until it is set */
+fetch('/api/site-info').then(r=>r.ok?r.json():{}).then(si=>{
+ const map={bizid:si.businessId,email:si.contactEmail,phone:si.contactPhone,a11yname:si.a11yName,a11yphone:si.a11yPhone,a11yemail:si.a11yEmail};
+ document.querySelectorAll('[data-si]').forEach(el=>{const v=map[el.dataset.si];if(!v)return;
+  const t=el.querySelector('[data-si-val]');if(!t)return;t.textContent=v;
+  if(t.tagName==='A'){const k=el.dataset.si;t.href=(k==='email'||k==='a11yemail')?'mailto:'+v:'tel:'+v.replace(/[^0-9+]/g,'')}
+  if(el.dataset.si==='bizid'&&si.businessLabel){const l=el.querySelector('[data-si-label]');if(l)l.textContent=si.businessLabel}
+  el.hidden=false});
+}).catch(()=>{});
 function go(v){
  if(HIDDEN_VIEWS.has(v))v=SLUG==='demo'?'landing':'dash';
  if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
