@@ -625,7 +625,7 @@ const signupOpen = () => process.env.SIGNUP_OPEN === '1';
 function hasFeature(slug, f) { return !enforced(slug) || (eventFeatures.get(slug) || new Set()).has(f); }
 function featureList(slug) { return PAID_FEATURES.filter((f) => hasFeature(slug, f)); }
 // Package = how many invitations (guest rows) the event may hold. Enforced here, never by the browser.
-const TIER_CAPS = { s: 200, m: 300, l: 600, x: 2000 };
+const TIER_CAPS = { s: 200, m: 400, l: 600, x: 2000 };
 const tierCache = new Map();
 const ownerTier = (slug) => tierCache.get(slug) || '';
 function guestCap(slug) {

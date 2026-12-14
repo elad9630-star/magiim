@@ -61,7 +61,7 @@
     <label>שם הלקוח<br><input id="nName" autocomplete="off"></label>
     <label>טלפון (זה שם המשתמש)<br><input id="nPhone" type="tel" inputmode="tel" autocomplete="off"></label>
     <label>שם האירוע<br><input id="nTitle" placeholder="למשל: דנה ויוסי" autocomplete="off"></label>
-    <label>חבילה<br><select id="nTier" onchange="newQuote()"><option value="s">קטנה, עד 200 מוזמנים</option><option value="m" selected>רגילה, עד 300 מוזמנים</option><option value="l">גדולה, עד 600 מוזמנים</option><option value="x">ענקית, מעל 600 מוזמנים</option></select></label>
+    <label>חבילה<br><select id="nTier" onchange="newQuote()"><option value="s">קטנה, עד 200 מוזמנים</option><option value="m" selected>רגילה, עד 400 מוזמנים</option><option value="l">גדולה, עד 600 מוזמנים</option><option value="x">ענקית, מעל 600 מוזמנים</option></select></label>
   </div>
   <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0">
     <label><input type="checkbox" data-nadd="seat" onchange="newQuote()"> הושבה (₪249)</label>
@@ -90,7 +90,7 @@
     <label><input type="checkbox" data-feat="gallery"> גלריה</label>
     <label><input type="checkbox" data-feat="checkin"> צ׳ק-אין</label>
     <span id="featNote" style="color:#8a7f73;font-size:12px"></span>
-    <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (200)</option><option value="m">רגילה (300)</option><option value="l">גדולה (600)</option><option value="x">ענקית (600+)</option></select></label>
+    <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (200)</option><option value="m">רגילה (400)</option><option value="l">גדולה (600)</option><option value="x">ענקית (600+)</option></select></label>
   </div>
   <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
   <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
@@ -170,7 +170,7 @@ async function setStatus(slug,status){
   load()}
 /* ---- one event: guest list, sending from the admin's own WhatsApp, paid add-ons ---- */
 let EVENTS=[],CUR=null,TOT={};setTimeout(newQuote,0);
-const TIER_NAME={s:'קטנה (200)',m:'רגילה (300)',l:'גדולה (600)',x:'ענקית (600+)'},FEAT_NAME={seat:'הושבה',gallery:'גלריה',checkin:'צ׳ק-אין'};
+const TIER_NAME={s:'קטנה (200)',m:'רגילה (400)',l:'גדולה (600)',x:'ענקית (600+)'},FEAT_NAME={seat:'הושבה',gallery:'גלריה',checkin:'צ׳ק-אין'};
 /* the site's price list (same as the price page): one-time per event, VAT included; 15% off the total with 3 add-ons or more */
 const PRICE_T={s:199,m:349,l:549,x:749},PRICE_A={seat:249,gallery:79,checkin:59,designer:199};
 function quote(t,adds){const sum=(PRICE_T[t]||0)+adds.reduce((s,a)=>s+(PRICE_A[a]||0),0),disc=adds.length>=3?Math.round(sum*.15):0;return{sum,disc,total:sum-disc}}
@@ -213,7 +213,7 @@ async function saveTier(){const tier=document.getElementById('tierSel').value;
 function renderMng(){const e=CUR.e,box=document.getElementById('mngBox');
   const adds=(e.features||[]);
   box.innerHTML=e.managed
-    ?`<b>החבילה נאכפת.</b> עד ${({s:200,m:300,l:600,x:2000})[e.tier]||'?'} מוזמנים. הצעת מחיר למה שפתוח עכשיו: <b>${quoteText(e.tier,adds)}</b>`
+    ?`<b>החבילה נאכפת.</b> עד ${({s:200,m:400,l:600,x:2000})[e.tier]||'?'} מוזמנים. הצעת מחיר למה שפתוח עכשיו: <b>${quoteText(e.tier,adds)}</b>`
     :`<b>אירוע ישן: הכל פתוח בלי הגבלה.</b> <button class="ghost" style="padding:2px 8px" onclick="setManaged(true)">החלה של החבילה והתוספות על האירוע</button>`}
 async function setManaged(on){if(!CUR.e.tier){alert('קודם בוחרים חבילה');return}
   if(!confirm('מעכשיו האירוע יקבל רק את החבילה והתוספות שסימנת. להמשיך?'))return;
