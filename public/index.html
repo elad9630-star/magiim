@@ -711,6 +711,7 @@ body.hub-ok .toast{bottom:84px}
 .trow .tvis{padding:0 12px}.trow button:hover:not(:disabled){border-color:var(--gold)}.trow button:disabled{opacity:.4;cursor:default}
 .trow.off .tn{color:var(--mute);text-decoration:line-through}
 @media(max-width:600px){.trow{grid-template-columns:1fr 34px 34px auto;row-gap:4px}.trow input[type=range]{grid-column:1/-1;grid-row:2}.trow output{display:none}}
+.delbox{border-color:rgba(160,64,42,.35)}.delbtn{color:var(--no);border-color:rgba(160,64,42,.45)}.delbtn-solid{background:var(--no);color:#fff;border-color:var(--no)}body[data-demo] .delbox{opacity:.8}
 /* ===== help bot ===== */
 .help-bot{display:none;position:fixed;right:18px;bottom:18px;z-index:850;width:64px;height:64px;border-radius:50%;border:1px solid var(--line);background:rgba(255,253,249,.96);box-shadow:0 10px 30px -12px rgba(60,40,20,.45);cursor:pointer;align-items:center;justify-content:center;padding:0;color:var(--ink);transition:transform .2s}
 body.hub-ok .help-bot{display:flex}
@@ -857,7 +858,7 @@ body.hub-ok .help-bot{display:flex}
  <div style="line-height:1.9;font-size:16px">
  <p><b>איזה מידע נאסף:</b> שם מלא, מספר טלפון, מספר אורחים, העדפת מנה והערה חופשית - כפי שהוזן בטופס אישור ההגעה. אם הועלו תמונות לגלריית האירוע, הן נשמרות גם כן.</p>
  <p><b>למה המידע משמש:</b> אך ורק לניהול האירוע - ריכוז אישורי הגעה, הושבה, תיאום עם ספקים (למשל כמות מנות), ויצירת קשר לגבי האירוע עצמו. המידע לא נמכר ולא מועבר לצד שלישי למטרות שיווק.</p>
- <p><b>מחיקת מידע:</b> פרטי האורחים (שם, טלפון, הערות, תמונות) נמחקים באופן אוטומטי כ-30 יום לאחר מועד האירוע, אלא אם בעל/ת האירוע ביקשו אחרת מראש.</p>
+ <p><b>מחיקת מידע:</b> המידע נשמר כל עוד האירוע קיים באתר. בעלי האירוע יכולים למחוק בכל רגע מוזמן מהרשימה או תמונה מהגלריה, וגם למחוק את כל האירוע בכפתור "מחיקת האירוע" בדף הניהול. מחיקת האירוע מוחקת לצמיתות את ההזמנה, את פרטי האורחים ותשובותיהם, את התמונות ואת החשבון.</p>
  <p><b>פניות:</b> לכל שאלה או בקשה להסרת מידע ניתן לפנות לבעל/ת האירוע או למפעילת האתר בפרטי הקשר שבתחתית העמוד.</p>
  <p style="color:var(--mute);font-size:14px">מסמך זה הוא טיוטה כללית לצורכי הדגמה, ואינו ייעוץ משפטי.</p>
  </div>
@@ -1031,6 +1032,7 @@ body.hub-ok .help-bot{display:flex}
    <div class="box"><h3>גלריית תמונות ◆ צ׳ק-אין</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע, וסריקה בכניסה סופרת מי כבר הגיע.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button> <button class="btn ghost sm" onclick="go('checkin')">צ׳ק-אין בכניסה</button></div>
    <div class="box"><h3>שדרוגים נוספים</h3><p style="margin-bottom:12px">הושבה חכמה ומספר שולחן ביום האירוע.</p><button class="btn ghost sm" onclick="go('seat')">סידורי הושבה</button> <button class="btn ghost sm" onclick="go('pricing')">כל התוספות</button></div>
    <div class="box"><h3>אחרונים שענו</h3><div id="recent" style="font-size:15px"></div></div>
+   <div class="box delbox" id="delBox"><h3>מחיקת האירוע</h3><p style="margin-bottom:12px">מוחקת לתמיד את האירוע, את כל פרטי המוזמנים והתמונות, ואת החשבון. אי אפשר לשחזר אחרי המחיקה.</p><button class="btn ghost sm delbtn" type="button" onclick="openDelEvent()">מחיקת האירוע</button></div>
   </div>
  </div>
 </div></section>
@@ -1154,6 +1156,14 @@ body.hub-ok .help-bot{display:flex}
 </div></div>
 
 <!-- reminder modal -->
+<div class="modal" id="delModal" role="dialog" aria-labelledby="delTtl"><div class="in">
+ <h2 id="delTtl">למחוק את כל האירוע?</h2>
+ <p style="color:var(--mute);margin:0 0 14px">המחיקה סופית. יימחקו ההזמנה, כל המוזמנים והתשובות שלהם, ההושבה, התקציב, כל התמונות בגלריה והחשבון עצמו. הקישורים שנשלחו לאורחים יפסיקו לעבוד.</p>
+ <div id="delErr" style="color:var(--no);display:none;margin-bottom:10px" role="alert"></div>
+ <div class="field"><label for="delPass">הסיסמה שלך, לאישור</label><input id="delPass" type="password" autocomplete="current-password"></div>
+ <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0 16px;font-size:15px"><input type="checkbox" id="delSure" style="width:auto;margin-top:4px"><span>הבנתי שאי אפשר לשחזר את האירוע אחרי המחיקה</span></label>
+ <div style="display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap"><button class="btn ghost" type="button" onclick="closeDelEvent()">ביטול</button><button class="btn delbtn-solid" type="button" id="delGo">מחיקה סופית</button></div>
+</div></div>
 <div class="modal" id="remModal"><div class="in">
  <h2>תזכורת לממתינים</h2>
  <p style="color:var(--mute);margin:0 0 16px">ההודעה תישלח בווטסאפ לכל מי שעדיין לא ענה. {שם} ו{קישור} יוחלפו אוטומטית.</p>
@@ -4348,6 +4358,18 @@ $('#liBtn').onclick=async()=>{
   location.href='/e/'+d.slug+'/#dash';
  }catch(e){showFormError('#loginErr','שגיאת תקשורת, נסו שוב')}
 };
+
+/* ---------- owner deletes the whole event ---------- */
+function openDelEvent(){if(SLUG==='demo'||!IS_OWNER){toast(SLUG==='demo'?'בגרסה האמיתית כאן בעל האירוע מוחק את כל האירוע':'רק בעל האירוע יכול למחוק אותו');return}
+ $('#delPass').value='';$('#delSure').checked=false;$('#delErr').style.display='none';$('#delModal').classList.add('on');setTimeout(()=>$('#delPass').focus(),30)}
+function closeDelEvent(){$('#delModal').classList.remove('on')}
+$('#delGo').onclick=async()=>{const pw=$('#delPass').value,err=$('#delErr'),show=t=>{err.textContent=t;err.style.display=''};
+ if(!$('#delSure').checked){show('סמנו שהבנתם שאי אפשר לשחזר');return}if(!pw){show('הקלידו את הסיסמה');return}
+ const b=$('#delGo');b.disabled=true;
+ try{const r=await fetch('/api/event/'+encodeURIComponent(SLUG)+'/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+  if(r.ok){LOADED=false;try{localStorage.removeItem(LS_KEY)}catch(e){}closeDelEvent();toast('האירוע נמחק');setTimeout(()=>{location.href='/'},900);return}
+  show(r.status===403?'הסיסמה לא נכונה':r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד כרבע שעה':r.status===401?'פג תוקף ההתחברות. התחברו מחדש ונסו שוב':'המחיקה לא הצליחה. נסו שוב בעוד רגע')}
+ catch(e){show('המחיקה לא הצליחה. נסו שוב בעוד רגע')}finally{b.disabled=false}};
 async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{});location.href='/'}
 
 /* ===== accessibility helpers: keyboard, screen readers, focus ===== */

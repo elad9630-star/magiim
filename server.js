@@ -341,6 +341,37 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
+// --- API: owner deletes the whole event (event, guests, photos, account) ---
+app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
+  const slug = req.params.slug;
+  if (!isOwner(req, slug)) return res.status(401).json({ error: 'not_authenticated' });
+  const password = (req.body || {}).password;
+  if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'missing_fields' });
+  const key = 'del|' + slug;
+  if (tooManyFails(key) || rateLimited('del:' + req.ip, 20, 15 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  const client = await pool.connect();
+  try {
+    const { rows } = await client.query('SELECT password_hash FROM event_owners WHERE slug = $1', [slug]);
+    if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
+    if (!checkPassword(password, rows[0].password_hash)) { noteFail(key); return res.status(403).json({ error: 'wrong_password' }); }
+    await client.query('BEGIN');
+    await client.query('DELETE FROM event_photos WHERE slug = $1', [slug]);
+    await client.query('DELETE FROM event_state WHERE slug = $1', [slug]);
+    await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
+    await client.query('COMMIT');
+    sessionVer.set(slug, -1); // any old session cookie for this event stops working
+    clearSessionCookie(res);
+    console.log('event deleted by owner', slug);
+    res.json({ ok: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/event/delete error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally {
+    client.release();
+  }
+});
+
 app.post('/api/logout', async (req, res) => {
   const slug = currentSlug(req);
   clearSessionCookie(res);
