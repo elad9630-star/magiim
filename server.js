@@ -687,7 +687,7 @@ app.put('/api/state/:slug', async (req, res) => {
     };
     delete merged.photos;
     if (merged.ev && typeof merged.ev === 'object') {
-      for (const k of ['customImg', 'waImg', 'hallImg']) {
+      for (const k of ['customImg', 'waImg', 'hallImg', 'ogImg']) {
         if (merged.ev[k] && !isPhoto(merged.ev[k])) merged.ev[k] = '';
       }
       for (const k of Object.keys(merged.ev)) {
@@ -767,9 +767,8 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     const name = matchedByPhone ? '' : str(b.name, 80).trim();
     const meals = Array.isArray(b.meals) ? b.meals.slice(0, 20).map((m) => str(m, 40)) : null;
     let count = status === 'yes' ? Math.round(+b.count || 1) : 0;
-    count = Math.max(0, Math.min(20, count));
-    // A guest the owner listed can't confirm more people than the owner invited.
-    if (!g.selfAdded && +g.invited > 0) count = Math.min(count, +g.invited);
+    // The guest decides how many are coming; the owner doesn't set a cap per invitation.
+    count = Math.max(0, Math.min(30, count));
     const mealsKept = meals && status === 'yes' ? meals.slice(0, Math.max(1, count)) : null;
     Object.assign(g, {
       name: name || g.name,
@@ -985,8 +984,10 @@ app.get('/e/:slug/event.ics', async (req, res) => {
 });
 app.get('/e/:slug/og.jpg', async (req, res) => {
   try {
-    const { rows } = await pool.query("SELECT data->'ev'->>'waImg' AS img FROM event_state WHERE slug = $1", [req.params.slug]);
-    const d = rows[0] && decodePhoto(rows[0].img);
+    const { rows } = await pool.query("SELECT data->'ev'->>'waImg' AS wa, data->'ev'->>'ogImg' AS og, data->'ev'->>'waSrc' AS src FROM event_state WHERE slug = $1", [req.params.slug]);
+    const r0 = rows[0] || {};
+    // the owner's own uploaded picture wins; otherwise the invitation picture the owner's browser drew
+    const d = (r0.src === 'custom' && decodePhoto(r0.wa)) || decodePhoto(r0.og) || decodePhoto(r0.wa);
     if (!d) return res.redirect('/img/og.jpg');
     res.set({ 'Content-Type': d.mime, 'Cache-Control': 'public, max-age=3600' });
     res.send(d.bytes);
@@ -999,7 +1000,7 @@ app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
   try {
     const { rows } = await pool.query("SELECT data->'ev' AS ev FROM event_state WHERE slug = $1", [req.params.slug]);
     const ev = rows[0] && rows[0].ev;
-    if (ev && ev.waImg) ogImg = `/e/${encodeURIComponent(req.params.slug)}/og.jpg`;
+    if (ev && (ev.waImg || ev.ogImg)) ogImg = `/e/${encodeURIComponent(req.params.slug)}/og.jpg?v=${encodeURIComponent(String(ev.waSrc === 'custom' && ev.waImg ? ev.waImg.length : (ev.ogKey || (ev.waImg || '').length)).slice(0, 20))}`;
     if (ev && ev.hosts) {
       title = `הזמנה מ${ev.hosts}`;
       const parts = [];
