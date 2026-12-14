@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { Pool } = require('pg');
 const compression = require('compression');
 
@@ -269,6 +270,56 @@ app.get('/api/site-info', (req, res) => {
     a11yPhone: envStr('A11Y_PHONE', 30),
     a11yEmail: envStr('A11Y_EMAIL'),
   });
+});
+
+// --- daily backup export ---
+// Only the backup job (private repo magiim-backup) can call this: it signs a timestamp with the
+// backup private key. The answer is encrypted with the backup public key, so only someone with
+// the backup passphrase can open it. Photos are included while they stay under BACKUP_PHOTO_MB.
+let BACKUP_PUB = null;
+try { BACKUP_PUB = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, 'backup-public.pem'))); } catch (e) { console.warn('backup key missing'); }
+app.get('/api/backup-export', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!BACKUP_PUB) return res.status(503).json({ error: 'not_configured' });
+  if (rateLimited('backup:' + req.ip, 6, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  const ts = Number(req.get('x-backup-ts'));
+  const sig = String(req.get('x-backup-sig') || '');
+  let ok = false;
+  try {
+    ok = Number.isFinite(ts) && Math.abs(Date.now() / 1000 - ts) < 300 &&
+      crypto.verify('sha256', Buffer.from('magiim-backup:' + ts), BACKUP_PUB, Buffer.from(sig, 'base64'));
+  } catch (e) { ok = false; }
+  if (!ok) return res.status(403).json({ error: 'forbidden' });
+  try {
+    const limitMb = Number(process.env.BACKUP_PHOTO_MB || 40);
+    const owners = (await pool.query('SELECT slug, name, phone, password_hash, created_at, session_ver FROM event_owners')).rows;
+    const states = (await pool.query('SELECT slug, data, updated_at FROM event_state')).rows;
+    const pc = (await pool.query('SELECT count(*)::int AS n, coalesce(sum(octet_length(bytes)),0)::bigint AS b FROM event_photos')).rows[0];
+    const photosIncluded = Number(pc.b) <= limitMb * 1048576;
+    let photos = [];
+    if (photosIncluded) {
+      photos = (await pool.query('SELECT id, slug, mime, bytes, created_at FROM event_photos ORDER BY id')).rows
+        .map((r) => ({ ...r, bytes: '\\x' + r.bytes.toString('hex') }));
+    }
+    const plain = zlib.gzipSync(Buffer.from(JSON.stringify({
+      made_at: new Date().toISOString(),
+      counts: { owners: owners.length, events: states.length, photos: pc.n },
+      photos_included: photosIncluded,
+      event_owners: owners, event_state: states, event_photos: photos,
+    })));
+    photos = null;
+    const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
+    const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([c.update(plain), c.final()]);
+    res.json({
+      v: 1,
+      key: crypto.publicEncrypt({ key: BACKUP_PUB, padding: crypto.constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, key).toString('base64'),
+      iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64'),
+    });
+  } catch (err) {
+    console.error('backup export error', err.message);
+    res.status(500).json({ error: 'export_failed' });
+  }
 });
 
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
