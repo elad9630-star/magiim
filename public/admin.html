@@ -66,7 +66,10 @@ async function load(){
     const r=await fetch('/api/admin/events');
     if(!r.ok){out.textContent='שגיאה בטעינה ('+r.status+')';return}
     const {events,totals}=await r.json();
+    const rank={pending:0,approved:1,closed:2,rejected:3};
+    events.sort((a,b)=>(rank[a.status]??9)-(rank[b.status]??9));
     document.getElementById('kpis').innerHTML=`
+      <div class="kpi"><small>ממתינים לאישור שלך</small><b style="color:${totals.pendingApproval?'#b26b00':'inherit'}">${totals.pendingApproval||0}</b></div>
       <div class="kpi"><small>לידים (נרשמו) סה״כ</small><b>${totals.totalSignups}</b><span>${totals.signupsThisMonth} החודש</span></div>
       <div class="kpi"><small>אירועים פעילים</small><b>${totals.totalEvents}</b></div>
       <div class="kpi"><small>אורחים מוזמנים סה״כ</small><b>${totals.totalGuestsInvited}</b></div>
@@ -76,10 +79,12 @@ async function load(){
     document.getElementById('payNote').textContent='האתר רץ כרגע בחינם (אין מחירון פעיל) - לכן "לקוחות משלמים" ו"הכנסה" הם 0 באמת, לא חסר דיווח. ברגע שתפעילי תשלום, המספרים האלה יתחילו לזוז.';
     if(!events.length){out.innerHTML='<div class="empty">אין עדיין אף ליד רשום</div>';return}
     out.innerHTML=`<table><thead><tr>
-      <th>בעל האירוע</th><th>טלפון</th><th>אירוע</th><th>קישור</th>
+      <th>מצב</th><th>פעולות</th><th>בעל האירוע</th><th>טלפון</th><th>אירוע</th><th>קישור</th>
       <th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נרשם</th>
     </tr></thead><tbody>${events.map(e=>`
       <tr>
+        <td>${statusBadge(e.status)}</td>
+        <td style="white-space:nowrap">${actions(e)}</td>
         <td>${esc(e.ownerName)}</td>
         <td>${esc(e.ownerPhone)}</td>
         <td>${esc(e.eventTitle||'—')}</td>
@@ -93,6 +98,18 @@ async function load(){
       </tr>`).join('')}</tbody></table>`;
   }catch(err){out.textContent='שגיאת רשת'}
 }
+const ST={pending:['ממתין לאישור','#b26b00'],approved:['פעיל','#1f7a3a'],rejected:['נדחה','#a32020'],closed:['בוטל','#666']};
+function statusBadge(s){const x=ST[s]||[s,'#666'];return `<b style="color:${x[1]}">${x[0]}</b>`}
+function actions(e){const s=esc(e.slug),b=(st,t)=>`<button type="button" onclick="setStatus('${s}','${st}')" style="margin:2px;padding:4px 10px;cursor:pointer">${t}</button>`;
+  if(e.status==='pending')return b('approved','אישור')+b('rejected','דחייה');
+  if(e.status==='approved')return b('closed','ביטול האירוע');
+  return b('approved','פתיחה מחדש')}
+async function setStatus(slug,status){
+  const msg={approved:'לאשר ולפתוח את האירוע לאורחים?',rejected:'לדחות את האירוע? אורחים לא יוכלו לפתוח אותו.',closed:'לבטל את האירוע? אורחים לא יוכלו לפתוח אותו יותר. הנתונים נשמרים ואפשר לפתוח מחדש.'}[status];
+  if(!confirm(msg))return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/status',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({status})});
+  if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}
+  load()}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 /* revenue planning calculator - same assumptions/formula as the original sales-demo simulator */

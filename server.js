@@ -27,6 +27,14 @@ const pool = new Pool({
 
 // session version per owner: logout bumps it so every older cookie stops working
 const sessionVer = new Map();
+// event approval: new events start 'pending' until the site admin approves them.
+// Guests can open only 'approved' events; 'rejected' and 'closed' are shut for guests too.
+const eventStatus = new Map();
+const EVENT_STATUSES = new Set(['pending', 'approved', 'rejected', 'closed']);
+function guestBlocked(slug) {
+  const st = eventStatus.get(slug);
+  return st && st !== 'approved' ? st : null;
+}
 async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS event_state (
@@ -45,8 +53,10 @@ async function initDb() {
     );
   `);
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS session_ver INTEGER NOT NULL DEFAULT 0');
-  const sv = await pool.query('SELECT slug, session_ver FROM event_owners');
-  sv.rows.forEach((r) => sessionVer.set(r.slug, r.session_ver));
+  // events that existed before approval was added stay open ('approved' default)
+  await pool.query("ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved'");
+  const sv = await pool.query('SELECT slug, session_ver, status FROM event_owners');
+  sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); });
   await pool.query(`
     CREATE TABLE IF NOT EXISTS event_photos (
       id BIGSERIAL PRIMARY KEY,
@@ -292,7 +302,7 @@ app.get('/api/backup-export', async (req, res) => {
   if (!ok) return res.status(403).json({ error: 'forbidden' });
   try {
     const limitMb = Number(process.env.BACKUP_PHOTO_MB || 40);
-    const owners = (await pool.query('SELECT slug, name, phone, password_hash, created_at, session_ver FROM event_owners')).rows;
+    const owners = (await pool.query('SELECT slug, name, phone, password_hash, created_at, session_ver, status FROM event_owners')).rows;
     const states = (await pool.query('SELECT slug, data, updated_at FROM event_state')).rows;
     const pc = (await pool.query('SELECT count(*)::int AS n, coalesce(sum(octet_length(bytes)),0)::bigint AS b FROM event_photos')).rows[0];
     const photosIncluded = Number(pc.b) <= limitMb * 1048576;
@@ -353,7 +363,7 @@ app.post('/api/signup', async (req, res) => {
     if (!slug) return res.status(500).json({ error: 'slug_generation_failed' });
 
     await pool.query(
-      'INSERT INTO event_owners (slug, name, phone, password_hash) VALUES ($1, $2, $3, $4)',
+      "INSERT INTO event_owners (slug, name, phone, password_hash, status) VALUES ($1, $2, $3, $4, 'pending')",
       [slug, name, phone, hashPassword(password)]
     );
     await pool.query(
@@ -377,6 +387,7 @@ app.post('/api/signup', async (req, res) => {
       ]
     );
     setSessionCookie(req, res, slug);
+    eventStatus.set(slug, 'pending');
     res.json({ ok: true, slug });
   } catch (err) {
     console.error('POST /api/signup error', err);
@@ -427,6 +438,7 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
     await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
     await client.query('COMMIT');
     sessionVer.set(slug, -1); // any old session cookie for this event stops working
+    eventStatus.delete(slug);
     clearSessionCookie(res);
     console.log('event deleted by owner', slug);
     res.json({ ok: true });
@@ -460,11 +472,11 @@ app.get('/api/me', async (req, res) => {
   const slug = currentSlug(req);
   if (!slug) return res.status(401).json({ error: 'not_authenticated' });
   try {
-    const { rows } = await pool.query('SELECT slug, name FROM event_owners WHERE slug = $1', [
+    const { rows } = await pool.query('SELECT slug, name, status FROM event_owners WHERE slug = $1', [
       slug,
     ]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
-    res.json({ slug: rows[0].slug, name: rows[0].name });
+    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status });
   } catch (err) {
     console.error('GET /api/me error', err);
     res.status(500).json({ error: 'server_error' });
@@ -607,6 +619,8 @@ app.get('/api/state/:slug', async (req, res) => {
     if (isOwner(req, slug)) {
       return res.json({ data: { ...rows[0].data, photos }, updatedAt: rows[0].updated_at, owner: true });
     }
+    const blocked = guestBlocked(slug);
+    if (blocked) return res.status(403).json({ error: 'event_inactive', status: blocked });
     res.json({ data: publicView(rows[0].data, str(req.query.g, 40), photos), owner: false });
   } catch (err) {
     console.error('GET /api/state error', err);
@@ -719,6 +733,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
   const b = req.body || {};
   const status = b.status === 'yes' || b.status === 'no' ? b.status : null;
   if (!status || b.consent !== true) return res.status(400).json({ error: 'invalid' });
+  if (guestBlocked(slug)) return res.status(403).json({ error: 'event_inactive', status: guestBlocked(slug) });
   if (rateLimited('rsvp:' + req.ip, 40, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   const client = await pool.connect();
   try {
@@ -786,6 +801,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
 app.post('/api/photos/:slug', async (req, res) => {
   const slug = req.params.slug;
   if (slug === 'demo') return res.status(400).json({ error: 'demo' });
+  if (guestBlocked(slug) && !isOwner(req, slug)) return res.status(403).json({ error: 'event_inactive' });
   const d = decodePhoto((req.body || {}).img);
   if (!d) return res.status(400).json({ error: 'invalid_image' });
   if (d.bytes.length > PHOTO_MAX_BYTES) return res.status(413).json({ error: 'image_too_big' });
@@ -810,6 +826,7 @@ app.post('/api/photos/:slug', async (req, res) => {
 });
 app.get('/api/photos/:slug/:id', async (req, res) => {
   if (!/^\d+$/.test(req.params.id)) return res.status(404).end();
+  if (guestBlocked(req.params.slug) && !isOwner(req, req.params.slug)) return res.status(403).end();
   try {
     const { rows } = await pool.query('SELECT mime, bytes FROM event_photos WHERE slug = $1 AND id = $2', [req.params.slug, req.params.id]);
     if (!rows.length) return res.status(404).end();
@@ -870,10 +887,27 @@ function requireSiteAdmin(req, res, next) {
 app.get('/admin', requireSiteAdmin, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
+// Approve, reject, close or reopen an event. The custom header blocks cross-site forms
+// (a browser resends Basic credentials on its own, so a plain form post could ride them).
+app.post('/api/admin/events/:slug/status', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const slug = req.params.slug;
+  const status = String((req.body || {}).status || '');
+  if (!EVENT_STATUSES.has(status)) return res.status(400).json({ error: 'bad_status' });
+  try {
+    const { rowCount } = await pool.query('UPDATE event_owners SET status = $2 WHERE slug = $1', [slug, status]);
+    if (!rowCount) return res.status(404).json({ error: 'not_found' });
+    eventStatus.set(slug, status);
+    res.json({ ok: true, slug, status });
+  } catch (err) {
+    console.error('POST /api/admin/events/status error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
-      SELECT o.slug, o.name, o.phone, o.created_at, s.data, s.updated_at,
+      SELECT o.slug, o.name, o.phone, o.created_at, o.status, s.data, s.updated_at,
         (SELECT COUNT(*)::int FROM event_photos p WHERE p.slug = o.slug) AS photo_count
       FROM event_owners o
       LEFT JOIN event_state s ON s.slug = o.slug
@@ -884,6 +918,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
       const ev = (r.data && r.data.ev) || {};
       return {
         slug: r.slug,
+        status: r.status,
         ownerName: r.name,
         ownerPhone: r.phone,
         createdAt: r.created_at,
@@ -911,6 +946,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
       payingCustomers: 0,
       revenueThisMonth: 0
     };
+    totals.pendingApproval = rows.filter(r => r.status === 'pending').length;
     res.json({ events, totals });
   } catch (err) {
     console.error('GET /api/admin/events error', err);

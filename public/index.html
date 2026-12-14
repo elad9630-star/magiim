@@ -4313,7 +4313,7 @@ function applySnapshot(d){
  if(d.cart){cart.clear();d.cart.forEach(x=>cart.add(x))}
  if(d.tier)tier=d.tier;
 }
-let LOAD_404=false;let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
+let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null;let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
 const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
 let _saveWarnAt=0;function saveFailed(st){if(Date.now()-_saveWarnAt<60000)return;_saveWarnAt=Date.now();toast(st===401?'פג תוקף ההתחברות. התחברו מחדש כדי שהשינויים יישמרו':st===413?'האירוע גדול מדי לשמירה. נסו להקטין תמונות':'השמירה נכשלה, ננסה שוב אוטומטית')}
 function saveState(){
@@ -4352,6 +4352,7 @@ async function loadState(){
    const q=new URLSearchParams();if(GTOK&&!IS_OWNER)q.set('g',GTOK);if(!IS_OWNER&&location.hash==='#gallery')q.set('photos','1');
    const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(q.toString()?'?'+q:''));
    if(r.status===404){clearDemoEvent();LOAD_FAILED=true;LOAD_404=true;return}
+   if(r.status===403){let d={};try{d=await r.json()}catch(e){}clearDemoEvent();LOAD_FAILED=true;LOAD_INACTIVE=d.status||'closed';return}
    if(r.ok){const d=await r.json();if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
   }catch(e){}
   await new Promise(res=>setTimeout(res,3000));
@@ -4365,7 +4366,7 @@ let IS_OWNER=false,LOGGED_IN=false;
 async function checkAuth(){
  try{
   const r=await fetch('/api/me');
-  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);return}
+  if(r.ok){const me=await r.json();LOGGED_IN=true;IS_OWNER=(me.slug===SLUG);if(IS_OWNER)ME_STATUS=me.status||'approved';return}
  }catch(e){}
  IS_OWNER=false;
 }
@@ -4446,9 +4447,14 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
  const bm=document.getElementById('bootMsg');
  if(LOAD_FAILED&&SLUG!=='demo'){ /* never show an empty or editable page when the event didn't load */
   $('.bootspin')?.remove();bm.style.display='flex';
-  $('#bootTxt').textContent=LOAD_404?'לא מצאנו את האירוע הזה. כדאי לבדוק שהקישור הועתק במלואו.':'לא הצלחנו לטעון את האירוע כרגע. נסו שוב בעוד רגע.';
-  if(!LOAD_404)$('#bootRetry').style.display='';return}
+  $('#bootTxt').textContent=LOAD_INACTIVE?(LOAD_INACTIVE==='pending'?'האירוע הזה עוד לא נפתח. הקישור יעבוד ברגע שהאירוע יאושר.':'האירוע הזה סגור ואי אפשר לאשר בו הגעה.'):LOAD_404?'לא מצאנו את האירוע הזה. כדאי לבדוק שהקישור הועתק במלואו.':'לא הצלחנו לטעון את האירוע כרגע. נסו שוב בעוד רגע.';
+  if(!LOAD_404&&!LOAD_INACTIVE)$('#bootRetry').style.display='';return}
  bm.style.display='none';
+ if(IS_OWNER&&ME_STATUS&&ME_STATUS!=='approved'){ /* owner sees why guests can't open the link yet */
+  const t={pending:'האירוע שלך ממתין לאישור. אפשר כבר לבנות אותו, והאורחים יוכלו לפתוח את הקישור אחרי האישור.',rejected:'האירוע שלך לא אושר, ולכן האורחים לא יכולים לפתוח את הקישור.',closed:'האירוע שלך בוטל, ולכן האורחים לא יכולים לפתוח את הקישור.'}[ME_STATUS];
+  if(t){const n=document.createElement('div');n.setAttribute('role','status');n.textContent=t;
+   n.style.cssText='position:sticky;top:0;z-index:50;background:#fff4dc;color:#5a3d00;border-bottom:1px solid #e8c98a;padding:10px 16px;text-align:center;font-size:15px';
+   document.body.prepend(n)}}
  setInterval(saveState,2000);setInterval(pullState,15000);
  updateNavForAuth();
  /* deep-link from a scanned QR: #gallery or #checkin opens straight to that page for guests */
