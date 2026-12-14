@@ -61,21 +61,28 @@
     <label>שם הלקוח<br><input id="nName" autocomplete="off"></label>
     <label>טלפון (זה שם המשתמש)<br><input id="nPhone" type="tel" inputmode="tel" autocomplete="off"></label>
     <label>שם האירוע<br><input id="nTitle" placeholder="למשל: דנה ויוסי" autocomplete="off"></label>
-    <label>חבילה<br><select id="nTier" onchange="newQuote()"><option value="s">קטנה, עד 200 מוזמנים</option><option value="m" selected>רגילה, עד 400 מוזמנים</option><option value="l">גדולה, עד 600 מוזמנים</option><option value="x">ענקית, עד 1,200 מוזמנים</option></select></label>
+    <label>חבילה<br><select id="nTier" onchange="newQuote()"><option value="s">קטנה, עד 200 מוזמנים</option><option value="m" selected>רגילה, עד 400 מוזמנים</option><option value="l">גדולה, עד 600 מוזמנים</option><option value="x">ענקית, 600+ מוזמנים</option></select></label>
   </div>
   <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0">
-    <label><input type="checkbox" data-nadd="seat" onchange="newQuote()"> הושבה (₪249)</label>
     <label><input type="checkbox" data-nadd="gallery" onchange="newQuote()"> גלריה (₪79)</label>
-    <label><input type="checkbox" data-nadd="checkin" onchange="newQuote()"> צ׳ק-אין (₪59)</label>
-    <label><input type="checkbox" data-nadd="designer" onchange="newQuote()"> עיצוב אישי (₪199, רק בהצעת המחיר)</label>
+    <label><input type="checkbox" data-nadd="thanks" onchange="newQuote()"> הודעת תודה אחרי האירוע (₪50)</label>
+    <small style="color:#8a7f73">הושבה ומספר שולחן כלולים בכל חבילה.</small>
   </div>
   <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b id="nQuote"></b><button onclick="openNewEvent()">פתיחת האירוע ויצירת סיסמה</button></div>
   <div id="nOut"></div>
+  <h3 style="margin:18px 0 6px">שליחת תקנון ללקוח</h3>
+  <p class="sub" style="margin:0 0 8px">אפשר לשלוח עוד לפני שפותחים את האירוע. הלקוח עונה "מאשרים" בוואטסאפ, ואז שולחים לו פרטי תשלום (העברה בנקאית או פייבוקס).</p>
+  <div class="bar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <label>שם הלקוח<br><input id="tName" autocomplete="off" placeholder="למשל: דנה ויוסי"></label>
+    <label>טלפון<br><input id="tPhone" type="tel" inputmode="tel" autocomplete="off" dir="ltr"></label>
+    <button type="button" onclick="sendTermsTool()">שליחת התקנון בוואטסאפ</button>
+    <span id="tOut" style="font-size:13px;color:#a32020"></span>
+  </div>
 </section>
 
 <section>
   <h2>הדרך ל-₪8,000 בחודש</h2>
-  <p class="sub" style="margin-bottom:12px">זה מחשבון תכנון עם הנחות שאפשר לשנות - לא נתוני אמת, כי עדיין אין מערכת תשלומים מחוברת. משמש להערכת כמה אירועים/לקוחות צריך כדי להגיע ליעד.</p>
+  <p class="sub" style="margin-bottom:12px">מחשבון תכנון עם הנחות שאפשר לשנות, לא נתוני אמת. עוזר להעריך כמה אירועים צריך כדי להגיע ליעד. הסכומים כפי שהוזנו, בלי חישוב מע״מ ומס הכנסה.</p>
   <div class="sim" id="simBox"></div>
   <div id="simOut"></div>
 </section>
@@ -86,11 +93,10 @@
   <div class="bar">
     <button onclick="enterEv()">כניסה לדף הניהול של האירוע</button>
     <span style="margin-inline-start:12px;color:#8a7f73;font-size:13px">תוספות בתשלום:</span>
-    <label><input type="checkbox" data-feat="seat"> הושבה</label>
     <label><input type="checkbox" data-feat="gallery"> גלריה</label>
-    <label><input type="checkbox" data-feat="checkin"> צ׳ק-אין</label>
+    <label><input type="checkbox" data-feat="thanks"> הודעת תודה</label>
     <span id="featNote" style="color:#8a7f73;font-size:12px"></span>
-    <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (200)</option><option value="m">רגילה (400)</option><option value="l">גדולה (600)</option><option value="x">ענקית (1,200)</option></select></label>
+    <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (200)</option><option value="m">רגילה (400)</option><option value="l">גדולה (600)</option><option value="x">ענקית (600+)</option></select></label>
   </div>
   <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
   <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
@@ -98,7 +104,7 @@
 </div></div>
 
 <section>
-  <h2>לידים ואירועים (נתונים אמיתיים)</h2>
+  <h2>אירועים</h2>
   <div id="out">טוען…</div>
 </section>
 
@@ -112,55 +118,64 @@ async function load(){
     const {events,totals}=await r.json();EVENTS=events;
     const rank={pending:0,approved:1,closed:2,rejected:3};
     events.sort((a,b)=>(rank[a.status]??9)-(rank[b.status]??9));
+    const now=new Date(),inMonth=d=>{d=new Date(d);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()};
+    const mon=events.filter(e=>e.managed&&e.createdAt&&inMonth(e.createdAt)),monVal=mon.reduce((s,e)=>s+quote(e.tier,e.features||[]),0);
+    const n=x=>esc(x==null?0:x);
     document.getElementById('kpis').innerHTML=`
-      <div class="kpi"><small>ממתינים לאישור שלך</small><b style="color:${totals.pendingApproval?'#b26b00':'inherit'}">${totals.pendingApproval||0}</b></div>
-      <div class="kpi"><small>לידים (נרשמו) סה״כ</small><b>${totals.totalSignups}</b><span>${totals.signupsThisMonth} החודש</span></div>
-      <div class="kpi"><small>אירועים פעילים</small><b>${totals.totalEvents}</b></div>
-      <div class="kpi"><small>אורחים מוזמנים סה״כ</small><b>${totals.totalGuestsInvited}</b></div>
-      <div class="kpi"><small>אישורי הגעה (כן)</small><b>${totals.totalRsvpYes}</b></div>
-      <div class="kpi"><small>לקוחות משלמים החודש</small><b>${totals.payingCustomers}</b></div>
-      <div class="kpi"><small>הכנסה החודש</small><b>₪${totals.revenueThisMonth}</b></div>`;
+      <div class="kpi"><small>ממתינים לאישור שלך</small><b style="color:${totals.pendingApproval?'#b26b00':'inherit'}">${n(totals.pendingApproval)}</b></div>
+      <div class="kpi"><small>אירועים שנפתחו סה״כ</small><b>${n(totals.totalSignups)}</b><span>${n(totals.signupsThisMonth)} החודש</span></div>
+      <div class="kpi"><small>אירועים פעילים</small><b>${n(totals.totalEvents)}</b></div>
+      <div class="kpi"><small>אורחים מוזמנים סה״כ</small><b>${n(totals.totalGuestsInvited)}</b></div>
+      <div class="kpi"><small>אישורי הגעה (כן)</small><b>${n(totals.totalRsvpYes)}</b></div>
+      <div class="kpi"><small>אירועים בחבילה שנפתחו החודש</small><b>${mon.length}</b></div>
+      <div class="kpi"><small>שווי הצעות המחיר החודש</small><b>₪${monVal.toLocaleString('he-IL')}</b><span>לפי חבילה ותוספות, בלי עיצוב אישי</span></div>`;
     TOT=totals;
-    document.getElementById('payNote').textContent='התשלום נעשה מחוץ לאתר (העברה או פייבוקס), לכן "לקוחות משלמים" ו"הכנסה" לא נספרים כאן.'+(totals.signupOpen?' שימו לב: ההרשמה הציבורית פתוחה (SIGNUP_OPEN=1).':'');
-    if(!events.length){out.innerHTML='<div class="empty">אין עדיין אף ליד רשום</div>';return}
+    document.getElementById('payNote').textContent='התשלום נעשה מחוץ לאתר, בהעברה בנקאית או בפייבוקס אחרי שיחה. "שווי הצעות המחיר" מחושב לפי המחירון לאירועים שנפתחו החודש, לא לפי תשלומים שהתקבלו בפועל.'+(totals.signupOpen?' שים לב: ההרשמה הציבורית פתוחה (SIGNUP_OPEN=1).':'');
+    if(!events.length){out.innerHTML='<div class="empty">עוד לא נפתחו אירועים</div>';return}
     out.innerHTML=`<table><thead><tr>
-      <th>מצב</th><th>פעולות</th><th>בעל האירוע</th><th>טלפון</th><th>אירוע</th><th>קישור</th>
-      <th>חבילה</th><th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נרשם</th>
+      <th>מצב</th><th>פעולות</th><th>בעל האירוע</th><th>טלפון</th><th>תקנון</th><th>אירוע</th><th>קישור</th>
+      <th>חבילה</th><th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נפתח</th>
     </tr></thead><tbody>${events.map(e=>`
       <tr>
         <td>${statusBadge(e.status)}</td>
         <td style="white-space:nowrap">${actions(e)}</td>
         <td>${esc(e.ownerName)}</td>
-        <td>${esc(e.ownerPhone)}</td>
+        <td dir="ltr">${esc(e.ownerPhone)}</td>
+        <td>${termsBadge(e)}</td>
         <td>${esc(e.eventTitle||'—')}</td>
-        <td><a href="/e/${encodeURIComponent(e.slug)}/#guest" target="_blank">${e.slug}</a></td>
-        <td>${e.managed?(TIER_NAME[e.tier]||'—')+(e.features.length?'<br><small>'+e.features.map(f=>FEAT_NAME[f]).join(', ')+'</small>':''):'<small style="color:#8a7f73">ישן, הכל פתוח</small>'}</td>
-        <td>${e.guestCount}</td>
-        <td><span class="stat yes">${e.rsvpYes}</span></td>
-        <td><span class="stat no">${e.rsvpNo}</span></td>
-        <td><span class="stat pend">${e.rsvpPending}</span></td>
-        <td>${e.photoCount}</td>
-        <td>${new Date(e.createdAt).toLocaleDateString('he-IL')}</td>
+        <td><a href="/e/${esc(encodeURIComponent(e.slug))}/#guest" target="_blank" rel="noopener">${esc(e.slug)}</a></td>
+        <td>${e.managed?esc(TIER_NAME[e.tier]||'—')+((e.features||[]).length?'<br><small>'+esc(e.features.map(f=>FEAT_NAME[f]||f).join(', '))+'</small>':''):'<small style="color:#8a7f73">ישן, הכל פתוח</small>'}</td>
+        <td>${esc(e.guestCount)}</td>
+        <td><span class="stat yes">${esc(e.rsvpYes)}</span></td>
+        <td><span class="stat no">${esc(e.rsvpNo)}</span></td>
+        <td><span class="stat pend">${esc(e.rsvpPending)}</span></td>
+        <td>${esc(e.photoCount)}</td>
+        <td>${e.createdAt?esc(new Date(e.createdAt).toLocaleDateString('he-IL')):'—'}</td>
       </tr>`).join('')}</tbody></table>`;
   }catch(err){out.textContent='שגיאת רשת'}
 }
 const ST={pending:['ממתין לאישור','#b26b00'],approved:['פעיל','#1f7a3a'],rejected:['נדחה','#a32020'],closed:['בוטל','#666']};
-function statusBadge(s){const x=ST[s]||[s,'#666'];return `<b style="color:${x[1]}">${x[0]}</b>`}
-function actions(e){const s=esc(e.slug),b=(st,t)=>`<button type="button" onclick="setStatus('${s}','${st}')" style="margin:2px;padding:4px 10px;cursor:pointer">${t}</button>`;
-  const op=`<button type="button" onclick="openEv('${s}')" style="margin:2px;padding:4px 10px;cursor:pointer;background:#1f7a3a">פתיחה ושליחה</button>`;
-  const rl=`<button type="button" onclick="resetLink('${s}','${esc(String(e.ownerPhone||'').replace(/\D/g,''))}')" style="margin:2px;padding:4px 10px;cursor:pointer">קישור לאיפוס סיסמה</button>`;
-  if(e.status==='pending')return op+b('approved','אישור')+b('rejected','דחייה')+rl;
-  if(e.status==='approved')return op+b('closed','ביטול האירוע')+rl;
-  return op+b('approved','פתיחה מחדש')+rl}
+function statusBadge(s){const x=ST[s]||[s,'#666'];return `<b style="color:${x[1]}">${esc(x[0])}</b>`}
+function termsBadge(e){if(e.termsAt){const d=new Date(e.termsAt);return `<span class="stat yes">תקנון אושר${isNaN(d)?'':' '+esc(d.toLocaleDateString('he-IL'))}</span>`}
+  return '<span class="stat pend">תקנון לא אושר</span>'}
+/* JS string literal safe inside a double-quoted HTML attribute */
+const jsArg=x=>esc(JSON.stringify(String(x==null?'':x)));
+function actions(e){const s=jsArg(e.slug),b=(st,t)=>`<button type="button" onclick="setStatus(${s},'${st}')" style="margin:2px;padding:4px 10px;cursor:pointer">${t}</button>`;
+  const op=`<button type="button" onclick="openEv(${s})" style="margin:2px;padding:4px 10px;cursor:pointer;background:#1f7a3a">פתיחה ושליחה</button>`;
+  const rl=`<button type="button" onclick="resetLink(${s},${jsArg(e.ownerPhone)})" style="margin:2px;padding:4px 10px;cursor:pointer">קישור לאיפוס סיסמה</button>`;
+  const ph=intl(e.ownerPhone),tm=ph?`<a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(termsMsg(e.ownerName)))}">שליחת תקנון</a>`:'';
+  if(e.status==='pending')return op+b('approved','אישור')+b('rejected','דחייה')+rl+tm;
+  if(e.status==='approved')return op+b('closed','ביטול האירוע')+rl+tm;
+  return op+b('approved','פתיחה מחדש')+rl+tm}
 async function resetLink(slug,phone){
-  if(!confirm('ליצור קישור חד-פעמי לבחירת סיסמה חדשה? הוא תקף 24 שעות. שלחו אותו רק לבעל האירוע.'))return;
+  if(!confirm('ליצור קישור חד-פעמי לבחירת סיסמה חדשה? הוא תקף 24 שעות. שלח אותו רק לבעל האירוע.'))return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/reset-link',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:'{}'});
   if(!r.ok){alert('הפעולה נכשלה ('+r.status+')');return}
   const {url}=await r.json();
-  const p=phone.replace(/^0/,'972');
+  const p=intl(phone);
   const wa='https://wa.me/'+p+'?text='+encodeURIComponent('שלום, זה הקישור לבחירת סיסמה חדשה ב-VANUE (תקף 24 שעות, לשימוש אחד): '+url);
   if(confirm('הקישור נוצר. לפתוח וואטסאפ עם הודעה מוכנה לבעל האירוע?\n(ביטול = רק להעתיק)'))window.open(wa,'_blank');
-  else prompt('העתיקו את הקישור:',url)}
+  else prompt('העתק את הקישור:',url)}
 async function setStatus(slug,status){
   let msg={approved:'לאשר ולפתוח את האירוע לאורחים?',rejected:'לדחות את האירוע? אורחים לא יוכלו לפתוח אותו.',closed:'לבטל את האירוע? אורחים לא יוכלו לפתוח אותו יותר. הנתונים נשמרים ואפשר לפתוח מחדש.'}[status];
 
@@ -170,13 +185,22 @@ async function setStatus(slug,status){
   load()}
 /* ---- one event: guest list, sending from the admin's own WhatsApp, paid add-ons ---- */
 let EVENTS=[],CUR=null,TOT={};setTimeout(newQuote,0);
-const TIER_NAME={s:'קטנה (200)',m:'רגילה (400)',l:'גדולה (600)',x:'ענקית (1,200)'},FEAT_NAME={seat:'הושבה',gallery:'גלריה',checkin:'צ׳ק-אין'};
-/* the site's price list (same as the price page): one-time per event, VAT included; 15% off the total with 3 add-ons or more */
-const PRICE_T={s:199,m:349,l:549,x:749},PRICE_A={seat:249,gallery:79,checkin:59,designer:199};
-function quote(t,adds){const sum=(PRICE_T[t]||0)+adds.reduce((s,a)=>s+(PRICE_A[a]||0),0),disc=adds.length>=3?Math.round(sum*.15):0;return{sum,disc,total:sum-disc}}
-function quoteText(t,adds){const q=quote(t,adds);return `₪${q.total}`+(q.disc?` (במקום ₪${q.sum}, 15% הנחה)`:'')}
+const TIER_NAME={s:'קטנה (200)',m:'רגילה (400)',l:'גדולה (600)',x:'ענקית (600+)'},FEAT_NAME={gallery:'גלריה',thanks:'הודעת תודה'},ADD_NAME={...FEAT_NAME};
+/* the site's price list (same as the price page): one-time per event, no discounts */
+const PRICE_T={s:199,m:349,l:549,x:749},PRICE_A={gallery:79,thanks:50};
+function quote(t,adds){return (PRICE_T[t]||0)+(adds||[]).reduce((s,a)=>s+(PRICE_A[a]||0),0)}
+function quoteText(t,adds){return '₪'+quote(t,adds).toLocaleString('he-IL')}
 const TYPE_LABEL={wedding:'חתונה',bar:'בר מצווה',bat:'בת מצווה',brit:'ברית',zeved:'בריתה',henna:'חינה',engage:'אירוסין',birthday:'יום הולדת',corporate:'אירוע חברה',house:'חנוכת בית'};
-const intl=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('972'))p=p.slice(3);p=p.replace(/^0+/,'');return /^\d{8,9}$/.test(p)?'972'+p:''};
+/* phone -> wa.me digits: Israeli 05x/0X/972 numbers, or international with a leading + or 00 (8-15 digits) */
+const intl=p=>{const raw=String(p||'').trim();let d=raw.replace(/\D/g,'');const abroad=/^\(?\+/.test(raw)||d.startsWith('00');
+  if(d.startsWith('00'))d=d.slice(2);
+  if(d.startsWith('972')){d=d.slice(3).replace(/^0+/,'');return /^\d{8,9}$/.test(d)?'972'+d:''}
+  if(abroad)return /^[1-9]\d{7,14}$/.test(d)?d:'';
+  d=d.replace(/^0+/,'');return /^\d{8,9}$/.test(d)?'972'+d:''};
+const termsMsg=name=>`היי ${String(name||'').trim()}, לפני שנתקדם, אלה תנאי השימוש והביטול של VANUE: ${location.origin}/terms\nמדיניות הפרטיות: ${location.origin}/privacy\nאם הכל בסדר, תענו כאן "מאשרים" ואשלח פרטי תשלום.`;
+function sendTermsTool(){const name=document.getElementById('tName').value.trim(),ph=intl(document.getElementById('tPhone').value),out=document.getElementById('tOut');
+  if(!name){out.textContent='צריך שם';return}if(!ph){out.textContent='מספר הטלפון לא תקין';return}out.textContent='';
+  window.open('https://wa.me/'+ph+'?text='+encodeURIComponent(termsMsg(name)),'_blank','noopener')}
 const fdate=d=>{if(!d)return '';try{return new Date(d+'T12:00').toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}catch(e){return ''}};
 const glink=g=>`${location.origin}/e/${encodeURIComponent(CUR.slug)}/${g.token?'?g='+encodeURIComponent(g.token):''}#guest`;
 function inviteText(g){const ev=CUR.ev;
@@ -191,7 +215,7 @@ async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/guests');if(!r.ok){alert('הטעינה נכשלה ('+r.status+')');return}
   const d=await r.json();CUR={slug,e,ev:d.ev||{},guests:d.guests||[]};
   document.getElementById('evTitle').textContent=(e.eventTitle||CUR.ev.hosts||slug);
-  document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שימו לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
+  document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שים לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
   document.querySelectorAll('[data-feat]').forEach(c=>{c.checked=(e.features||[]).includes(c.dataset.feat);c.onchange=saveFeat});
   document.getElementById('tierSel').value=e.tier||'';renderMng();
   document.getElementById('evFilter').onchange=renderEv;renderEv();document.getElementById('evPanel').classList.add('on')}
@@ -200,9 +224,9 @@ function renderEv(){const f=document.getElementById('evFilter').value;
   const L=CUR.guests.filter(g=>f==='all'||(f==='todo'?!g.invSent:g.status==='pending'));
   document.getElementById('evCount').textContent=`${L.length} מתוך ${CUR.guests.length}`;
   document.getElementById('evList').innerHTML=L.length?`<table><thead><tr><th>שם</th><th>טלפון</th><th>קבוצה</th><th>מצב</th><th>שליחה</th></tr></thead><tbody>${L.map(g=>{const ph=intl(g.phone);
-    const st=g.status==='yes'?`<span class="stat yes">מגיעים ${g.count||1}</span>`:g.status==='no'?'<span class="stat no">לא מגיעים</span>':'<span class="stat pend">לא ענו</span>';
-    return `<tr><td>${esc(g.name)}</td><td dir="ltr">${esc(g.phone)}</td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${g.reminded} תזכורות</span>`:''}</td>
-    <td>${ph?`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(inviteText(g))}" onclick="markSent(${g.id},'invite')">הזמנה</a>${g.status==='pending'?`<a class="wa rem" target="_blank" rel="noopener" href="https://wa.me/${ph}?text=${encodeURIComponent(remindText(g))}" onclick="markSent(${g.id},'remind')">תזכורת</a>`:''}`:'<span style="color:#8a7f73">אין מספר תקין</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">אין מוזמנים בסינון הזה</div>'}
+    const st=g.status==='yes'?`<span class="stat yes">מגיעים ${esc(g.count||1)}</span>`:g.status==='no'?'<span class="stat no">לא מגיעים</span>':'<span class="stat pend">לא ענו</span>';
+    return `<tr><td>${esc(g.name)}</td><td dir="ltr">${esc(g.phone)}</td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${esc(g.reminded)} תזכורות</span>`:''}</td>
+    <td>${ph?`<a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(inviteText(g)))}" onclick="markSent(${Number(g.id)},'invite')">הזמנה</a>${g.status==='pending'?`<a class="wa rem" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(remindText(g)))}" onclick="markSent(${Number(g.id)},'remind')">תזכורת</a>`:''}`:'<span style="color:#8a7f73">אין מספר תקין</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">אין מוזמנים בסינון הזה</div>'}
 async function markSent(id,kind){const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/sent',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({id,kind})});
   if(r.ok){const d=await r.json();const g=CUR.guests.find(x=>x.id===id);if(g){g.invSent=d.invSent;g.reminded=d.reminded}setTimeout(renderEv,300)}}
 async function saveTier(){const tier=document.getElementById('tierSel').value;
@@ -213,7 +237,7 @@ async function saveTier(){const tier=document.getElementById('tierSel').value;
 function renderMng(){const e=CUR.e,box=document.getElementById('mngBox');
   const adds=(e.features||[]);
   box.innerHTML=e.managed
-    ?`<b>החבילה נאכפת.</b> עד ${({s:200,m:400,l:600,x:1200})[e.tier]||'?'} מוזמנים. הצעת מחיר למה שפתוח עכשיו: <b>${quoteText(e.tier,adds)}</b>`
+    ?`<b>החבילה נאכפת.</b> ${e.tier==='x'?'600+ מוזמנים':'עד '+(({s:200,m:400,l:600})[e.tier]||'?')+' מוזמנים'}. הצעת מחיר למה שפתוח עכשיו: <b>${quoteText(e.tier,adds)}</b>`
     :`<b>אירוע ישן: הכל פתוח בלי הגבלה.</b> <button class="ghost" style="padding:2px 8px" onclick="setManaged(true)">החלה של החבילה והתוספות על האירוע</button>`}
 async function setManaged(on){if(!CUR.e.tier){alert('קודם בוחרים חבילה');return}
   if(!confirm('מעכשיו האירוע יקבל רק את החבילה והתוספות שסימנת. להמשיך?'))return;
@@ -227,16 +251,16 @@ async function openNewEvent(){const v=id=>document.getElementById(id).value.trim
   const adds=[...document.querySelectorAll('[data-nadd]')].filter(c=>c.checked).map(c=>c.dataset.nadd),features=adds.filter(a=>FEAT_NAME[a]);
   const out=document.getElementById('nOut');
   if(!name||!phone){out.textContent='צריך שם וטלפון של הלקוח';return}
-  if(!confirm(`לפתוח אירוע ל${name} (${phone})?\nחבילה ${TIER_NAME[tier]}${features.length?', '+features.map(f=>FEAT_NAME[f]).join(', '):''}\nהצעת מחיר: ${quoteText(tier,adds)}`))return;
+  if(!confirm(`לפתוח אירוע ל${name} (${phone})?\nחבילה ${TIER_NAME[tier]}${adds.length?', '+adds.map(a=>ADD_NAME[a]||a).join(', '):''}\nהצעת מחיר: ${quoteText(tier,adds)}`))return;
   const r=await fetch('/api/admin/create-event',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({name,phone,eventTitle,tier,features})});
   const d=await r.json().catch(()=>({}));
   if(!r.ok){out.textContent=d.error==='phone_taken'?'כבר יש חשבון עם הטלפון הזה':d.error==='bad_phone'?'מספר הטלפון לא תקין':'הפתיחה נכשלה ('+r.status+')';return}
-  const msg=`היי ${name}, האירוע שלך ב-VANUE מוכן 🎉\nכניסה לדף הניהול: ${d.loginUrl}\nטלפון: ${d.phone}\nסיסמה זמנית: ${d.password}\nאחרי הכניסה אפשר לבנות את ההזמנה ולהוסיף מוזמנים. את ההודעות לאורחים אנחנו שולחים בשבילך.`;
-  const p=d.phone.replace(/^0/,'972');
+  const msg=`היי ${name}, האירוע שלכם ב-VANUE מוכן 🎉\nכניסה לדף הניהול: ${d.loginUrl}\nטלפון: ${d.phone}\nסיסמה זמנית: ${d.password}\nבכניסה הראשונה תתבקשו לאשר את תנאי השימוש: ${location.origin}/terms\nאחרי הכניסה אפשר לבנות את ההזמנה ולהוסיף מוזמנים. את ההודעות לאורחים אנחנו שולחים בשבילכם.`;
+  const p=intl(d.phone);
   out.innerHTML=`<div style="background:#eef7f0;border:1px solid #1f7a3a;border-radius:10px;padding:12px;margin-top:10px">
     <b>האירוע נפתח.</b> הסיסמה מוצגת רק עכשיו, אחר כך אי אפשר לראות אותה (רק ליצור קישור איפוס).<br>
     טלפון לכניסה: <b>${esc(d.phone)}</b> · סיסמה זמנית: <b style="font-family:monospace;font-size:16px">${esc(d.password)}</b><br>
-    <a class="wa" target="_blank" href="https://wa.me/${p}?text=${encodeURIComponent(msg)}">שליחת הפרטים בוואטסאפ</a>
+    <a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+p+'?text='+encodeURIComponent(msg))}">שליחת הפרטים בוואטסאפ</a>
     <button class="ghost" style="padding:4px 10px" onclick="navigator.clipboard.writeText(${esc(JSON.stringify(msg))}).then(()=>alert('ההודעה הועתקה'))">העתקת ההודעה</button></div>`;
   ['nName','nPhone','nTitle'].forEach(id=>document.getElementById(id).value='');load()}
 async function saveFeat(){const list=[...document.querySelectorAll('[data-feat]')].filter(c=>c.checked).map(c=>c.dataset.feat);
@@ -248,19 +272,19 @@ async function enterEv(){if(!confirm('להיכנס לדף הניהול של הא
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&CUR)closeEv()});
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
-/* revenue planning calculator - same assumptions/formula as the original sales-demo simulator */
-const SIM=[['sEv','אירועים בחודש',35],['sPr','מחיר חבילה ממוצע ₪',240],['sAt','% שקונים תוספת',50],['sAd','תוספת ממוצעת ₪',99],['sPro','ספקי פרו (₪149)',15],['sPrem','ספקי פרימיום (₪299)',5],['sLd','לידים לספקים (₪25 לליד)',40],['sMk','פרסום ממומן ₪',1500]];
+/* revenue planning calculator: simple monthly estimate, amounts as entered (no VAT or income-tax math) */
+const SIM=[['sEv','אירועים בחודש',35],['sPr','מחיר חבילה ממוצע ₪',349],['sAd','הכנסה ממוצעת מתוספות לאירוע ₪',150],['sFx','עלויות קבועות בחודש ₪',0],['sMk','פרסום ממומן בחודש ₪',1500]];
 function sim(){
   const box=document.getElementById('simBox');
   if(!box.dataset.ok){
-    box.innerHTML=SIM.map(([id,l,v])=>`<div class="field"><label>${l}</label><input type="number" id="${id}" value="${v}"></div>`).join('');
+    box.innerHTML=SIM.map(([id,l,v])=>`<div class="field"><label for="${id}">${l}</label><input type="number" min="0" id="${id}" value="${v}"></div>`).join('');
     box.dataset.ok=1;
     [...box.querySelectorAll('input')].forEach(i=>i.oninput=sim);
   }
-  const v=id=>+document.getElementById(id).value||0, net=x=>x/1.18;
-  const S=[['אישורי הגעה',v('sEv')*(net(v('sPr'))-21)],['תוספות',v('sEv')*v('sAt')/100*(net(v('sAd'))-2)],['מנויי ספקים',net(v('sPro')*149+v('sPrem')*299)],['לידים לספקים',net(v('sLd')*25)],['עלויות קבועות',-400],['פרסום',-v('sMk')]];
+  const v=id=>+document.getElementById(id).value||0;
+  const S=[['חבילות',v('sEv')*v('sPr')],['תוספות',v('sEv')*v('sAd')],['עלויות קבועות',-v('sFx')],['פרסום',-v('sMk')]];
   const tot=S.reduce((s,x)=>s+x[1],0), pct=Math.max(0,Math.min(100,tot/8000*100)), f=n=>(n<0?'-':'')+'₪'+Math.round(Math.abs(n)).toLocaleString('he-IL');
-  document.getElementById('simOut').innerHTML=`<table>${S.map(x=>`<tr><td>${x[0]}</td><td class="num" style="color:${x[1]<0?'#a32020':'inherit'}">${f(x[1])}</td></tr>`).join('')}<tr><td><b>נטו בחודש (לפני מס הכנסה)</b></td><td class="num"><b>${f(tot)}</b></td></tr></table>
+  document.getElementById('simOut').innerHTML=`<table>${S.map(x=>`<tr><td>${x[0]}</td><td class="num" style="color:${x[1]<0?'#a32020':'inherit'}">${f(x[1])}</td></tr>`).join('')}<tr><td><b>נשאר בחודש (לפני מסים)</b></td><td class="num"><b>${f(tot)}</b></td></tr></table>
   <div class="goal ${tot<8000?'miss':''}"><i style="width:${pct}%"></i></div><p class="sub">${tot>=8000?'עוברים את היעד של ₪8,000':'חסרים '+f(8000-tot)+' ליעד של ₪8,000'}</p>`;
 }
 sim();

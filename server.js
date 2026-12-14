@@ -80,6 +80,9 @@ async function initDb() {
   await pool.query("ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS tier TEXT NOT NULL DEFAULT ''");
   // events the site admin opened with a package: their package and add-ons are enforced (older events stay fully open)
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS managed BOOLEAN NOT NULL DEFAULT false');
+  // when the event owner accepted the terms in the site (proof), and which version
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS terms_at TIMESTAMPTZ');
+  await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS terms_ver TEXT');
   const sv = await pool.query('SELECT slug, session_ver, status, features, tier, managed FROM event_owners');
   sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); eventFeatures.set(r.slug, parseFeatures(r.features)); tierCache.set(r.slug, r.tier || ''); if (r.managed) managedSet.add(r.slug); });
   await pool.query(`
@@ -92,6 +95,8 @@ async function initDb() {
     );
   `);
   await pool.query('CREATE INDEX IF NOT EXISTS event_photos_slug ON event_photos (slug, id)');
+  // events the owner deleted: a restore from an older backup must not bring them back
+  await pool.query('CREATE TABLE IF NOT EXISTS deleted_slugs (slug TEXT PRIMARY KEY, deleted_at TIMESTAMPTZ NOT NULL DEFAULT now())');
   // One-time move of photos that were stored inside the event JSON into event_photos.
   try {
     const { rows } = await pool.query(
@@ -268,7 +273,7 @@ function slugify(s) {
 function normPhoneIL(p) {
   p = String(p || '').replace(/\D/g, '');
   if (p.startsWith('00')) p = p.slice(2);
-  if (p.startsWith('972')) p = '0' + p.slice(3);
+  if (p.startsWith('972')) p = '0' + p.slice(3).replace(/^0+/, '');
   return p;
 }
 // matches accounts saved before phone numbers were normalized
@@ -292,7 +297,9 @@ function noteFail(key) {
   }
 }
 
-const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout']);
+const RESERVED_SLUGS = new Set(['demo', 'api', 'e', 'signup', 'login', 'logout', 'terms', 'privacy', 'accessibility']);
+// bump when the terms text changes: owners are asked to accept the new version on their next visit
+const TERMS_VERSION = '2026-12-14';
 
 // --- health check (no DB) and public business/contact details from env vars ---
 app.get('/healthz', (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ok: true }); });
@@ -302,7 +309,7 @@ app.get('/api/site-info', (req, res) => {
   res.json({
     businessLabel: envStr('BUSINESS_ID_LABEL', 20),
     businessId: envStr('BUSINESS_ID', 30),
-    contactEmail: envStr('CONTACT_EMAIL'),
+    contactEmail: envStr('CONTACT_EMAIL') || 'byvanue@gmail.com',
     contactPhone: envStr('CONTACT_PHONE', 30),
     a11yName: envStr('A11Y_NAME'),
     a11yPhone: envStr('A11Y_PHONE', 30),
@@ -335,7 +342,8 @@ app.get('/api/backup-export', async (req, res) => {
   if (!ok) return res.status(403).json({ error: 'forbidden' });
   try {
     const limitMb = Number(process.env.BACKUP_PHOTO_MB || 40);
-    const owners = (await pool.query('SELECT slug, name, phone, password_hash, created_at, session_ver, status FROM event_owners')).rows;
+    const owners = (await pool.query('SELECT slug, name, phone, password_hash, created_at, session_ver, status, tier, features, managed, terms_at, terms_ver FROM event_owners')).rows;
+    const deleted = (await pool.query('SELECT slug, deleted_at FROM deleted_slugs')).rows;
     const states = (await pool.query('SELECT slug, data, updated_at FROM event_state')).rows;
     const pc = (await pool.query('SELECT count(*)::int AS n, coalesce(sum(octet_length(bytes)),0)::bigint AS b FROM event_photos')).rows[0];
     const photosIncluded = Number(pc.b) <= limitMb * 1048576;
@@ -348,7 +356,7 @@ app.get('/api/backup-export', async (req, res) => {
       made_at: new Date().toISOString(),
       counts: { owners: owners.length, events: states.length, photos: pc.n },
       photos_included: photosIncluded,
-      event_owners: owners, event_state: states, event_photos: photos,
+      event_owners: owners, event_state: states, event_photos: photos, deleted_slugs: deleted,
     })));
     photos = null;
     const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
@@ -511,6 +519,7 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
     await client.query('DELETE FROM event_photos WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_state WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
+    await client.query('INSERT INTO deleted_slugs (slug) VALUES ($1) ON CONFLICT (slug) DO UPDATE SET deleted_at = now()', [slug]);
     await client.query('COMMIT');
     sessionVer.delete(slug); // any old session cookie for this event stops working, also after a restart
     eventStatus.delete(slug);
@@ -526,20 +535,9 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
   }
 });
 
-app.post('/api/logout', async (req, res) => {
-  const slug = currentSlug(req);
+app.post('/api/logout', (req, res) => {
+  // logs out this device only (the check-in tablet or a partner's phone stay logged in); a password reset logs out all
   clearSessionCookie(res);
-  if (slug) {
-    try {
-      const { rows } = await pool.query(
-        'UPDATE event_owners SET session_ver = session_ver + 1 WHERE slug = $1 RETURNING session_ver',
-        [slug]
-      );
-      if (rows[0]) sessionVer.set(slug, rows[0].session_ver);
-    } catch (err) {
-      console.error('POST /api/logout error', err);
-    }
-  }
   res.json({ ok: true });
 });
 
@@ -547,13 +545,30 @@ app.get('/api/me', async (req, res) => {
   const slug = currentSlug(req);
   if (!slug) return res.status(401).json({ error: 'not_authenticated' });
   try {
-    const { rows } = await pool.query('SELECT slug, name, status FROM event_owners WHERE slug = $1', [
+    const { rows } = await pool.query('SELECT slug, name, status, terms_ver FROM event_owners WHERE slug = $1', [
       slug,
     ]);
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
-    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, features: featureList(slug), paywall: enforced(slug), enforced: enforced(slug), tier: ownerTier(slug), cap: guestCap(slug) });
+    res.json({ slug: rows[0].slug, name: rows[0].name, status: rows[0].status, termsOk: rows[0].terms_ver === TERMS_VERSION, adminView: isSiteAdminCookie(req), features: featureList(slug), paywall: enforced(slug), enforced: enforced(slug), tier: ownerTier(slug), cap: guestCap(slug) });
   } catch (err) {
     console.error('GET /api/me error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
+// --- API: the event owner accepts the terms (stored with time and version as proof) ---
+// Only the owner can accept: a session that site admin opened from /admin can't accept for the customer.
+app.post('/api/accept-terms', smallJson, async (req, res) => {
+  const slug = currentSlug(req);
+  if (!slug || slug === 'demo') return res.status(401).json({ error: 'not_authenticated' });
+  if (!req.is('application/json') || !req.body || req.body.accept !== true) return res.status(400).json({ error: 'bad_request' });
+  if (isSiteAdminCookie(req)) return res.status(403).json({ error: 'admin_session' });
+  try {
+    const { rowCount } = await pool.query('UPDATE event_owners SET terms_at = now(), terms_ver = $2 WHERE slug = $1', [slug, TERMS_VERSION]);
+    if (!rowCount) return res.status(401).json({ error: 'not_authenticated' });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('POST /api/accept-terms error', err);
     res.status(500).json({ error: 'server_error' });
   }
 });
@@ -599,6 +614,16 @@ function isOwner(req, slug) {
 function newToken() {
   return crypto.randomBytes(9).toString('base64url');
 }
+// Arabic-Indic digits to ASCII
+const asciiDigits = (p) => String(p || '').replace(/[\u0660-\u0669]/g, (c) => c.charCodeAt(0) - 0x660).replace(/[\u06F0-\u06F9]/g, (c) => c.charCodeAt(0) - 0x6F0);
+// One key per phone: Israeli numbers as 05x..., numbers abroad (+ or 00, not 972) as +<digits>.
+function phoneKey(p) {
+  const raw = asciiDigits(p).trim();
+  let d = raw.replace(/\D/g, '');
+  if (/^(\+|00)/.test(raw)) { if (d.startsWith('00')) d = d.slice(2); if (!d.startsWith('972')) return d ? '+' + d : ''; }
+  return normPhone(d);
+}
+const phoneValid = (k) => /^0\d{8,9}$/.test(k) || /^\+\d{8,15}$/.test(k);
 function normPhone(p) {
   p = String(p || '').replace(/\D/g, '');
   if (p.startsWith('00')) p = p.slice(2);
@@ -614,7 +639,9 @@ function str(v, max) {
 // Once paid plans exist, set PAYWALL=1 on Render; each event then gets only the add-ons
 // the site admin turned on for it at /admin. Checked here on the server, so no link,
 // button or direct API call can reach a locked feature.
-const PAID_FEATURES = ['seat', 'gallery', 'checkin'];
+const PAID_FEATURES = ['seat', 'gallery', 'checkin', 'thanks'];
+// part of every package now (his call Dec 14): seating and table numbers
+const INCLUDED_FEATURES = new Set(['seat']);
 const eventFeatures = new Map();
 function parseFeatures(t) { return new Set(String(t || '').split(',').filter((f) => PAID_FEATURES.includes(f))); }
 const paywallOn = () => process.env.PAYWALL === '1';
@@ -622,7 +649,7 @@ const managedSet = new Set();
 // Enforced = PAYWALL=1 for everyone, or an event the site admin opened with a package.
 const enforced = (slug) => paywallOn() || managedSet.has(slug);
 const signupOpen = () => process.env.SIGNUP_OPEN === '1';
-function hasFeature(slug, f) { return !enforced(slug) || (eventFeatures.get(slug) || new Set()).has(f); }
+function hasFeature(slug, f) { return INCLUDED_FEATURES.has(f) || !enforced(slug) || (eventFeatures.get(slug) || new Set()).has(f); }
 function featureList(slug) { return PAID_FEATURES.filter((f) => hasFeature(slug, f)); }
 // Package = how many invitations (guest rows) the event may hold. Enforced here, never by the browser.
 const TIER_CAPS = { s: 200, m: 400, l: 600, x: 1200 };
@@ -800,10 +827,30 @@ app.put('/api/state/:slug', async (req, res) => {
     };
     delete merged.photos;
     const cap = guestCap(slug);
+    // Over the package: save all other edits, keep the guests already saved, and drop only new ones past the cap.
+    let capped = false;
     if (merged.guests.length > cap && merged.guests.length > (current.guests || []).length) {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'guest_limit', cap, tier: ownerTier(slug) });
+      const had = new Set((current.guests || []).map((g) => g.id));
+      let room = Math.max(cap, had.size) - merged.guests.filter((g) => had.has(g.id)).length;
+      merged.guests = merged.guests.filter((g) => had.has(g.id) || room-- > 0);
+      capped = true;
     }
+    // budget rows: numbers stay numbers, text stays short (they are drawn in the owner's and admin's page)
+    merged.budget = (Array.isArray(merged.budget) ? merged.budget : []).slice(0, 300).filter((r) => r && typeof r === 'object').map((r) => ({
+      id: toInt(r.id, 0, 1e9, 0), n: str(r.n, 120), cat: str(r.cat, 60), cost: Math.max(0, Math.min(1e9, +r.cost || 0)), paid: Math.max(0, Math.min(1e9, +r.paid || 0)), note: str(r.note, 300),
+    }));
+    if (merged.bid != null) merged.bid = toInt(merged.bid, 0, 1e9, 1);
+    if (Array.isArray(merged.tables)) merged.tables = merged.tables.slice(0, 500).filter((t) => t && typeof t === 'object').map((t) => {
+      const o = {};
+      for (const [k, v] of Object.entries(t).slice(0, 20)) {
+        if (!/^\w{1,20}$/.test(k)) continue;
+        if (typeof v === 'number') { if (Number.isFinite(v)) o[k] = v; } else if (typeof v === 'boolean' || v === null) o[k] = v;
+        else if (typeof v === 'string') o[k] = str(v, 60).replace(/[<>"'`]/g, '');
+      }
+      o.id = toInt(t.id, 0, 1e9, 0); o.cap = toInt(t.cap, 0, 500, 10);
+      return o;
+    });
+    if (merged.seatOf && typeof merged.seatOf === 'object') { const so = {}; for (const [k, v] of Object.entries(merged.seatOf).slice(0, 5000)) { const kk = toInt(k, 0, 1e9, -1), vv = toInt(v, 0, 1e9, -1); if (kk >= 0 && vv >= 0) so[kk] = vv; } merged.seatOf = so; }
     if (enforced(slug) && ownerTier(slug)) merged.tier = ownerTier(slug);
     if (!hasFeature(slug, 'seat')) {
       for (const k of ['tables', 'seatOf', 'tid']) { if (current[k] === undefined) delete merged[k]; else merged[k] = current[k]; }
@@ -828,7 +875,7 @@ app.put('/api/state/:slug', async (req, res) => {
       [slug, merged, Date.now()]
     );
     await client.query('COMMIT');
-    res.json({ ok: true, data: merged, updatedAt: up.rows[0].updated_at });
+    res.json({ ok: true, data: merged, updatedAt: up.rows[0].updated_at, ...(capped ? { capped: cap } : {}) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     console.error('PUT /api/state error', err);
@@ -857,15 +904,17 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     const data = rows[0].data;
     data.guests = data.guests || [];
     const token = str(b.token, 40);
-    const phone = str(b.phone, 20).trim();
+    const phoneRaw = str(b.phone, 25).trim();
+    const pk = phoneKey(phoneRaw);
+    const phone = phoneValid(pk) ? pk : '';
     let g = token ? data.guests.find((x) => x.token === token) : null;
     let matchedByPhone = false;
     // The general link needs a valid phone number, so one person can't answer twice.
-    if (!token && !/^0\d{8,9}$/.test(normPhone(phone))) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'phone_required' }); }
-    if (!g && !token && normPhone(phone).length >= 9) {
-      const np = normPhone(phone);
-      g = data.guests.find((x) => normPhone(x.phone) === np && !(x.at && x.status !== 'pending'))
-        || data.guests.find((x) => normPhone(x.phone) === np);
+    if (!token && !phone) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'phone_required' }); }
+    if (!g && !token && phone) {
+      const np = phone;
+      g = data.guests.find((x) => phoneKey(x.phone) === np && !(x.at && x.status !== 'pending'))
+        || data.guests.find((x) => phoneKey(x.phone) === np);
       // A phone number alone must not rename a guest, reveal their link, or overwrite an answer they gave.
       matchedByPhone = !!g;
       if (g && g.at && g.status !== 'pending') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'already_answered' }); }
@@ -874,7 +923,8 @@ app.post('/api/rsvp/:slug', async (req, res) => {
     if (data.ev && data.ev.date && data.ev.date < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_passed' }); }
     if (data.ev && /^\d{4}-\d{2}-\d{2}$/.test(data.ev.deadline || '') && data.ev.deadline < today) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'deadline_passed' }); }
     if (!g && token) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'guest_not_found' }); }
-    if (!g && !str(b.name, 80).trim()) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'name_required' }); }
+    const cleanName = str(b.name, 80).replace(/[\r\n\t,]+/g, ' ').trim();
+    if (!g && !cleanName) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'name_required' }); }
     if (!g && (data.guests.length >= Math.min(2000, guestCap(slug)) || data.guests.filter((x) => x.selfAdded).length >= 500)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' }); }
     if (!g && rateLimited('rsvpnew:' + slug, 600, 60 * 60 * 1000)) { await client.query('ROLLBACK'); return res.status(429).json({ error: 'too_many_attempts' }); }
     if (!g) {
@@ -883,14 +933,14 @@ app.post('/api/rsvp/:slug', async (req, res) => {
             reminded: 0, token: newToken(), createdAt: Date.now(), selfAdded: true };
       data.guests.push(g);
     }
-    const name = matchedByPhone ? '' : str(b.name, 80).trim();
+    const name = matchedByPhone ? '' : cleanName;
     const meals = Array.isArray(b.meals) ? b.meals.slice(0, 30).map((m) => str(m, 40)) : null;
     let count = status === 'yes' ? Math.max(1, Math.round(+b.count || 1)) : 0;
     // The guest decides how many are coming; the owner doesn't set a cap per invitation.
     count = Math.max(0, Math.min(30, count));
     const mealsKept = meals && status === 'yes' ? meals.slice(0, Math.max(1, count)) : null;
     Object.assign(g, {
-      name: (name || g.name || '').replace(/[\r\n\t,]+/g, ' ').trim(),
+      name: name || g.name || '',
       phone: matchedByPhone ? g.phone : phone || g.phone,
       msg: str(b.msg, 500),
       meals: mealsKept,
@@ -1150,7 +1200,7 @@ app.post('/api/admin/events/:slug/sent', requireSiteAdmin, smallJson, async (req
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
-      SELECT o.slug, o.name, o.phone, o.created_at, o.status, o.features, o.tier, o.managed, s.data, s.updated_at,
+      SELECT o.slug, o.name, o.phone, o.created_at, o.status, o.features, o.tier, o.managed, o.terms_at, o.terms_ver, s.data, s.updated_at,
         (SELECT COUNT(*)::int FROM event_photos p WHERE p.slug = o.slug) AS photo_count
       FROM event_owners o
       LEFT JOIN event_state s ON s.slug = o.slug
@@ -1165,6 +1215,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
         features: [...parseFeatures(r.features)],
         tier: r.tier || '',
         managed: !!r.managed,
+        termsAt: r.terms_ver === TERMS_VERSION ? r.terms_at : null,
         ownerName: r.name,
         ownerPhone: r.phone,
         createdAt: r.created_at,
@@ -1201,7 +1252,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   }
 });
 
-app.get(['/', '/signup', '/login', '/reset'], (req, res) => {
+app.get(['/', '/signup', '/login', '/reset', '/terms', '/privacy', '/accessibility'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.send(renderIndex(DEFAULT_OG_TITLE, DEFAULT_OG_DESC, req));
 });
@@ -1324,8 +1375,32 @@ function startKeepAwake() {
   }, 12 * 60 * 60 * 1000).unref();
 }
 
+// Guest lists are deleted 30 days after the event date (terms and privacy policy say so).
+// Only events dated from PURGE_FROM on: an event that was already over 30 days past when this
+// started is never touched automatically (his call, nothing deleted on the first run).
+const PURGE_FROM = '2026-11-15';
+async function purgeOldGuests() {
+  const cutoff = new Date(Date.now() - 30 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+  try {
+    const { rows } = await pool.query(
+      `SELECT slug FROM event_state WHERE data->'ev'->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$'
+         AND data->'ev'->>'date' < $1 AND data->'ev'->>'date' >= $2 AND jsonb_array_length(coalesce(data->'guests','[]'::jsonb)) > 0`,
+      [cutoff, PURGE_FROM]
+    );
+    for (const r of rows) {
+      await pool.query(
+        `UPDATE event_state SET data = data || jsonb_build_object('guests', '[]'::jsonb, 'seatOf', '{}'::jsonb, 'guestsPurgedAt', to_jsonb(now()::text)), updated_at = now() WHERE slug = $1`,
+        [r.slug]
+      );
+      console.log('guest list deleted 30 days after the event:', r.slug);
+    }
+  } catch (err) { console.warn('guest purge failed:', err.message); }
+}
+
 initDb()
   .then(() => {
+    setTimeout(purgeOldGuests, 60 * 1000).unref();
+    setInterval(purgeOldGuests, 12 * 60 * 60 * 1000).unref();
     app.listen(PORT, () => console.log(`VANUE server listening on ${PORT}`));
     startKeepAwake();
   })
