@@ -339,7 +339,7 @@ td.num{font-family:var(--serif);font-size:18px}
  table{font-size:14px}.hide-m{display:none}
 }
 /* ===== v3: pricing, seating, vendors, sim ===== */
-.tiers{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ink);margin:30px 0}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border:1px solid var(--ink);margin:30px 0}
 .tier{padding:32px;background:var(--card);cursor:pointer}.tier+.tier{border-right:1px solid var(--line)}
 .tier.on{background:var(--ink);color:var(--paper)}.tier.on .side{color:#cfc6b4}
 .tier .p{font-family:var(--serif);font-size:60px;line-height:1.1}.tier h3{font-size:24px}
@@ -904,7 +904,7 @@ body.hub-ok .help-bot{display:flex}
   <section class="sec" id="price">
    <div class="plan rv">
     <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
-     <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 הזמנות. יש גם חבילה קטנה ב-₪149.</p>
+     <p style="color:var(--mute);margin:0 0 28px">תשלום חד-פעמי, עד 300 הזמנות. יש גם חבילה קטנה ב-₪199.</p>
      <button class="L-btn" onclick="go('signup')">לקבלת הצעת מחיר</button> <button class="btn ghost" onclick="go('pricing')">כל החבילות והתוספות</button></div>
     <div class="r"><ul><li>הזמנה מעוצבת, כל 36 העיצובים</li><li>שליחה בווטסאפ לכל המוזמנים</li><li>בחירת מנה וברכות מהאורחים</li><li>דף ניהול חי ותזכורות בלחיצה</li><li>יומן, ווייז וייצוא לאקסל</li><li>רשימת מנות מוכנה לקייטרינג</li></ul></div>
    </div>
@@ -958,7 +958,7 @@ body.hub-ok .help-bot{display:flex}
  <p><b>השירות:</b> "VANUE" מאפשר לבעלי אירוע ליצור הזמנה דיגיטלית, לאסוף אישורי הגעה, לסדר הושבה ולשתף גלריית תמונות.</p>
  <p data-si="bizname" hidden><b>מי אנחנו:</b> השירות ניתן על ידי <span data-si-val></span><span data-si="bizid" hidden>, <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="address" hidden>, <span data-si-val></span></span>.</p>
  <p><b>מחיר ותשלום:</b> המחירים מופיעים בדף המחירון, בשקלים, <span class="vatnote">וכוללים מע״מ</span>. התשלום חד-פעמי לכל אירוע. קודם מקבלים מאיתנו הצעת מחיר, משלמים בהעברה בנקאית או בפייבוקס, ואחרי התשלום אנחנו פותחים את האירוע ושולחים פרטי כניסה. נשלח לכם קבלה על כל תשלום.</p>
- <p><b>מה מקבלים:</b> החבילה קובעת כמה הזמנות (מוזמנים ברשימה) אפשר לנהל באירוע: קטנה עד 100, רגילה עד 300, גדולה עד 600. אפשר להגדיל חבילה או להוסיף תוספות בכל שלב, ומשלמים רק על ההפרש.</p>
+ <p><b>מה מקבלים:</b> החבילה קובעת כמה הזמנות (מוזמנים ברשימה) אפשר לנהל באירוע: קטנה עד 100, רגילה עד 300, גדולה עד 600, ענקית מעל 600. אפשר להגדיל חבילה או להוסיף תוספות בכל שלב, ומשלמים רק על ההפרש.</p>
  <p><b>ביטול עסקה:</b> אפשר לבטל את העסקה תוך 14 ימים מיום התשלום, בהודעה אלינו במייל, בטלפון או בוואטסאפ. נחזיר את הכסף תוך 14 ימים מקבלת ההודעה, בניכוי דמי ביטול של 5% מהמחיר או 100 ₪, הנמוך מביניהם. אפשר גם להפסיק להשתמש בשירות ולמחוק את האירוע בכל רגע בכפתור "מחיקת האירוע" בדף הניהול (המחיקה סופית).</p>
  <p><b>הגבלת אחריות:</b> אנחנו לא אחראים להחלטות של אורחים, לתקלות בוואטסאפ או בשירותים של צד שלישי, או לנזק עקיף. בכל מקרה, האחריות שלנו מוגבלת לסכום ששולם עבור האירוע.</p>
  <p><b>הודעות וואטסאפ:</b> את ההזמנות והתזכורות שולח צוות VANUE בשם בעלי האירוע, לאחר שהאירוע אושר. בעלי האירוע מאשרים שהם מזמינים את האנשים ברשימה ושמותר לפנות אליהם בעניין האירוע. ההודעות עוסקות באירוע בלבד, בלי תוכן פרסומי.</p>
@@ -3620,7 +3620,7 @@ var qrcode = function() {
 </script>
 <script>
 /* ---------- config ---------- */
-const PRICE='₪249';            // מחיר זמני, נקבע בהמשך
+const PRICE='₪349';            // מחיר זמני, נקבע בהמשך
 const BIZ_WA='972500000000';    // מספר הווטסאפ העסקי (להחליף)
 
 /* ---------- catalogs ---------- */
@@ -4237,8 +4237,8 @@ const gcol=n=>{const k=GROUPS.find(x=>x[0]===n);if(k)return k[2];if(!n)return '#
   const g=G(fam?'משפחת '+pk(L):pk(F)+' '+pk(L),'05'+(2+Math.floor(R()*3))+String(Math.floor(R()*1e7)).padStart(7,'0'),gr[1],inv,st,Math.max(1,inv-(R()<.25?1:0)),0,st==='pending'?null:Math.floor(R()*200));g.group=gr[0];guests.push(g)}})();
 
 /* ===== pricing ===== */
-const TIERS=[{id:'s',n:'קטנה',d:'ברית, יום הולדת, אירוע קטן',rec:100,p:149},{id:'m',n:'רגילה',d:'רוב החתונות ובר המצוות',rec:300,p:249},{id:'l',n:'גדולה',d:'אירועים גדולים',rec:600,p:349}];
-const ADDONS=[{id:'seat',n:'סידורי הושבה חכמים + מספרי שולחן',d:'הושבה אוטומטית לפי קבוצות, גרירה, ייצוא לאולם, וייצוא רשימה לאולם',p:129},{id:'calls',soon:1,n:'שיחות קוליות אוטומטיות',d:'למבוגרים ולטלפונים כשרים, 3 סבבים',p:99},{id:'save',soon:1,n:'Save the Date',d:'הודעה מעוצבת חודשים לפני ההזמנה',p:49},{id:'gallery',n:'גלריית תמונות מהאורחים',d:'QR על השולחנות, כל התמונות באלבום אחד',p:79},{id:'checkin',n:'צ׳ק-אין בכניסה',d:'חיפוש מהיר וסימון מי הגיע, וספירת מגיעים בזמן אמת',p:59},{id:'thanks',soon:1,n:'הודעת תודה אחרי האירוע',d:'עם תמונה מהאירוע, לכל מי שהגיע',p:29},{id:'designer',n:'עיצוב אישי ע״י מעצבת',d:'הזמנה בעיצוב מיוחד לפי הבקשה שלכם',p:199}];
+const TIERS=[{id:'s',n:'קטנה',d:'ברית, יום הולדת, אירוע קטן',rec:100,p:199},{id:'m',n:'רגילה',d:'רוב החתונות ובר המצוות',rec:300,p:349},{id:'l',n:'גדולה',d:'אירועים גדולים',rec:600,p:549},{id:'x',n:'ענקית',d:'מעל 600 מוזמנים',rec:2000,p:749}];
+const ADDONS=[{id:'seat',n:'סידורי הושבה חכמים + מספרי שולחן',d:'הושבה אוטומטית לפי קבוצות, גרירה, ייצוא לאולם, וייצוא רשימה לאולם',p:249},{id:'calls',soon:1,n:'שיחות קוליות אוטומטיות',d:'למבוגרים ולטלפונים כשרים, 3 סבבים',p:99},{id:'save',soon:1,n:'Save the Date',d:'הודעה מעוצבת חודשים לפני ההזמנה',p:49},{id:'gallery',n:'גלריית תמונות מהאורחים',d:'QR על השולחנות, כל התמונות באלבום אחד',p:79},{id:'checkin',n:'צ׳ק-אין בכניסה',d:'חיפוש מהיר וסימון מי הגיע, וספירת מגיעים בזמן אמת',p:59},{id:'thanks',soon:1,n:'הודעת תודה אחרי האירוע',d:'עם תמונה מהאירוע, לכל מי שהגיע',p:29},{id:'designer',n:'עיצוב אישי ע״י מעצבת',d:'הזמנה בעיצוב מיוחד לפי הבקשה שלכם',p:199}];
 let tier='m',cart=new Set(['seat']);
 /* what this event already paid for (filled from /api/me when payments are on) */
 let PAID_TIER='',PAID_ADDONS=new Set(),SI={};
@@ -4251,7 +4251,7 @@ function priceNow(){ /* same rule as the server (payments.js): upgrade = differe
 function renderPricing(){
  const ownP=(TIERS.find(t=>t.id===PAID_TIER)||{}).p||0;
  $('#tiers').innerHTML=TIERS.map(t=>{const mine=t.id===PAID_TIER,lower=ownP&&t.p<ownP;
-  return `<div class="tier ${t.id===tier?'on':''}" data-t="${t.id}"${lower?' style="opacity:.45"':''}><h3>${t.n}${mine?' · החבילה שלכם':''}</h3><div class="side">${t.d}</div><div class="p" style="margin:16px 0 4px">₪${t.p}</div><div class="side">${ownP&&!mine&&!lower?'שדרוג: ₪'+(t.p-ownP)+' · ':''}עד ${t.rec} הזמנות · ווטסאפ, תזכורות, דף ניהול, כל העיצובים</div></div>`}).join('');
+  return `<div class="tier ${t.id===tier?'on':''}" data-t="${t.id}"${lower?' style="opacity:.45"':''}><h3>${t.n}${mine?' · החבילה שלכם':''}</h3><div class="side">${t.d}</div><div class="p" style="margin:16px 0 4px">₪${t.p}</div><div class="side">${ownP&&!mine&&!lower?'שדרוג: ₪'+(t.p-ownP)+' · ':''}${t.id==='x'?'מעל 600 הזמנות':'עד '+t.rec+' הזמנות'} · ווטסאפ, תזכורות, דף ניהול, כל העיצובים</div></div>`}).join('');
  $$('#tiers .tier').forEach(e=>e.onclick=()=>{const t=TIERS.find(x=>x.id===e.dataset.t);if(ownP&&t.p<ownP){toast('אי אפשר לעבור לחבילה קטנה יותר');return}tier=e.dataset.t;renderPricing()});
  $('#addons').innerHTML=ADDONS.map(a=>{const own=PAID_ADDONS.has(a.id);return `<button class="addon ${cart.has(a.id)||own?'on':''}" data-a="${a.id}"${a.soon?' aria-disabled="true" style="opacity:.6"':''}><span><b>${a.n}${a.soon?' (בקרוב)':''}</b><span class="side">${a.d}</span></span><span class="pr">${own?'✓ כלול באירוע':(cart.has(a.id)?'✓ ':'+')+'₪'+a.p}</span></button>`}).join('');
  $$('#addons .addon').forEach(e=>e.onclick=()=>{const a=ADDONS.find(x=>x.id===e.dataset.a);
