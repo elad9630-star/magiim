@@ -373,6 +373,31 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
+// --- API: in-site help bot (owners with an active event only) ---
+const { answerHelp } = require('./help-kb');
+app.post('/api/help', smallJson, async (req, res) => {
+  const slug = currentSlug(req);
+  if (!slug || slug === 'demo') return res.status(401).json({ error: 'not_authenticated' });
+  if (rateLimited('help:' + slug, 60, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  try {
+    const own = await pool.query('SELECT 1 FROM event_owners WHERE slug = $1', [slug]);
+    if (!own.rows.length) return res.status(401).json({ error: 'not_authenticated' });
+    const st = await pool.query('SELECT data FROM event_state WHERE slug = $1', [slug]);
+    const date = st.rows.length && st.rows[0].data && st.rows[0].data.ev ? String(st.rows[0].data.ev.date || '') : null;
+    if (date === null) return res.status(403).json({ error: 'no_active_event' });
+    // active = no date yet, or the event was at most 60 days ago (gallery and thanks come after it)
+    const cutoff = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date < cutoff) return res.status(403).json({ error: 'no_active_event' });
+    const body = req.body || {};
+    const q = typeof body.q === 'string' ? body.q.slice(0, 300) : '';
+    const id = typeof body.id === 'string' ? body.id.slice(0, 40) : '';
+    res.json(answerHelp({ q, id }));
+  } catch (err) {
+    console.error('POST /api/help error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
 // --- API: event state, scoped by slug ---
 //
 // Security model:
