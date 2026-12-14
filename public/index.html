@@ -400,7 +400,7 @@ td.num{font-family:var(--serif);font-size:18px}
 .L-hero::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none}
 .L-top{display:flex;justify-content:space-between;align-items:center;padding-top:26px;padding-bottom:26px;position:relative;z-index:3}
 .L-top nav{display:flex;gap:30px;font-size:15px;color:#b9ad97}.L-top nav a{text-decoration:none}
-.L-logo{font-family:var(--serif);font-size:30px;font-weight:700}.L-logo i{font-style:normal;color:var(--crimson)}
+.L-logo{font-family:var(--serif);font-size:30px;font-weight:700;letter-spacing:.08em}.L-logo i{font-style:normal;color:var(--crimson)}
 .L-heroin{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;min-height:calc(100vh - 110px);position:relative;z-index:2}
 .L-kicker{font-size:13px;letter-spacing:.25em;color:#c9a45c;font-weight:700}
 .L-hero h1{font-size:clamp(64px,9.5vw,150px);line-height:.88;letter-spacing:-.035em;margin:22px 0 0;font-weight:700}
@@ -762,7 +762,7 @@ body.hub-ok .help-bot{display:flex}
   <button data-v="checkin"><i aria-hidden="true">✓</i><span>עמדת כניסה</span><small>מסמנים מי הגיע</small></button>
   <button data-v="budget"><i aria-hidden="true">₪</i><span>תקציב</span><small>ספקים ותשלומים</small></button>
   <button data-v="pricing"><i aria-hidden="true">◇</i><span>מחירון</span><small>חבילות ותוספות</small></button>
-  <button data-v="landing" class="on"><i aria-hidden="true">✦</i><span>דף הבית</span><small>הכירו את מגיעים</small></button>
+  <button data-v="landing" class="on"><i aria-hidden="true">✦</i><span>דף הבית</span><small>הכירו את VANUE</small></button>
   <button data-v="admin">הניהול שלך</button>
   <button onclick="logout()" class="hub-out">התנתקות</button>
  </div>
@@ -772,7 +772,7 @@ body.hub-ok .help-bot{display:flex}
 <!-- ============ LANDING ============ -->
 <section class="view on" id="v-landing">
  <div class="L-hero">
-  <header class="L-top wrap"><div class="L-logo">מגיעים<i>.</i></div>
+  <header class="L-top wrap"><div class="L-logo">VANUE<i>.</i></div>
    <nav><a href="#how">איך זה עובד</a><a href="#designs">עיצובים</a><a href="#price">מחיר</a><a href="#faq">שאלות</a></nav>
    <button class="L-btn sm" onclick="go('signup')">פותחים אירוע</button></header>
   <div class="L-heroin wrap">
@@ -788,7 +788,7 @@ body.hub-ok .help-bot{display:flex}
     <div class="L-env">
      <div class="env-back"></div>
      <div class="env-card"><div id="heroCard"></div><div class="vellum"><span id="heroBand">נועה & איתי</span></div></div>
-     <div class="env-front"></div><div class="env-flap"></div><div class="env-seal">מ</div>
+     <div class="env-front"></div><div class="env-flap"></div><div class="env-seal">V</div>
     </div>
    </div>
   </div>
@@ -829,7 +829,7 @@ body.hub-ok .help-bot{display:flex}
   <div class="rv"><div class="L-kicker">ככה זה מרגיש מהצד של האורח</div><h2>השאירו מספר.<br><em class="L-em">והפרטים יגיעו בווטסאפ.</em></h2>
    <form class="leadform" id="leadForm"><input id="lName" placeholder="השם שלך" required><input id="lPhone" placeholder="מספר נייד" inputmode="tel" required><button class="L-btn" type="submit">שלחו לי</button></form>
    <div class="fine">בלי שיחות מכירה. הודעה אחת עם המחיר והקישור.</div></div>
-  <div class="phone"><div class="screen"><div class="wa-head"><div class="wa-av">מ</div><div>מגיעים · אישורי הגעה<small>חשבון עסקי</small></div></div><div class="wa-body" id="waBody"></div></div></div>
+  <div class="phone"><div class="screen"><div class="wa-head"><div class="wa-av">V</div><div>VANUE · אישורי הגעה<small>חשבון עסקי</small></div></div><div class="wa-body" id="waBody"></div></div></div>
  </div></section>
 
  <div class="wrap">
@@ -849,14 +849,14 @@ body.hub-ok .help-bot{display:flex}
    <details><summary>איך הקייטרינג יודע כמה מנות טבעוניות?</summary><p>בדף הניהול יש ספירת מנות לפי סוג, ולחיצה אחת שולחת אותה כקובץ.</p></details>
   </section>
  </div>
- <footer class="L-foot"><div class="wrap"><div class="L-logo">מגיעים<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
+ <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
 </section>
 
 <!-- ============ PRIVACY ============ -->
 <section class="view" id="v-privacy"><div class="wrap" style="max-width:760px">
  <div class="pagehead"><div><div class="eyebrow">מסמך משפטי</div><h1>מדיניות פרטיות</h1></div></div>
  <div style="line-height:1.9;font-size:16px">
- <p><b>מי אנחנו:</b> "מגיעים" הוא שירות לניהול אירועים: הזמנה, אישורי הגעה, הושבה וגלריית תמונות. בעלי האירוע מחליטים אילו פרטים לאסוף ומה לעשות בהם, ואנחנו מפעילים את המערכת עבורם.</p>
+ <p><b>מי אנחנו:</b> "VANUE" הוא שירות לניהול אירועים: הזמנה, אישורי הגעה, הושבה וגלריית תמונות. בעלי האירוע מחליטים אילו פרטים לאסוף ומה לעשות בהם, ואנחנו מפעילים את המערכת עבורם.</p>
  <p><b>איזה מידע נאסף:</b> מבעלי האירוע: שם, מספר טלפון וסיסמה (נשמרת מוצפנת ואיננו יכולים לראות אותה). מהאורחים: שם מלא, מספר טלפון, מספר מגיעים, העדפת מנה והערה חופשית, כפי שהוזנו בטופס אישור ההגעה. אם הועלו תמונות לגלריית האירוע, גם הן נשמרות.</p>
  <p><b>למה המידע משמש:</b> רק לניהול האירוע: ריכוז אישורי הגעה, הושבה, ספירת מנות ויצירת קשר בנוגע לאירוע. המידע לא נמכר, לא מועבר לצד שלישי לשיווק ולא משמש לפרסום. אין באתר כלי מעקב או פרסומות.</p>
  <p><b>איפה המידע נשמר:</b> בשרתים של ספקי אחסון בענן באיחוד האירופי (פרנקפורט), בחיבור מוצפן. אנחנו שומרים גם גיבוי מוצפן של הנתונים כדי שלא ילכו לאיבוד.</p>
@@ -883,7 +883,7 @@ body.hub-ok .help-bot{display:flex}
 <section class="view" id="v-terms"><div class="wrap" style="max-width:760px">
  <div class="pagehead"><div><div class="eyebrow">מסמך משפטי</div><h1>תנאי שימוש וביטול</h1></div></div>
  <div style="line-height:1.9;font-size:16px">
- <p><b>השירות:</b> "מגיעים" מאפשר לבעלי אירוע ליצור הזמנה דיגיטלית, לאסוף אישורי הגעה, לסדר הושבה ולשתף גלריית תמונות.</p>
+ <p><b>השירות:</b> "VANUE" מאפשר לבעלי אירוע ליצור הזמנה דיגיטלית, לאסוף אישורי הגעה, לסדר הושבה ולשתף גלריית תמונות.</p>
  <p><b>מחיר:</b> המחירים מופיעים בדף הבית. התשלום באתר עדיין לא פעיל, ולכן כרגע לא נגבה כסף ולא נשמרים פרטי כרטיס אשראי. לפני כל חיוב בעתיד יוצגו המחיר והתנאים, ואף אחד לא יחויב בלי אישור מפורש.</p>
  <p><b>ביטול:</b> אפשר להפסיק להשתמש בשירות בכל רגע, בלי דמי ביטול. כדי למחוק הכול, לחצו על "מחיקת האירוע" בדף הניהול. המחיקה סופית ולא ניתן לשחזר אחריה.</p>
  <p><b>הודעות וואטסאפ:</b> האתר לא שולח הודעות בעצמו. כל הודעה יוצאת מהטלפון של בעלי האירוע, בלחיצה שלהם. בעלי האירוע אחראים לשלוח רק לאנשים שהם מזמינים לאירוע, ולא לשלוח הודעות פרסומיות.</p>
@@ -996,7 +996,7 @@ body.hub-ok .help-bot{display:flex}
       <p class="fine" style="margin-top:0">הקישור האישי של כל מוזמן מתווסף אוטומטית בסוף ההודעה.</p>
      </div>
      <div class="phone mini"><div class="screen">
-      <div class="wa-head"><div class="wa-av">מ</div><div id="waName">מגיעים<small>חשבון עסקי</small></div></div>
+      <div class="wa-head"><div class="wa-av">V</div><div id="waName">VANUE<small>חשבון עסקי</small></div></div>
       <div class="wa-body chatbg" id="waPrev"></div>
      </div></div>
     </div>
@@ -3824,7 +3824,7 @@ bubble('אהלן! זה בדיוק מה שאנחנו עושים. השאירו ש�
 $('#leadForm').onsubmit=async e=>{e.preventDefault();const n=$('#lName').value.trim(),p=$('#lPhone').value.trim();
  leads.unshift({name:n,phone:p,src:'דף נחיתה',ago:0,status:'sent'});
  $('#waBody').innerHTML='';
- await bubble(`היי ${esc(n)}, כאן מגיעים 👋<br>תודה שהשארת פרטים!`,false,200);
+ await bubble(`היי ${esc(n)}, כאן VANUE 👋<br>תודה שהשארת פרטים!`,false,200);
  await bubble(`המסלול שלנו פשוט: <b>${PRICE} לאירוע</b>, הכל כלול. הזמנה מעוצבת, שליחה בווטסאפ לכל המוזמנים, דף ניהול חי ותזכורות בלחיצה.`,false,900);
  await bubble(`לפתיחת האירוע שלך, לוקח 3 דקות:<a class="lnk" href="#" onclick="go('build');return false">פתיחת אירוע ←</a>`,false,900);
  toast('בגרסה האמיתית ההודעה תצא לווטסאפ של '+p);
@@ -3970,7 +3970,7 @@ function afterBtns(){const [s,e]=calTimes();let h='<div class="after">';
  return h+'</div>'}
 const ICS_TZ=['BEGIN:VTIMEZONE','TZID:Asia/Jerusalem','BEGIN:DAYLIGHT','TZOFFSETFROM:+0200','TZOFFSETTO:+0300','DTSTART:19700327T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=23,24,25,26,27,28,29;BYDAY=FR','TZNAME:IDT','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0300','TZOFFSETTO:+0200','DTSTART:19701025T020000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','TZNAME:IST','END:STANDARD','END:VTIMEZONE'];
 function icsEsc(t){return String(t||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n')}
-function downloadICS(){const [s,e]=calTimes();const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//magiim//he','BEGIN:VEVENT','UID:'+Date.now()+'@magiim','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
+function downloadICS(){const [s,e]=calTimes();const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//VANUE//he','BEGIN:VEVENT','UID:'+Date.now()+'@magiim','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z',
  'DTSTART;TZID=Asia/Jerusalem:'+s,'DTEND;TZID=Asia/Jerusalem:'+e,'SUMMARY:'+icsEsc(evTitle()),'LOCATION:'+icsEsc([ev.venue,ev.address].filter(Boolean).join(', ')),'DESCRIPTION:'+icsEsc(ev.pre),'END:VEVENT',...ICS_TZ,'END:VCALENDAR'].join('\r\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='event.ics';a.click()}
 
@@ -4493,7 +4493,7 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
  else if(['gallery','checkin','guest','dash'].includes(h))go(h);
 })();
 </script>
-<button class="help-bot" id="helpBot" type="button" aria-label="העוזר של מגיעים: שאלות על השימוש באתר" aria-expanded="false" aria-controls="helpPanel">
+<button class="help-bot" id="helpBot" type="button" aria-label="העוזר של VANUE: שאלות על השימוש באתר" aria-expanded="false" aria-controls="helpPanel">
  <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">
   <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
    <circle cx="44" cy="9" r="7" fill="#f4eee4" stroke="#c9a45c"/>
@@ -4512,7 +4512,7 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
  </svg>
 </button>
 <div class="help-panel" id="helpPanel" role="dialog" aria-labelledby="hpTitle">
- <div class="hp-head"><div><b id="hpTitle">העוזר של מגיעים</b><small>שאלו איך עושים משהו באתר</small></div><button class="hp-x" type="button" id="hpClose" aria-label="סגירת העוזר">✕</button></div>
+ <div class="hp-head"><div><b id="hpTitle">העוזר של VANUE</b><small>שאלו איך עושים משהו באתר</small></div><button class="hp-x" type="button" id="hpClose" aria-label="סגירת העוזר">✕</button></div>
  <div class="hp-log" id="hpLog" aria-live="polite"></div>
  <form class="hp-form" id="hpForm"><input id="hpQ" maxlength="300" autocomplete="off" placeholder="למשל: איך מוסיפים ספק לתקציב?" aria-label="השאלה שלך"><button type="submit" id="hpSend">שליחה</button></form>
 </div>
@@ -4544,7 +4544,7 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
   finally{busy=false;if(!q.disabled)send.disabled=false}}
  function open(){pan.classList.add('open');btn.setAttribute('aria-expanded','true');
   if(!started){started=true;
-   if(typeof SLUG==='undefined'||SLUG==='demo'||!IS_OWNER)lock('אני העוזר של מגיעים. אני עונה רק לבעלי אירוע עם חשבון באתר. התחברו או פתחו אירוע, ואז אסביר לכם כל דבר צעד אחרי צעד.',true);
+   if(typeof SLUG==='undefined'||SLUG==='demo'||!IS_OWNER)lock('אני העוזר של VANUE. אני עונה רק לבעלי אירוע עם חשבון באתר. התחברו או פתחו אירוע, ואז אסביר לכם כל דבר צעד אחרי צעד.',true);
    else ask({q:''})}
   setTimeout(()=>{(q.disabled?document.getElementById('hpClose'):q).focus()},30)}
  function close(){pan.classList.remove('open');btn.setAttribute('aria-expanded','false')}

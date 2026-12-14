@@ -853,7 +853,7 @@ app.delete('/api/photos/:slug/:id', async (req, res) => {
 // with the og:title/og:description swapped in per event so a WhatsApp link to an
 // invitation shows a real preview card (name, date, venue) instead of a bare link.
 const INDEX_HTML = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
-const DEFAULT_OG_TITLE = 'מגיעים · אישורי הגעה לאירועים';
+const DEFAULT_OG_TITLE = 'VANUE · אישורי הגעה לאירועים';
 const DEFAULT_OG_DESC = 'אישורי הגעה, סידורי הושבה ותקציב - הכל במקום אחד.';
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -881,7 +881,7 @@ function requireSiteAdmin(req, res, next) {
     const okP = crypto.timingSafeEqual(h(dec.slice(i + 1)), h(process.env.ADMIN_PASS));
     if (i > 0 && okU && okP) { res.set('Cache-Control', 'no-store'); return next(); }
   }
-  res.set('WWW-Authenticate', 'Basic realm="magiim site admin"');
+  res.set('WWW-Authenticate', 'Basic realm="VANUE site admin"');
   res.status(401).send('Authentication required');
 }
 app.get('/admin', requireSiteAdmin, (req, res) => {
@@ -971,7 +971,7 @@ app.get('/e/:slug/event.ics', async (req, res) => {
     const start = new Date(Date.UTC(+ev.date.slice(0, 4), +ev.date.slice(5, 7) - 1, +ev.date.slice(8, 10), hh, mm));
     const end = new Date(start.getTime() + 5 * 3600e3);
     const f = (d) => d.toISOString().replace(/[-:]/g, '').slice(0, 15); // local wall time, tagged with TZID
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//magiim//he', 'CALSCALE:GREGORIAN', ...ICS_TZ, 'BEGIN:VEVENT',
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VANUE//he', 'CALSCALE:GREGORIAN', ...ICS_TZ, 'BEGIN:VEVENT',
       `UID:${req.params.slug}@magiim`, 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z',
       'DTSTART;TZID=Asia/Jerusalem:' + f(start), 'DTEND;TZID=Asia/Jerusalem:' + f(end),
       'SUMMARY:' + icsEsc(ev.hosts ? `האירוע של ${ev.hosts}` : 'אירוע'), 'LOCATION:' + icsEsc([ev.venue, ev.address].filter(Boolean).join(', ')),
@@ -1034,7 +1034,7 @@ function startKeepAwake() {
 
 initDb()
   .then(() => {
-    app.listen(PORT, () => console.log(`magiim server listening on ${PORT}`));
+    app.listen(PORT, () => console.log(`VANUE server listening on ${PORT}`));
     startKeepAwake();
   })
   .catch((err) => {
