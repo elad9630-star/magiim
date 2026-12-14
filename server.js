@@ -1375,12 +1375,12 @@ function startKeepAwake() {
   }, 12 * 60 * 60 * 1000).unref();
 }
 
-// Guest lists are deleted 30 days after the event date (terms and privacy policy say so).
-// Only events dated from PURGE_FROM on: an event that was already over 30 days past when this
+// Guest lists are deleted 15 days after the event date (terms and privacy policy say so).
+// Only events dated from PURGE_FROM on: an event that was already over 15 days past when this
 // started is never touched automatically (his call, nothing deleted on the first run).
 const PURGE_FROM = '2026-11-15';
 async function purgeOldGuests() {
-  const cutoff = new Date(Date.now() - 30 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+  const cutoff = new Date(Date.now() - 15 * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
   try {
     const { rows } = await pool.query(
       `SELECT slug FROM event_state WHERE data->'ev'->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$'
@@ -1392,7 +1392,7 @@ async function purgeOldGuests() {
         `UPDATE event_state SET data = data || jsonb_build_object('guests', '[]'::jsonb, 'seatOf', '{}'::jsonb, 'guestsPurgedAt', to_jsonb(now()::text)), updated_at = now() WHERE slug = $1`,
         [r.slug]
       );
-      console.log('guest list deleted 30 days after the event:', r.slug);
+      console.log('guest list deleted 15 days after the event:', r.slug);
     }
   } catch (err) { console.warn('guest purge failed:', err.message); }
 }
