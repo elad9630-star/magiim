@@ -1055,6 +1055,58 @@ app.get('/api/photos/:slug/:id', async (req, res) => {
     res.status(500).end();
   }
 });
+// --- Download all photos of an event as one ZIP file, saved on the downloader's own device ---
+// Streamed one photo at a time (photos are stored uncompressed, JPEG is already compressed), so memory
+// stays small. Read only: nothing is deleted. The owner downloads from the gallery, the site admin from /admin.
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(buf) { let c = 0xffffffff; for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function dosTime(d) {
+  const t = new Date(d || Date.now()); const y = Math.max(1980, t.getFullYear());
+  return { time: (t.getHours() << 11) | (t.getMinutes() << 5) | (t.getSeconds() >> 1), date: ((y - 1980) << 9) | ((t.getMonth() + 1) << 5) | t.getDate() };
+}
+const PHOTO_EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+async function sendPhotosZip(req, res, slug) {
+  const ids = (await pool.query('SELECT id FROM event_photos WHERE slug = $1 ORDER BY id', [slug])).rows.map((r) => r.id);
+  if (!ids.length) return res.status(404).json({ error: 'no_photos' });
+  const fname = 'vanue-photos-' + slug.replace(/[^\w-]/g, '').slice(0, 60) + '.zip';
+  res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${fname}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  let aborted = false; req.on('close', () => { aborted = true; });
+  const write = (b) => new Promise((ok) => { if (res.write(b)) ok(); else res.once('drain', ok); });
+  const central = []; let offset = 0; let n = 0;
+  for (const id of ids) {
+    if (aborted) return;
+    const r = (await pool.query('SELECT mime, bytes, created_at FROM event_photos WHERE slug = $1 AND id = $2', [slug, id])).rows[0];
+    if (!r) continue;
+    n++;
+    const name = Buffer.from(`photo-${String(n).padStart(3, '0')}.${PHOTO_EXT[r.mime] || 'jpg'}`);
+    const data = r.bytes; const crc = crc32(data); const { time, date } = dosTime(r.created_at);
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0, 6); lh.writeUInt16LE(0, 8);
+    lh.writeUInt16LE(time, 10); lh.writeUInt16LE(date, 12); lh.writeUInt32LE(crc, 14);
+    lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(name.length, 26); lh.writeUInt16LE(0, 28);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0, 8); ch.writeUInt16LE(0, 10);
+    ch.writeUInt16LE(time, 12); ch.writeUInt16LE(date, 14); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20);
+    ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(offset, 42);
+    central.push(Buffer.concat([ch, name]));
+    await write(Buffer.concat([lh, name])); await write(data);
+    offset += 30 + name.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length, 8); end.writeUInt16LE(central.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  await write(cd); res.end(end);
+}
+app.get('/api/event/:slug/photos.zip', async (req, res) => {
+  if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
+  try { await sendPhotosZip(req, res, req.params.slug); }
+  catch (err) { console.error('photos zip error', err.message); if (!res.headersSent) res.status(500).json({ error: 'server_error' }); else res.destroy(); }
+});
+app.get('/api/admin/events/:slug/photos.zip', requireSiteAdmin, async (req, res) => {
+  try { await sendPhotosZip(req, res, req.params.slug); }
+  catch (err) { console.error('admin photos zip error', err.message); if (!res.headersSent) res.status(500).json({ error: 'server_error' }); else res.destroy(); }
+});
 app.delete('/api/photos/:slug/:id', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'not_found' });

@@ -149,7 +149,7 @@ async function load(){
         <td><span class="stat yes">${esc(e.rsvpYes)}</span></td>
         <td><span class="stat no">${esc(e.rsvpNo)}</span></td>
         <td><span class="stat pend">${esc(e.rsvpPending)}</span></td>
-        <td>${esc(e.photoCount)}</td>
+        <td>${esc(e.photoCount)}${e.photoCount>0?`<br><a href="/api/admin/events/${esc(encodeURIComponent(e.slug))}/photos.zip" download style="font-size:13px">הורדת כל התמונות</a>`:''}</td>
         <td>${e.createdAt?esc(new Date(e.createdAt).toLocaleDateString('he-IL')):'—'}</td>
       </tr>`).join('')}</tbody></table>`;
   }catch(err){out.textContent='שגיאת רשת'}

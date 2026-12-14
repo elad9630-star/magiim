@@ -58,6 +58,15 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0;line-height:1.1}
 .btn.ghost{background:transparent;color:var(--ink)}
 .btn.green{background:var(--green);border-color:var(--green)}
 .btn.sm{padding:7px 14px;font-size:15px}
+.galzip{display:flex;align-items:center;gap:14px;max-width:460px;margin:0 0 22px;padding:14px 18px;border-radius:18px;text-decoration:none;color:#f6efe2;background:linear-gradient(135deg,#2a2520 0%,#1c1a17 100%);border:1px solid rgba(201,164,92,.55);box-shadow:0 1px 2px rgba(60,40,20,.08),0 16px 34px -20px rgba(28,26,23,.65);transition:transform .15s ease,box-shadow .15s ease}
+.galzip[hidden]{display:none}
+.galzip:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(60,40,20,.1),0 22px 40px -20px rgba(28,26,23,.7)}
+.galzip:focus-visible{outline:3px solid #c9a45c;outline-offset:3px}
+.galzip-ic{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#1c1a17;background:linear-gradient(135deg,#e2c88f,#c9a45c)}
+.galzip-tx{display:flex;flex-direction:column;gap:2px;line-height:1.35}
+.galzip-tx b{font-size:17px;font-weight:700;letter-spacing:.2px}
+.galzip-tx small{font-size:13px;color:rgba(246,239,226,.75)}
+.galzip.busy{opacity:.7;pointer-events:none}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
 .field label{font-size:14px;color:var(--mute);font-weight:600}
 .field input,.field select,.field textarea{background:var(--card);border:1px solid var(--line);padding:11px 13px;border-radius:2px;outline:none}
@@ -1223,6 +1232,10 @@ body.hub-ok .help-bot{display:flex}
   <div class="qrbox" id="galQR" style="background:#fff;padding:6px"></div>
   <div class="field" style="margin:0"><label for="galUp">העלאת תמונות</label><input type="file" id="galUp" accept="image/*" multiple></div>
  </div>
+ <a id="galZip" class="galzip" hidden download>
+  <span class="galzip-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span>
+  <span class="galzip-tx"><b id="galZipT">הורדת כל התמונות</b><small>קובץ ZIP אחד שנשמר אצלכם בטלפון או במחשב</small></span>
+ </a>
  <div class="galgrid" id="galGrid"></div>
 </div></section>
 
@@ -4391,6 +4404,9 @@ let photos=[];
 function renderGallery(){
  drawQR('#galQR',galleryURL());
  const own=!GUEST_MODE&&SLUG!=='demo',list=photos.filter(p=>isImgData(p)||isPhotoUrl(p));
+ const zn=list.filter(isPhotoUrl).length,z=$('#galZip');
+ if(z){z.hidden=!(own&&IS_OWNER&&zn>0);z.href='/api/event/'+encodeURIComponent(SLUG)+'/photos.zip';$('#galZipT').textContent=zn===1?'הורדת התמונה':'הורדת כל '+zn+' התמונות';
+  z.onclick=()=>{z.classList.add('busy');toast('ההורדה מתחילה. עם הרבה תמונות זה יכול לקחת כמה רגעים');setTimeout(()=>z.classList.remove('busy'),4000)}}
  $('#galGrid').innerHTML=list.length?list.map((p,i)=>`<div class="galitem"><img src="${esc(p)}" alt="תמונה ${i+1} מהאירוע" loading="lazy">${own&&isPhotoUrl(p)?`<button class="btn ghost sm galdel" data-u="${esc(p)}" aria-label="מחיקת תמונה ${i+1}">מחיקה</button>`:''}</div>`).join(''):'<p class="side">עדיין אין תמונות. היו הראשונים להעלות</p>';
  $$('#galGrid .galdel').forEach(b=>b.onclick=async()=>{if(!confirm('למחוק את התמונה מהגלריה?'))return;
   try{const r=await fetch(b.dataset.u,{method:'DELETE'});if(!r.ok)throw 0;const k=photos.indexOf(b.dataset.u);if(k>=0)photos.splice(k,1);renderGallery();toast('התמונה נמחקה')}catch(e){toast('המחיקה נכשלה, נסו שוב')}});
