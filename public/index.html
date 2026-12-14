@@ -1164,7 +1164,7 @@ body.hub-ok .help-bot{display:flex}
 <!-- ============ SEATING ============ -->
 <section class="view" id="v-seat"><div class="wrap">
  <div class="pagehead"><div><div class="eyebrow">סידורי הושבה חכמים</div><h1>מי יושב איפה</h1><p id="seatStats"></p></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn green" onclick="if(!Object.keys(seatOf).length||confirm('הסידור האוטומטי יחליף את ההושבה הנוכחית. להמשיך?'))autoSeat()">סידור אוטומטי</button><button class="btn ghost sm" onclick="exportSeat()">ייצוא לאולם</button><button class="btn ghost sm" onclick="toast('ביום האירוע כל מוזמן יקבל בווטסאפ את מספר השולחן שלו')">שליחת מספרי שולחן</button></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn green" onclick="if(!Object.keys(seatOf).length||confirm('הסידור האוטומטי יחליף את ההושבה הנוכחית. להמשיך?'))autoSeat()">סידור אוטומטי</button><button class="btn ghost sm" onclick="exportSeat()">ייצוא לאולם</button></div></div>
  <div class="seatctl" id="hallMix">
   <div class="field"><label>שולחנות אבירים (22)</label><input type="number" id="qKnights" value="3" min="0"></div>
   <div class="field"><label>שולחנות עגולים (12)</label><input type="number" id="qRound" value="5" min="0"></div>
