@@ -412,6 +412,8 @@ app.get('/sitemap.xml', (req, res) => {
 });
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
 app.get('/admin.html', (req, res) => res.redirect('/admin'));
+// The page template holds placeholders that only renderIndex fills, so never serve it raw.
+app.get('/index.html', (req, res) => res.redirect(301, '/'));
 // The admin page is served only behind the admin login, also for encoded paths like /%61dmin.html.
 app.use((req, res, next) => {
   let p = req.path; try { p = decodeURIComponent(p); } catch (e) {}
