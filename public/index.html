@@ -834,7 +834,7 @@ body.hub-ok .help-bot{display:flex}
 </head>
 <body>
 
-<a class="skip" href="#mainContent">דילוג לתוכן</a>
+<a class="skip" href="#mainContent" onclick="event.preventDefault();var m=document.getElementById('mainContent');if(m){m.focus();m.scrollIntoView()}">דילוג לתוכן</a>
 <div id="bootMsg" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:999;background:var(--paper,#fbf8f2);align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:24px;font-size:18px"><div class="bootspin" aria-hidden="true"></div><p id="bootTxt">טוענים את האירוע…</p><button id="bootRetry" class="btn ghost sm" style="display:none" onclick="location.reload()">לנסות שוב</button><a href="/login" style="font-size:14px;color:inherit;text-decoration:underline">בעלי האירוע? התחברות</a></div>
 <script>if(/^\/e\//.test(location.pathname))document.getElementById('bootMsg').style.display='flex'</script>
 <button class="hub-fab" type="button" aria-haspopup="dialog" aria-controls="hub" aria-expanded="false" onclick="hubOpen()"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>כל האפשרויות</span></button>
@@ -855,6 +855,7 @@ body.hub-ok .help-bot{display:flex}
 <nav class="qnav" aria-label="מעבר מהיר"><button type="button" data-q="dash">ניהול האירוע</button><button type="button" data-q="seat">הושבה</button><button type="button" data-q="guest">אישורי הגעה</button><button type="button" class="qmore" onclick="hubOpen()" aria-label="כל האפשרויות" aria-haspopup="dialog" aria-controls="hub"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></nav>
 
 <!-- ============ LANDING ============ -->
+<main id="mainContent" tabindex="-1">
 <section class="view on" id="v-landing">
  <div class="L-hero">
   <header class="L-top wrap"><nav aria-label="ניווט בדף"><a href="#how">איך זה עובד</a><a href="#designs">עיצובים</a><a href="#price">מחיר</a><a href="#faq">שאלות</a></nav>
@@ -906,7 +907,7 @@ body.hub-ok .help-bot{display:flex}
 
  <section class="L-wa" id="L-wa" hidden><div class="wrap L-wain">
   <div class="rv"><div class="L-kicker">ככה זה מרגיש מהצד של האורח</div><h2>השאירו מספר.<br><em class="L-em">והפרטים יגיעו בווטסאפ.</em></h2>
-   <form class="leadform" id="leadForm"><input id="lName" placeholder="השם שלך" required><input id="lPhone" placeholder="מספר נייד" inputmode="tel" required><button class="L-btn" type="submit">שלחו לי</button></form>
+   <form class="leadform" id="leadForm"><input id="lName" aria-label="השם שלך" placeholder="השם שלך" required><input id="lPhone" aria-label="מספר נייד" placeholder="מספר נייד" inputmode="tel" required><button class="L-btn" type="submit">שלחו לי</button></form>
    <div class="fine">בלי שיחות מכירה. הודעה אחת עם המחיר והקישור.</div></div>
   <div class="phone"><div class="screen"><div class="wa-head"><div class="wa-av">V</div><div>VANUE · אישורי הגעה<small>חשבון עסקי</small></div></div><div class="wa-body" id="waBody"></div></div></div>
  </div></section>
@@ -961,6 +962,7 @@ body.hub-ok .help-bot{display:flex}
  <p>אנחנו רוצים שכל אחד ואחת יוכלו לאשר הגעה ולנהל אירוע בקלות. האתר נבנה בהתאם להנחיות תקן הנגישות הישראלי (ת"י 5568, המבוסס על WCAG 2.0 ברמה AA), ואנחנו ממשיכים לשפר אותו.</p>
  <p><b>מה עשינו:</b> ניווט במקלדת, כותרות ותוויות לקוראי מסך, ניגודיות צבעים ברורה, תמיכה מלאה בעברית מימין לשמאל, והתאמה לטלפונים ולטאבלטים.</p>
  <p><b>מה עוד לא מושלם:</b> עורך ההזמנה ומפת ההושבה מבוססים על גרירה בעכבר או באצבע, ולכן עלולים להיות פחות נוחים במקלדת או בקורא מסך. דף אישור ההגעה לאורחים נגיש במלואו. אם קשה לכם בחלק כלשהו, פנו אלינו ונעזור.</p>
+ <p><b>הסדרי נגישות בשירות:</b> אין צורך להגיע פיזית לשום מקום. את כל השירות אפשר לקבל אונליין, ואפשר לדבר איתנו גם בטלפון, בווטסאפ או במייל. אם נוח לכם יותר, נמלא איתכם את פרטי האירוע ורשימת המוזמנים בשיחה.</p>
  <p><b>פניות בנושא נגישות:</b> נתקלתם בבעיה? נשמח לשמוע ולטפל בהקדם<span data-si="a11yname" hidden>. רכז/ת הנגישות: <span data-si-val></span></span><span data-si="a11yphone" hidden>, טלפון: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="a11yemail" hidden>, מייל: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="email" hidden>. מייל לפניות: <a data-si-val style="color:inherit;text-decoration:underline"></a></span>. נשיב תוך 14 ימי עבודה.</p>
  <p style="color:var(--mute);font-size:14px">ההצהרה עודכנה לאחרונה: דצמבר 2026. האתר נבדק לאחרונה בדצמבר 2026.</p>
  </div>
@@ -1003,10 +1005,10 @@ body.hub-ok .help-bot{display:flex}
  <div id="signupForm" hidden>
  <div class="pagehead"><div><div class="eyebrow">פתיחת אירוע חדש</div><h1>יוצרים חשבון</h1></div></div>
  <div id="signupErr" role="alert" style="color:var(--no);display:none;margin-bottom:10px"></div>
- <label>שם מלא</label><input id="suName" placeholder="השם המלא">
- <label>טלפון (ישמש להתחברות)</label><input id="suPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
- <label>שם האירוע (לדוגמה: נועה ואיתי)</label><input id="suEvent" placeholder="שם האירוע שלך">
- <label>סיסמה</label><input id="suPass" type="password" placeholder="לפחות 8 תווים">
+ <label for="suName">שם מלא</label><input id="suName" placeholder="השם המלא">
+ <label for="suPhone">טלפון (ישמש להתחברות)</label><input id="suPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
+ <label for="suEvent">שם האירוע (לדוגמה: נועה ואיתי)</label><input id="suEvent" placeholder="שם האירוע שלך">
+ <label for="suPass">סיסמה</label><input id="suPass" type="password" placeholder="לפחות 8 תווים">
  <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer;margin-top:12px"><input type="checkbox" id="suTerms" style="margin-top:3px;width:auto"><span>קראתי ואני מסכים/ה ל<a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit;text-decoration:underline">תנאי השימוש</a> ול<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
  <button class="send" id="suBtn" style="margin-top:14px">פתיחת האירוע שלי</button>
  <p style="margin-top:14px;font-size:14px">כבר יש לכם אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
@@ -1016,8 +1018,8 @@ body.hub-ok .help-bot{display:flex}
 <section class="view" id="v-login"><div class="wrap" style="max-width:420px">
  <div class="pagehead"><div><div class="eyebrow">כניסת בעלי אירוע</div><h1>התחברות</h1></div></div>
  <div id="loginErr" role="alert" style="color:var(--no);display:none;margin-bottom:10px"></div>
- <label>טלפון</label><input id="liPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
- <label>סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
+ <label for="liPhone">טלפון</label><input id="liPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
+ <label for="liPass">סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
  <button class="send" id="liBtn" style="margin-top:14px">התחברות</button>
  <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? פנו אלינו ונשלח לכם קישור אישי לבחירת סיסמה חדשה<span data-si="email" hidden>: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> · <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
  <p style="margin-top:14px;font-size:14px">עדיין אין לכם אירוע? <a href="#" onclick="event.preventDefault();go('signup')">דברו איתנו</a></p>
@@ -1050,11 +1052,11 @@ body.hub-ok .help-bot{display:flex}
    </div>
    <div class="panel" data-p="1">
     <h2>פרטי האירוע</h2><p class="sub">מה שיופיע בהזמנה.</p>
-    <div class="field"><label>שורת פתיחה</label><textarea id="f-pre" rows="2"></textarea></div>
-    <div class="field"><label>שמות בעלי השמחה</label><input id="f-hosts"></div>
+    <div class="field"><label for="f-pre">שורת פתיחה</label><textarea id="f-pre" rows="2"></textarea></div>
+    <div class="field"><label for="f-hosts">שמות בעלי השמחה</label><input id="f-hosts"></div>
     <div class="row2">
-     <div class="field"><label>כיתוב סוג האירוע</label><input id="f-typeLabel"></div>
-     <div class="field"><label>כיתוב לפני השעה</label><input id="f-timeLabel" placeholder="קבלת פנים"></div>
+     <div class="field"><label for="f-typeLabel">כיתוב סוג האירוע</label><input id="f-typeLabel"></div>
+     <div class="field"><label for="f-timeLabel">כיתוב לפני השעה</label><input id="f-timeLabel" placeholder="קבלת פנים"></div>
     </div>
     <div class="label2">הורי הכלה והחתן <small>(לא חובה)</small></div>
     <div class="row2 parents-f">
@@ -1066,17 +1068,17 @@ body.hub-ok .help-bot{display:flex}
      <div id="tstyles"></div>
     </div>
     <div class="row2">
-     <div class="field"><label>תאריך</label><input type="date" id="f-date"></div>
-     <div class="field"><label>שעת קבלת פנים</label><input type="time" id="f-time"></div>
+     <div class="field"><label for="f-date">תאריך</label><input type="date" id="f-date"></div>
+     <div class="field"><label for="f-time">שעת קבלת פנים</label><input type="time" id="f-time"></div>
     </div>
-    <div class="row2" id="chuppahRow"><div class="field"><label>שעת חופה וקידושים <small>(לא חובה)</small></label><input type="time" id="f-chuppah"></div><div></div></div>
+    <div class="row2" id="chuppahRow"><div class="field"><label for="f-chuppah">שעת חופה וקידושים <small>(לא חובה)</small></label><input type="time" id="f-chuppah"></div><div></div></div>
     <div class="row2">
-     <div class="field"><label>שם המקום</label><input id="f-venue"></div>
-     <div class="field"><label>כתובת (לווייז וליומן)</label><input id="f-address"></div>
+     <div class="field"><label for="f-venue">שם המקום</label><input id="f-venue"></div>
+     <div class="field"><label for="f-address">כתובת (לווייז וליומן)</label><input id="f-address"></div>
     </div>
     <div class="row2">
-     <div class="field"><label>הערה קטנה (לא חובה)</label><input id="f-note" placeholder="למשל: חנייה חינם במקום"></div>
-     <div class="field"><label>לאשר עד</label><input type="date" id="f-deadline"></div>
+     <div class="field"><label for="f-note">הערה קטנה (לא חובה)</label><input id="f-note" placeholder="למשל: חנייה חינם במקום"></div>
+     <div class="field"><label for="f-deadline">לאשר עד</label><input type="date" id="f-deadline"></div>
     </div>
    </div>
    <div class="panel" data-p="2">
@@ -1090,7 +1092,7 @@ body.hub-ok .help-bot{display:flex}
    </div>
    <div class="panel" data-p="3">
     <h2>מוזמנים ואפשרויות</h2><p class="sub">הדביקו רשימה מהאקסל או מאנשי הקשר: שורה לכל מוזמן, בפורמט שם, טלפון, קבוצה (הקבוצה לא חובה, למשל: משפחת הכלה). כל מוזמן ימלא בעצמו כמה אנשים מגיעים.</p>
-    <div class="field"><label>רשימת מוזמנים</label><textarea id="f-guests" rows="7" placeholder="דודה רחל, 0521234567, משפחת הכלה"></textarea></div>
+    <div class="field"><label for="f-guests">רשימת מוזמנים</label><textarea id="f-guests" rows="7" placeholder="דודה רחל, 0521234567, משפחת הכלה"></textarea></div>
     <div class="toggle"><div><b>כפתור הוספה ליומן</b><p>גוגל, אפל ואאוטלוק</p></div><button class="sw" data-k="calendar"></button></div>
     <div class="toggle"><div><b>ניווט בווייז</b><p>לפי הכתובת שהזנתם</p></div><button class="sw" data-k="waze"></button></div>
     <div class="toggle"><div><b>בחירת סוג מנה</b><p>רגילה, צמחונית, טבעונית, ללא גלוטן, ילדים או בקשה מיוחדת</p></div><button class="sw" data-k="meals"></button></div>
@@ -1106,7 +1108,7 @@ body.hub-ok .help-bot{display:flex}
        <button class="chip" data-v="custom">תמונה משלי</button>
       </div>
       <input type="file" id="upWa" accept="image/*" hidden>
-      <div class="field"><label>טקסט ההודעה שנשלח בשמכם בווטסאפ ({שם} יוחלף בשם המוזמן)</label><textarea id="f-waText" rows="6"></textarea></div>
+      <div class="field"><label for="f-waText">טקסט ההודעה שנשלח בשמכם בווטסאפ ({שם} יוחלף בשם המוזמן)</label><textarea id="f-waText" rows="6"></textarea></div>
       <p class="fine" style="margin-top:0">הקישור האישי של כל מוזמן מתווסף אוטומטית בסוף ההודעה.</p>
      </div>
      <div class="phone mini"><div class="screen">
@@ -1130,7 +1132,7 @@ body.hub-ok .help-bot{display:flex}
 <!-- ============ GUEST ============ -->
 <section class="view" id="v-guest">
  <div class="guestpage">
-  <div class="viewas">צפייה בתור: <select id="asGuest"></select></div>
+  <div class="viewas">צפייה בתור: <select id="asGuest" aria-label="צפייה בתור"></select></div>
   <div id="guestInv"></div>
   <div id="rsvpCard"></div>
  </div>
@@ -1158,7 +1160,7 @@ body.hub-ok .help-bot{display:flex}
   </div>
   <div class="aside">
    <div class="box"><p>עד האירוע</p><div class="countdown" id="cd"></div><p id="cdDate"></p></div>
-   <div class="box"><h3>מנות לקייטרינג</h3><div id="mealBox"></div><p id="mealNotes" style="margin:8px 0 12px"></p><button class="btn ghost sm" onclick="exportMeals()">הורדת רשימת מנות</button></div>
+   <div class="box"><h2 style="font-size:1.17em">מנות לקייטרינג</h2><div id="mealBox"></div><p id="mealNotes" style="margin:8px 0 12px"></p><button class="btn ghost sm" onclick="exportMeals()">הורדת רשימת מנות</button></div>
    <div class="box"><h3>שליחת ההזמנות בווטסאפ</h3><p id="inviteTxt" style="margin-bottom:8px"></p><p id="pendTxt" class="side"></p></div>
    <div hidden><p id="callsTxt"></p><p id="stdTxt"></p><button id="stdBtn"></button><p id="thanksTxt"></p><button id="thanksBtn"></button></div>
    <div class="box"><h3>גלריית תמונות</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע לאלבום אחד.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button></div>
@@ -1188,21 +1190,21 @@ body.hub-ok .help-bot{display:flex}
  <div class="pagehead"><div><div class="eyebrow">סידורי הושבה חכמים</div><h1>מי יושב איפה</h1><p id="seatStats"></p></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn green" onclick="if(!Object.keys(seatOf).length||confirm('הסידור האוטומטי יחליף את ההושבה הנוכחית. להמשיך?'))autoSeat()">סידור אוטומטי</button><button class="btn ghost sm" onclick="exportSeat()">ייצוא לאולם</button></div></div>
  <div class="seatctl" id="hallMix">
-  <div class="field"><label>שולחנות אבירים (22)</label><input type="number" id="qKnights" value="3" min="0"></div>
-  <div class="field"><label>שולחנות עגולים (12)</label><input type="number" id="qRound" value="5" min="0"></div>
-  <div class="field"><label>שולחנות קטנים (10)</label><input type="number" id="qRect" value="4" min="0"></div>
-  <div class="field"><label>אימפריאל - ראש שולחן (16)</label><input type="number" id="qImperial" value="0" min="0"></div>
+  <div class="field"><label for="qKnights">שולחנות אבירים (22)</label><input type="number" id="qKnights" value="3" min="0"></div>
+  <div class="field"><label for="qRound">שולחנות עגולים (12)</label><input type="number" id="qRound" value="5" min="0"></div>
+  <div class="field"><label for="qRect">שולחנות קטנים (10)</label><input type="number" id="qRect" value="4" min="0"></div>
+  <div class="field"><label for="qImperial">אימפריאל - ראש שולחן (16)</label><input type="number" id="qImperial" value="0" min="0"></div>
   <button class="btn green" id="buildHall">בניית האולם</button>
   <span class="side">בונים בבת אחת תמהיל של שולחנות בגדלים שונים, בדיוק כמו באולם האמיתי.</span>
  </div>
  <div class="seatctl">
-  <div class="field"><label>צורת שולחן ל"+שולחן" בודד</label><select id="tShape"><option value="round">עגול רגיל (12)</option><option value="knights">שולחן אבירים (22)</option><option value="rect">מלבני (10)</option><option value="imperial">אימפריאל - ראש שולחן (16)</option></select></div>
-  <div class="field"><label>מקומות לשולחן</label><input type="number" id="tC" value="12" min="2"></div>
+  <div class="field"><label for="tShape">צורת שולחן ל"+שולחן" בודד</label><select id="tShape"><option value="round">עגול רגיל (12)</option><option value="knights">שולחן אבירים (22)</option><option value="rect">מלבני (10)</option><option value="imperial">אימפריאל - ראש שולחן (16)</option></select></div>
+  <div class="field"><label for="tC">מקומות לשולחן</label><input type="number" id="tC" value="12" min="2"></div>
   <button class="btn ghost sm" id="tAdd">+ שולחן בודד</button>
   <span class="side">הסידור האוטומטי מושיב כל קבוצה יחד, ומשלים מקומות פנויים לפי צד. אפשר לגרור אורח לשולחן אחר.</span>
  </div>
  <div class="seatctl">
-  <div class="field"><label>תרשים האולם</label><input type="file" id="hallImgIn" accept="image/*"></div>
+  <div class="field"><label for="hallImgIn">תרשים האולם</label><input type="file" id="hallImgIn" accept="image/*"></div>
   <span class="side">מעלים תמונה/הדמיה של האולם, וגוררים את השולחנות למיקום האמיתי שלהם.</span>
   <button class="btn ghost sm" id="hallImgClear">הסרת התרשים</button>
  </div>
@@ -1238,7 +1240,7 @@ body.hub-ok .help-bot{display:flex}
 <!-- ============ CHECK-IN ============ -->
 <section class="view" id="v-checkin"><div class="wrap">
  <div class="pagehead"><div><div class="eyebrow">צ׳ק-אין בכניסה</div><h1>מי כבר הגיע</h1><p id="ciStats"></p></div>
-  <div class="field" style="margin:0"><input class="search" id="ciQ" placeholder="חיפוש שם מהיר"></div></div>
+  <div class="field" style="margin:0"><input class="search" id="ciQ" aria-label="חיפוש שם מהיר" placeholder="חיפוש שם מהיר"></div></div>
  <div class="demo-note demo-only">בגרסה האמיתית העמדה בכניסה סורקת את ה-QR האישי מהזמנת כל אורח ומסמנת אותו כאן אוטומטית.</div>
  <div id="ciList" style="margin-top:16px"></div>
 </div></section>
@@ -1249,7 +1251,7 @@ body.hub-ok .help-bot{display:flex}
  <div class="demo-note">כל הספקים, המחירים והדירוגים בעמוד הזה הם נתוני דוגמה בלבד.</div>
  <div class="dchips" id="vcats"></div>
  <div class="vfilters">
-  <select id="vReg"><option value="">כל האזורים</option></select>
+  <select id="vReg" aria-label="אזור"><option value="">כל האזורים</option></select>
   <label class="side">עד <b id="vMaxT"></b> <input type="range" id="vMax"></label>
   <select id="vSort"><option value="price">מהזול ליקר</option><option value="rating">הכי מדורגים</option></select>
   <button class="btn sm" id="vQuoteSel" style="margin-right:auto">הצעת מחיר מהמסומנים</button>
@@ -1261,11 +1263,12 @@ body.hub-ok .help-bot{display:flex}
   <div class="vplans" id="vplans"></div>
  </section>
 </div></section>
+</main>
 
 <div class="modal" id="qModal"><div class="in">
  <h2>בקשת הצעת מחיר</h2><p id="qTo" style="color:var(--mute);margin:0 0 16px"></p>
- <div class="row2"><div class="field"><label>תאריך האירוע</label><input type="date" id="qDate" value="2027-06-17"></div><div class="field"><label>כמות אורחים</label><input type="number" id="qGuests" value="300"></div></div>
- <div class="row2"><div class="field"><label>תקציב משוער</label><input id="qBudget" placeholder="₪"></div><div class="field"><label>טלפון לחזרה</label><input id="qPhone" placeholder="050-0000000"></div></div>
+ <div class="row2"><div class="field"><label for="qDate">תאריך האירוע</label><input type="date" id="qDate" value="2027-06-17"></div><div class="field"><label for="qGuests">כמות אורחים</label><input type="number" id="qGuests" value="300"></div></div>
+ <div class="row2"><div class="field"><label for="qBudget">תקציב משוער</label><input id="qBudget" placeholder="₪"></div><div class="field"><label for="qPhone">טלפון לחזרה</label><input id="qPhone" placeholder="050-0000000"></div></div>
  <div style="display:flex;justify-content:space-between"><button class="btn ghost" onclick="$('#qModal').classList.remove('on')">ביטול</button><button class="btn green" onclick="sendQuote()">שליחה</button></div>
 </div></div>
 
@@ -4155,7 +4158,7 @@ function renderRows(){const q=$('#q').value.trim();
  const rows=guests.filter(g=>(filter==='all'||g.status===filter)&&(!q||String(g.name||'').includes(q)||String(g.phone||'').includes(q))&&(!gq||(gq==='__none'?!(g.group||'').trim():(g.group||'').trim()===gq)));
  $('#tbody').innerHTML=rows.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td class="hide-m">${esc(g.phone)}</td><td class="hide-m side">${esc(g.group||'')}</td>
   <td class="num">${g.status==='yes'?g.count:'–'}</td><td class="hide-m side">${mealSum(g)}</td>
-  <td><select class="st ${g.status}" data-id="${g.id}">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===g.status?'selected':''}>${l}</option>`).join('')}</select></td>
+  <td><select class="st ${g.status}" data-id="${g.id}" aria-label="סטטוס ${esc(g.name)}">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===g.status?'selected':''}>${l}</option>`).join('')}</select></td>
   <td class="hide-m side">${g.reminded?g.reminded+' נשלחו':'–'}</td>
   <td><button class="gact" data-ed="${g.id}" aria-label="עריכת ${esc(g.name)}" title="עריכה">✎</button><button class="gact" data-dl="${g.id}" aria-label="מחיקת ${esc(g.name)}" title="מחיקה">✕</button></td></tr>`).join('')||`<tr><td colspan="9" style="text-align:center;color:var(--mute);padding:30px">${guests.length?'אין תוצאות':'הרשימה עוד ריקה. מוסיפים את המוזמן הראשון בכפתור "+ מוזמן"'}</td></tr>`;
  $$('#tbody .st').forEach(s=>s.onchange=()=>{const g=guests.find(x=>x.id===+s.dataset.id);g.status=s.value;g.count=s.value==='yes'?(g.count||1):0;
@@ -4367,12 +4370,12 @@ function budgetKpisHTML(){const tot=budget.reduce((s,b)=>s+(+b.cost||0),0),pd=bu
 function renderBudget(){
  $('#bkpis').innerHTML=budgetKpisHTML();
  $('#bbody').innerHTML=budget.map(b=>`<tr data-row="${+b.id||0}">
-   <td><input data-b="${+b.id||0}" data-f="n" value="${esc(b.n)}" placeholder="שם הספק" style="width:100%;border:0;background:transparent;font:inherit"></td>
-   <td><input data-b="${+b.id||0}" data-f="cat" value="${esc(b.cat)}" placeholder="קטגוריה" style="width:100%;border:0;background:transparent;font:inherit"></td>
-   <td><input type="number" data-b="${+b.id||0}" data-f="cost" value="${+b.cost||0}" style="width:90px;border:0;background:transparent;font:inherit"></td>
-   <td><input type="number" data-b="${+b.id||0}" data-f="paid" value="${+b.paid||0}" style="width:90px;border:0;background:transparent;font:inherit"></td>
+   <td><input data-b="${+b.id||0}" data-f="n" aria-label="שם הספק" value="${esc(b.n)}" placeholder="שם הספק" style="width:100%;border:0;background:transparent;font:inherit"></td>
+   <td><input data-b="${+b.id||0}" data-f="cat" aria-label="קטגוריה" value="${esc(b.cat)}" placeholder="קטגוריה" style="width:100%;border:0;background:transparent;font:inherit"></td>
+   <td><input type="number" data-b="${+b.id||0}" data-f="cost" aria-label="עלות" value="${+b.cost||0}" style="width:90px;border:0;background:transparent;font:inherit"></td>
+   <td><input type="number" data-b="${+b.id||0}" data-f="paid" aria-label="שולם" value="${+b.paid||0}" style="width:90px;border:0;background:transparent;font:inherit"></td>
    <td class="hide-m remcell">₪${((+b.cost||0)-(+b.paid||0)).toLocaleString()}</td>
-   <td class="hide-m"><input data-b="${+b.id||0}" data-f="note" value="${esc(b.note)}" placeholder="הערה" style="width:100%;border:0;background:transparent;font:inherit"></td>
+   <td class="hide-m"><input data-b="${+b.id||0}" data-f="note" aria-label="הערה" value="${esc(b.note)}" placeholder="הערה" style="width:100%;border:0;background:transparent;font:inherit"></td>
    <td><button class="btn ghost sm" onclick="delBudgetRow(${+b.id||0})">מחיקה</button></td></tr>`).join('')||'<tr><td colspan="7" class="side">עוד לא נוספו ספקים לתקציב</td></tr>';
  $$('#bbody [data-b]').forEach(i=>i.oninput=()=>{const row=budget.find(b=>b.id===+i.dataset.b);row[i.dataset.f]=i.dataset.f==='cost'||i.dataset.f==='paid'?+i.value:i.value;
   if(i.dataset.f==='cost'||i.dataset.f==='paid'){
