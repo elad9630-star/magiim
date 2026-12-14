@@ -702,6 +702,7 @@ app.put('/api/state/:slug', async (req, res) => {
       for (const k of Object.keys(merged.ev)) {
         if (typeof merged.ev[k] === 'string' && !/Img$/.test(k)) merged.ev[k] = merged.ev[k].slice(0, 2000);
       }
+      delete merged.ev.ogImg; delete merged.ev.ogKey; // old browser-drawn previews; the server draws them now
       cleanLayout(merged.ev);
     }
     const up = await client.query(
@@ -991,16 +992,33 @@ app.get('/e/:slug/event.ics', async (req, res) => {
     res.status(500).send('error');
   }
 });
+// Link preview picture: the owner's own uploaded picture if they chose one, otherwise
+// this event's invitation drawn on the server (cached until the invitation changes).
+const { renderOg } = require('./og-render');
+const OG_FIELDS = ['design', 'font', 'type', 'typeLabel', 'pre', 'hosts', 'parents', 'date', 'time', 'timeLabel', 'venue', 'address', 'hide'];
+const ogVersion = (ev) => crypto.createHash('sha1').update(JSON.stringify(OG_FIELDS.map((k) => ev[k] == null ? null : ev[k]))).digest('hex').slice(0, 10);
+const ogCache = new Map();
 app.get('/e/:slug/og.jpg', async (req, res) => {
   try {
-    const { rows } = await pool.query("SELECT data->'ev'->>'waImg' AS wa, data->'ev'->>'ogImg' AS og, data->'ev'->>'waSrc' AS src FROM event_state WHERE slug = $1", [req.params.slug]);
-    const r0 = rows[0] || {};
-    // the owner's own uploaded picture wins; otherwise the invitation picture the owner's browser drew
-    const d = (r0.src === 'custom' && decodePhoto(r0.wa)) || decodePhoto(r0.og) || decodePhoto(r0.wa);
-    if (!d) return res.redirect('/img/og.jpg');
-    res.set({ 'Content-Type': d.mime, 'Cache-Control': 'public, max-age=3600' });
-    res.send(d.bytes);
+    const { rows } = await pool.query("SELECT data->'ev' AS ev FROM event_state WHERE slug = $1", [req.params.slug]);
+    const ev = rows[0] && rows[0].ev;
+    if (!ev) return res.redirect('/img/og.jpg');
+    const own = ev.waSrc === 'custom' && decodePhoto(ev.waImg);
+    if (own) {
+      res.set({ 'Content-Type': own.mime, 'Cache-Control': 'public, max-age=3600' });
+      return res.send(own.bytes);
+    }
+    const key = req.params.slug + ':' + ogVersion(ev);
+    let buf = ogCache.get(key);
+    if (!buf) {
+      buf = renderOg(ev);
+      ogCache.set(key, buf);
+      if (ogCache.size > 200) ogCache.delete(ogCache.keys().next().value);
+    }
+    res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' });
+    res.send(buf);
   } catch (err) {
+    console.error('og image', err.message);
     res.redirect('/img/og.jpg');
   }
 });
@@ -1009,7 +1027,7 @@ app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
   try {
     const { rows } = await pool.query("SELECT data->'ev' AS ev FROM event_state WHERE slug = $1", [req.params.slug]);
     const ev = rows[0] && rows[0].ev;
-    if (ev && (ev.waImg || ev.ogImg)) ogImg = `/e/${encodeURIComponent(req.params.slug)}/og.jpg?v=${encodeURIComponent(String(ev.waSrc === 'custom' && ev.waImg ? ev.waImg.length : (ev.ogKey || (ev.waImg || '').length)).slice(0, 20))}`;
+    if (ev) ogImg = `/e/${encodeURIComponent(req.params.slug)}/og.jpg?v=${ev.waSrc === 'custom' && ev.waImg ? 'c' + ev.waImg.length : ogVersion(ev)}`;
     if (ev && ev.hosts) {
       title = `הזמנה מ${ev.hosts}`;
       const parts = [];

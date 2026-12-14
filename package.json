@@ -10,8 +10,10 @@
     "node": ">=18"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "compression": "^1.8.2",
     "express": "^4.19.2",
+    "jpeg-js": "^0.4.4",
     "pg": "^8.12.0"
   }
 }

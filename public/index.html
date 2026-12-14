@@ -4001,12 +4001,15 @@ function renderGuest(){
   ${GUEST_MODE&&g.token&&g.name&&!new URLSearchParams(location.search).get('g')?`<p class="hint" style="margin-top:12px"><a href="#" id="rvNotMe" style="color:inherit;text-decoration:underline">זה לא ${esc(g.name)}? לחצו כאן</a></p>`:''}`;
  const nm=box.querySelector('#rvNotMe');if(nm)nm.onclick=e=>{e.preventDefault();try{localStorage.removeItem('magiim_tok_'+SLUG)}catch(x){}location.href=location.pathname};
  box.querySelector('#rvName').oninput=e=>draft.name=e.target.value;box.querySelector('#rvPhone').oninput=e=>draft.phone=e.target.value;box.querySelector('#rvMsg').oninput=e=>draft.msg=e.target.value;
- box.querySelector('#rvConsent').onchange=e=>{draft.consent=e.target.checked;renderGuest()};
- box.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.s;renderGuest()});
- box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const gg=guests.find(x=>x.id===asId);const cap=30;draft.count=Math.min(cap,Math.max(1,draft.count+ +b.dataset.c));renderGuest()});
+ box.querySelector('#rvConsent').onchange=e=>{draft.consent=e.target.checked;keepSpot('#rvConsent',renderGuest)};
+ box.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.s;keepSpot('#rsvpCard .yn',renderGuest)});
+ box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const gg=guests.find(x=>x.id===asId);const cap=30;draft.count=Math.min(cap,Math.max(1,draft.count+ +b.dataset.c));keepSpot('#rsvpCard [data-c="'+b.dataset.c+'"]',renderGuest)});
  box.querySelector('#rvSend').onclick=submitRsvp;
- box.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>{draft.meals[+b.dataset.mi]=b.dataset.m;renderGuest()});const mn=box.querySelector('#rvMealNote');if(mn)mn.oninput=e=>draft.mealNote=e.target.value;
+ box.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>{draft.meals[+b.dataset.mi]=b.dataset.m;keepSpot('#rsvpCard [data-mi="'+b.dataset.mi+'"][data-m="'+b.dataset.m+'"]',renderGuest)});const mn=box.querySelector('#rvMealNote');if(mn)mn.oninput=e=>draft.mealNote=e.target.value;
 }
+/* re-render the guest form without the page jumping: the tapped control stays where the finger is */
+function keepSpot(sel,fn){const el=document.querySelector(sel),y0=el?el.getBoundingClientRect().top:null;fn();
+ const el2=document.querySelector(sel);if(y0==null||!el2)return;const d=el2.getBoundingClientRect().top-y0;if(Math.abs(d)>1)window.scrollBy({top:d,left:0,behavior:'instant'});try{el2.focus({preventScroll:true})}catch(e){}}
 async function submitRsvp(){if(!draft.consent)return;const g=guests.find(x=>x.id===asId);
  if(GUEST_MODE&&!g.token&&!(draft.name||'').trim()){toast('נא לכתוב את השם שלכם');$('#rvName')?.focus();return}
  if(GUEST_MODE){const btn=$('#rvSend');if(btn)btn.disabled=true;
@@ -4400,57 +4403,7 @@ function applySnapshot(d){
 let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null;let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
 const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
 let _saveWarnAt=0;function saveFailed(st){if(Date.now()-_saveWarnAt<60000)return;_saveWarnAt=Date.now();toast(st===401?'פג תוקף ההתחברות. התחברו מחדש כדי שהשינויים יישמרו':st===413?'האירוע גדול מדי לשמירה. נסו להקטין תמונות':'השמירה נכשלה, ננסה שוב אוטומטית')}
-/* ---------- WhatsApp link preview: draws this event's real invitation into a 1200x630 image (ev.ogImg) ---------- */
-function _hash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
-function ogKeyOf(e){const o={};for(const k of Object.keys(e)){if(/Img$/.test(k)||k==='waText'||k==='waSrc'||k==='ogKey')continue;o[k]=e[k]}return _hash(JSON.stringify(o)+'|v1')}
-function _loadImg(src){return new Promise(r=>{if(!src)return r(null);const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-function _cover(ctx,img,x,y,w,h){const s=Math.max(w/img.width,h/img.height),iw=img.width*s,ih=img.height*s;ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih)}
-async function buildOgImg(){
- const W=1200,H=630,CH=586,CW=Math.round(CH*3/5);
- const host=document.createElement('div');host.setAttribute('aria-hidden','true');
- host.style.cssText=`position:fixed;left:-20000px;top:0;width:${CW}px;pointer-events:none`;
- host.innerHTML=inviteHTML(ev);document.body.appendChild(host);
- try{
-  if(document.fonts&&document.fonts.ready)await document.fonts.ready;
-  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-  const inv=host.querySelector('.inv');if(!inv)return null;
-  const R=inv.getBoundingClientRect();if(!R.width||!R.height)return null;
-  const s=CH/R.height,cx=(W-R.width*s)/2,cy=(H-CH)/2;
-  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
-  const D=dById(ev.design),p=palOf(ev);
-  const src=D.kind==='photo'?IMG[D.img]:(D.kind==='custom'&&okImg(ev.customImg)?ev.customImg:null);
-  const photo=await _loadImg(src);
-  ctx.fillStyle=p.bg||'#f6f1e7';ctx.fillRect(0,0,W,H);
-  if(photo){ctx.save();ctx.globalAlpha=.28;_cover(ctx,photo,0,0,W,H);ctx.restore();ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(0,0,W,H)}
-  ctx.save();ctx.shadowColor='rgba(40,25,5,.35)';ctx.shadowBlur=30;ctx.shadowOffsetY=10;ctx.fillStyle=p.bg||'#fff';ctx.fillRect(cx,cy,R.width*s,CH);ctx.restore();
-  ctx.save();ctx.beginPath();ctx.rect(cx,cy,R.width*s,CH);ctx.clip();
-  if(photo)_cover(ctx,photo,cx,cy,R.width*s,CH);
-  else{const svg=inv.querySelector('.art svg');if(svg){const u='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));const si=await _loadImg(u);if(si)_cover(ctx,si,cx,cy,R.width*s,CH)}}
-  ctx.translate(cx,cy);ctx.scale(s,s);ctx.translate(-R.left,-R.top);
-  inv.querySelectorAll('*').forEach(el=>{if(el.classList.contains('art')||el.closest('.art'))return;const cs=getComputedStyle(el);
-   if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)return;
-   const bg=cs.backgroundColor;if(bg&&!/rgba\(.*,\s*0\)$/.test(bg)&&bg!=='transparent'){const b=el.getBoundingClientRect();ctx.fillStyle=bg;ctx.fillRect(b.left,b.top,b.width,b.height)}});
-  inv.querySelectorAll('*').forEach(el=>{if(el.closest('.art'))return;const cs=getComputedStyle(el);
-   if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0)return;let op=1;for(let a=el;a&&a!==inv;a=a.parentElement)op*=+getComputedStyle(a).opacity||1;
-   el.childNodes.forEach(n=>{if(n.nodeType!==3||!n.data.trim())return;
-    ctx.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;ctx.fillStyle=cs.color;ctx.globalAlpha=op;ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='alphabetic';const _mt=ctx.measureText('אA'),_a=_mt.fontBoundingBoxAscent||parseFloat(cs.fontSize)*.8,_d=_mt.fontBoundingBoxDescent||parseFloat(cs.fontSize)*.2;const _y=r=>r.top+(r.height-(_a+_d))/2+_a;
-    if('letterSpacing' in ctx)ctx.letterSpacing=cs.letterSpacing==='normal'?'0px':cs.letterSpacing;
-    const re=/\S+/g;let m;const rg=document.createRange();
-    while((m=re.exec(n.data))){rg.setStart(n,m.index);rg.setEnd(n,m.index+m[0].length);const rs=rg.getClientRects();
-     if(rs.length===1){const r=rs[0];ctx.textAlign='center';ctx.fillText(m[0],r.left+r.width/2,_y(r))}
-     else for(let i=0;i<m[0].length;i++){rg.setStart(n,m.index+i);rg.setEnd(n,m.index+i+1);const r=rg.getBoundingClientRect();if(r.width){ctx.textAlign='center';ctx.fillText(m[0][i],r.left+r.width/2,_y(r))}}}
-    ctx.globalAlpha=1})});
-  ctx.restore();
-  return cv.toDataURL('image/jpeg',.84);
- }catch(e){return null}finally{host.remove()}
-}
-if(location.hash==='#ogpreview')setTimeout(async()=>{const d=await buildOgImg();const im=document.createElement('img');im.src=d||'';im.alt='preview';im.style.cssText='position:fixed;inset:0;z-index:99999;width:100%;background:#000';document.body.appendChild(im)},3000);
-let _ogBusy=false,_ogT=null;
-function scheduleOgImg(){if(SLUG==='demo')return;clearTimeout(_ogT);_ogT=setTimeout(async()=>{
- if(!IS_OWNER||!LOADED||ev.waSrc==='custom')return;if(_ogBusy)return scheduleOgImg();const key=ogKeyOf(ev);if(ev.ogKey===key&&ev.ogImg)return;_ogBusy=true;
- try{const d=await buildOgImg();if(d&&ogKeyOf(ev)===key){ev.ogImg=d;ev.ogKey=key;saveState()}}finally{_ogBusy=false}},2500)}
 function saveState(){
- scheduleOgImg();
  if(!LOADED)return; /* never save before the real event finished loading (would push demo data) */
  if(SLUG==='demo'){try{localStorage.setItem(LS_KEY,JSON.stringify(snapshot()))}catch(e){}return}
  if(!IS_OWNER)return; /* guests save only their own answer, through submitRsvp */
@@ -4487,7 +4440,7 @@ async function loadState(){
    const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(q.toString()?'?'+q:''));
    if(r.status===404){clearDemoEvent();LOAD_FAILED=true;LOAD_404=true;return}
    if(r.status===403){let d={};try{d=await r.json()}catch(e){}clearDemoEvent();LOAD_FAILED=true;LOAD_INACTIVE=d.status||'closed';return}
-   if(r.ok){const d=await r.json();if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());if(d.owner)setTimeout(scheduleOgImg,1500);return}}
+   if(r.ok){const d=await r.json();if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
   }catch(e){}
   await new Promise(res=>setTimeout(res,3000));
  }
