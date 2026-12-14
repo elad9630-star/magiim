@@ -256,6 +256,7 @@ function slugify(s) {
 
 function normPhoneIL(p) {
   p = String(p || '').replace(/\D/g, '');
+  if (p.startsWith('00')) p = p.slice(2);
   if (p.startsWith('972')) p = '0' + p.slice(3);
   return p;
 }
@@ -841,6 +842,7 @@ app.post('/api/photos/:slug', async (req, res) => {
       if (dbSize.b > 420 * 1048576) { await client.query('ROLLBACK'); console.error('photo upload refused: database near the free limit'); return res.status(409).json({ error: 'gallery_full' }); }
       if (tot.rows[0].n >= 300 || +tot.rows[0].b + d.bytes.length > EVENT_PHOTOS_MAX_BYTES) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'gallery_full' }); }
       ins = await client.query('INSERT INTO event_photos (slug, mime, bytes) VALUES ($1, $2, $3) RETURNING id', [slug, d.mime, d.bytes]);
+      await client.query('UPDATE event_state SET updated_at = to_timestamp($2 / 1000.0) WHERE slug = $1', [slug, Date.now()]);
       await client.query('COMMIT');
     } catch (e) { try { await client.query('ROLLBACK'); } catch (_) {} throw e; } finally { client.release(); }
     res.json({ ok: true, url: `/api/photos/${encodeURIComponent(slug)}/${ins.rows[0].id}` });
@@ -867,6 +869,7 @@ app.delete('/api/photos/:slug/:id', async (req, res) => {
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
   try {
     await pool.query('DELETE FROM event_photos WHERE slug = $1 AND id = $2', [req.params.slug, req.params.id]);
+    pool.query('UPDATE event_state SET updated_at = to_timestamp($2 / 1000.0) WHERE slug = $1', [req.params.slug, Date.now()]).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
     console.error('DELETE photo error', err);
@@ -965,7 +968,7 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
     const totals = {
       totalSignups: rows.length,
       signupsThisMonth,
-      totalEvents: rows.length,
+      totalEvents: rows.filter((r) => r.status === 'approved').length,
       totalGuestsInvited: events.reduce((s, e) => s + e.guestCount, 0),
       totalRsvpYes: events.reduce((s, e) => s + e.rsvpYes, 0),
       // No payment integration exists yet (site launched free) - this is real, not a placeholder.
@@ -1036,7 +1039,8 @@ app.get('/e/:slug/og.jpg', async (req, res) => {
     const { rows } = await pool.query("SELECT data->'ev' AS ev FROM event_state WHERE slug = $1", [req.params.slug]);
     const ev = rows[0] && rows[0].ev;
     if (!ev) return res.redirect('/img/og.jpg');
-    const own = ev.waSrc === 'custom' && decodePhoto(ev.waImg);
+    // the owner's own message picture, or else their own uploaded invitation design
+    const own = (ev.waSrc === 'custom' && decodePhoto(ev.waImg)) || (ev.design === 'custom' && decodePhoto(ev.customImg));
     if (own) {
       res.set({ 'Content-Type': own.mime, 'Cache-Control': 'public, max-age=3600' });
       return res.send(own.bytes);
@@ -1059,9 +1063,9 @@ app.get('/e/:slug/og.jpg', async (req, res) => {
 app.get(['/e/:slug', '/e/:slug/*'], async (req, res) => {
   let title = DEFAULT_OG_TITLE, desc = DEFAULT_OG_DESC, ogImg = null;
   if (!guestBlocked(req.params.slug)) try {
-    const { rows } = await pool.query("SELECT (data->'ev') - 'customImg' - 'hallImg' - 'waImg' AS ev, length(data->'ev'->>'waImg') AS walen FROM event_state WHERE slug = $1", [req.params.slug]);
+    const { rows } = await pool.query("SELECT (data->'ev') - 'customImg' - 'hallImg' - 'waImg' AS ev, length(data->'ev'->>'waImg') AS walen, length(data->'ev'->>'customImg') AS cilen FROM event_state WHERE slug = $1", [req.params.slug]);
     const ev = rows[0] && rows[0].ev;
-    if (ev) ogImg = `/e/${encodeURIComponent(req.params.slug)}/og.jpg?v=${ev.waSrc === 'custom' && rows[0].walen ? 'c' + rows[0].walen : ogVersion(ev)}`;
+    if (ev) ogImg = `/e/${encodeURIComponent(req.params.slug)}/og.jpg?v=${ev.waSrc === 'custom' && rows[0].walen ? 'c' + rows[0].walen : ev.design === 'custom' && rows[0].cilen ? 'd' + rows[0].cilen : ogVersion(ev)}`;
     if (ev && ev.hosts) {
       title = `הזמנה מ${ev.hosts}`;
       const parts = [];

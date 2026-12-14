@@ -816,7 +816,7 @@ body.hub-ok .help-bot{display:flex}
 <body>
 
 <a class="skip" href="#mainContent">דילוג לתוכן</a>
-<div id="bootMsg" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:999;background:var(--paper,#fbf8f2);align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:24px;font-size:18px"><div class="bootspin" aria-hidden="true"></div><p id="bootTxt">טוענים את האירוע…</p><button id="bootRetry" class="btn ghost sm" style="display:none" onclick="location.reload()">לנסות שוב</button></div>
+<div id="bootMsg" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:999;background:var(--paper,#fbf8f2);align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:24px;font-size:18px"><div class="bootspin" aria-hidden="true"></div><p id="bootTxt">טוענים את האירוע…</p><button id="bootRetry" class="btn ghost sm" style="display:none" onclick="location.reload()">לנסות שוב</button><a href="/login" style="font-size:14px;color:inherit;text-decoration:underline">בעלי האירוע? התחברות</a></div>
 <script>if(/^\/e\//.test(location.pathname))document.getElementById('bootMsg').style.display='flex'</script>
 <button class="hub-fab" type="button" aria-haspopup="dialog" aria-controls="hub" aria-expanded="false" onclick="hubOpen()"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>כל האפשרויות</span></button>
 <div class="demobar" id="hub" role="dialog" aria-modal="true" aria-labelledby="hubTitle"><div class="hub-in">
@@ -979,7 +979,7 @@ body.hub-ok .help-bot{display:flex}
  <label>טלפון</label><input id="liPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
  <label>סיסמה</label><input id="liPass" type="password" placeholder="הסיסמה שלך">
  <button class="send" id="liBtn" style="margin-top:14px">התחברות</button>
- <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? איפוס עצמי עוד לא זמין. בינתיים פנו אלינו ונעזור.</p>
+ <p class="hint" style="margin-top:10px;font-size:13px">שכחתם סיסמה? איפוס עצמי עוד לא זמין. בינתיים פנו אלינו ונעזור<span data-si="email" hidden>: <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden> · <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
  <p style="margin-top:14px;font-size:14px">עדיין אין לכם אירוע? <a href="#" onclick="event.preventDefault();go('signup')">פתיחת אירוע חדש</a></p>
 </div></section>
 
@@ -1115,7 +1115,7 @@ body.hub-ok .help-bot{display:flex}
    <div class="box"><h3>שיחות קוליות אוטומטיות (בקרוב)</h3><p id="callsTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="runCalls()">הפעלת סבב שיחות</button></div>
    <div class="box"><h3>Save the Date</h3><p id="stdTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="sendSaveDate()" id="stdBtn"></button></div>
    <div class="box"><h3>הודעת תודה אחרי האירוע</h3><p id="thanksTxt" style="margin-bottom:14px"></p><button class="btn ghost sm" style="width:100%;justify-content:center" onclick="sendThanks()" id="thanksBtn"></button></div>
-   <div class="box"><h3>גלריית תמונות ◆ צ׳ק-אין</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע, וסריקה בכניסה סופרת מי כבר הגיע.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button> <button class="btn ghost sm" onclick="go('checkin')">צ׳ק-אין בכניסה</button></div>
+   <div class="box"><h3>גלריית תמונות ◆ צ׳ק-אין</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע, ובכניסה מסמנים במהירות מי כבר הגיע.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button> <button class="btn ghost sm" onclick="go('checkin')">צ׳ק-אין בכניסה</button></div>
    <div class="box"><h3>שדרוגים נוספים</h3><p style="margin-bottom:12px">הושבה חכמה ומספר שולחן ביום האירוע.</p><button class="btn ghost sm" onclick="go('seat')">סידורי הושבה</button> <button class="btn ghost sm" onclick="go('pricing')">כל התוספות</button></div>
    <div class="box"><h3>אחרונים שענו</h3><div id="recent" style="font-size:15px"></div></div>
    <div class="box delbox" id="delBox"><h3>מחיקת האירוע</h3><p style="margin-bottom:12px">מוחקת לתמיד את האירוע, את כל פרטי המוזמנים והתמונות, ואת החשבון. אי אפשר לשחזר אחרי המחיקה.</p><button class="btn ghost sm delbtn" type="button" onclick="openDelEvent()">מחיקת האירוע</button></div>
@@ -3790,7 +3790,7 @@ function csvDownload(rows,name){const csv='\ufeff'+rows.map(r=>r.map(csvCell).jo
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name;a.click()}
 function csvCell(c){let v=String(c==null?'':c);if(typeof c!=='number'&&/^[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
 function plainTxt(h){return String(h||'').replace(/<[^>]*>/g,'').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')}
-function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2400)}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),Math.max(2400,String(m).length*80))}
 function ago(ts){if(!ts)return'';const h=Math.round((Date.now()-ts)/36e5);return h<1?'עכשיו':h<24?`לפני ${h} שע׳`:Math.round(h/24)===1?'אתמול':`לפני ${Math.round(h/24)} ימים`}
 const guestLink=g=>g&&g.token?`${location.origin}/e/${SLUG}/?g=${encodeURIComponent(g.token)}#guest`:`${location.origin}/e/${SLUG}/#guest`;
 
@@ -3823,7 +3823,7 @@ function inviteHTML(e){
  if(D.kind!=='css'){const p=palOf(e);let art='',a=D.area||{t:12,b:12,x:12},txt=true;
   if(D.kind==='gen')art=`<div class="art">${genSVG(D)}</div><div class="tex tex-${D.tex}"></div>`;
   else if(D.kind==='photo')art=`<div class="art" style="background-image:url(${IMG[D.img]})"></div>`;
-  else{art=okImg(e.customImg)?`<div class="art" style="background-image:url(${e.customImg})"></div>`:`<div class="art" style="display:grid;place-items:center;color:#999">העלו תמונה</div>`;txt=!e.customNoText}
+  else{art=okImg(e.customImg)?`<div class="art" style="background-image:url(${e.customImg});background-size:contain;background-repeat:no-repeat;background-color:var(--bg)"${e.customNoText?` role="img" aria-label="${esc([e.hosts,e.date?fmtDate(e.date):'',e.venue].filter(Boolean).join(' · '))}"`:''}></div>`:`<div class="art" style="display:grid;place-items:center;color:#999">העלו תמונה</div>`;txt=!e.customNoText}
   return `<div class="inv-wrap"><div class="inv dz" style="--bg:${p.bg};--ink:${p.ink};--ac:${p.ac};--f2:${f2};font-family:${f.css}">${art}
    ${txt?`<div class="txt ${D.panel?'panel':''}" style="top:${a.t}%;bottom:${a.b}%;left:${a.x}%;right:${a.x}%">${textHTML(e,ty)}</div>`:''}</div></div>`}
  e={...e,template:D.tpl};const p=PALS[e.palette];
@@ -3849,13 +3849,17 @@ fetch('/api/site-info').then(r=>r.ok?r.json():{}).then(si=>{
   el.hidden=false});
  if(si.contactEmail||si.contactPhone)document.querySelectorAll('[data-si-any]').forEach(el=>el.hidden=false);
 }).catch(()=>{});
-function go(v){
+let _navV=null;
+function go(v,pop){
  if(HIDDEN_VIEWS.has(v))v=SLUG==='demo'?'landing':'dash';
  if(SLUG!=='demo'&&OWNER_ONLY_VIEWS.has(v)&&!IS_OWNER){v='login'}
+ /* the browser's Back button returns to the previous page of the site instead of leaving it */
+ if(!pop&&v!==_navV){try{if(_navV===null)history.replaceState({v},'');else history.pushState({v},'')}catch(e){}}_navV=v;
  $$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));$$('.demobar button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
  document.body.dataset.view=v;$$('.qnav button[data-q]').forEach(b=>{const on=b.dataset.q===v;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});hubClose(true);
  ({build:renderBuilder,guest:renderGuest,dash:renderDash,admin:()=>{renderAdmin();sim()},seat:renderSeat,vendors:renderVendors,pricing:renderPricing,budget:renderBudget,gallery:renderGallery,checkin:renderCheckin}[v]||(()=>{}))();scrollTo(0,0)}
 $$('.demobar button[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v));
+addEventListener('popstate',e=>{if(e.state&&e.state.v)go(e.state.v,true)});
 $$('.qnav button[data-q]').forEach(b=>b.onclick=()=>go(b.dataset.q));
 document.body.dataset.view=(document.querySelector('.view.on')||{id:'v-landing'}).id.slice(2);
 let _hubPrev=null;
@@ -3965,8 +3969,8 @@ $('#prevBtn').onclick=()=>{step=Math.max(0,step-1);renderBuilder()};
 const gClean=s=>String(s||'').replace(/[,\t\r\n]+/g,' ').trim();var _gDirty=false;$('#f-guests').addEventListener('input',()=>{_gDirty=true});
 $('#nextBtn').onclick=()=>{if(step<4){step++;renderBuilder();return}
  if(_gDirty){const lines=$('#f-guests').value.split('\n').map(l=>l.trim()).filter(Boolean);
- const gKey=(n,p)=>intlPhone(p)||('n:'+gClean(n));const old={};guests.forEach(g=>{const k=gKey(g.name,g.phone);(old[k]=old[k]||[]).push(g)});const used=new Set();
- guests=lines.map(l=>{const [n,p,c]=l.split(/[,\t]/).map(s=>(s||'').trim());const hit=(old[gKey(n,p)]||[]).find(x=>!used.has(x));if(hit){used.add(hit);if(n&&n!==gClean(hit.name))hit.name=n;if(+c)hit.invited=+c;return hit}return G(n||'ללא שם',p||'',' ',+c||1,'pending')});_gDirty=false}
+ const gKey=(n,p)=>intlPhone(p)||('n:'+gClean(n));const old={},byN={};guests.forEach(g=>{(byN[gClean(g.name)]=byN[gClean(g.name)]||[]).push(g)});guests.forEach(g=>{const k=gKey(g.name,g.phone);(old[k]=old[k]||[]).push(g)});const used=new Set();
+ guests=lines.map(l=>{const [n,p,c]=l.split(/[,\t]/).map(s=>(s||'').trim());const hit=[...(old[gKey(n,p)]||[]),...(byN[gClean(n)]||[])].find(x=>!used.has(x));if(hit){used.add(hit);if(p&&p!==hit.phone)hit.phone=p;if(n&&n!==gClean(hit.name))hit.name=n;if(+c)hit.invited=+c;return hit}return G(n||'ללא שם',p||'',' ',+c||1,'pending')});_gDirty=false}
  toast(IS_OWNER&&SLUG!=='demo'?'השינויים נשמרו':'האירוע נוצר. ההזמנות מוכנות לשליחה');go('dash')};
 
 /* ---------- guest page ---------- */
@@ -4000,8 +4004,8 @@ function renderGuest(){
  box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">אישור הגעה</h3><p class="hint">${ev.deadline?`נשמח לתשובה עד ${fmtDate(ev.deadline,{day:'numeric',month:'long'})}`:''}</p>
   <label for="rvName">שם מלא</label><input id="rvName" autocomplete="name" value="${esc(draft.name)}" placeholder="איך קוראים לך?">
   <label for="rvPhone">טלפון</label><input id="rvPhone" type="tel" autocomplete="tel" value="${esc(draft.phone)}" placeholder="050-0000000" inputmode="tel" dir="ltr" style="text-align:left">
-  <label>מגיעים?</label><div class="yn"><button class="${draft.status==='yes'?'on':''}" data-s="yes">בטח שמגיעים!</button><button class="${draft.status==='no'?'on':''}" data-s="no">לצערי לא</button></div>
-  ${draft.status==='yes'?`<div class="cnt"><span>כמה תהיו?</span><div><button data-c="-1">−</button><b>${draft.count}</b><button data-c="1">+</button></div></div>`:''}
+  <label>מגיעים?</label><div class="yn"><button class="${draft.status==='yes'?'on':''}" aria-pressed="${draft.status==='yes'}" data-s="yes">בטח שמגיעים!</button><button class="${draft.status==='no'?'on':''}" aria-pressed="${draft.status==='no'}" data-s="no">לצערי לא</button></div>
+  ${draft.status==='yes'?`<div class="cnt"><span>כמה תהיו?</span><div><button data-c="-1" aria-label="פחות אורחים, כרגע ${draft.count}">−</button><b aria-live="polite">${draft.count}</b><button data-c="1" aria-label="עוד אורח, כרגע ${draft.count}">+</button></div></div>`:''}
   ${mealsHTML()}
   <label for="rvMsg">ברכה / הערה (לא חובה)</label><textarea id="rvMsg" rows="3" maxlength="500">${esc(draft.msg)}</textarea>
   <label class="consent2" style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer"><input type="checkbox" id="rvConsent" ${draft.consent?'checked':''} style="margin-top:3px"><span>אני מאשר/ת שהפרטים שמסרתי, כולל העדפת המנה, יועברו לבעלי האירוע וישמשו לניהול האירוע בלבד, בהתאם ל<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
@@ -4010,7 +4014,7 @@ function renderGuest(){
  const nm=box.querySelector('#rvNotMe');if(nm)nm.onclick=e=>{e.preventDefault();try{localStorage.removeItem('magiim_tok_'+SLUG)}catch(x){}location.href=location.pathname};
  box.querySelector('#rvName').oninput=e=>draft.name=e.target.value;box.querySelector('#rvPhone').oninput=e=>draft.phone=e.target.value;box.querySelector('#rvMsg').oninput=e=>draft.msg=e.target.value;
  box.querySelector('#rvConsent').onchange=e=>{draft.consent=e.target.checked;keepSpot('#rvConsent',renderGuest)};
- box.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.s;keepSpot('#rsvpCard .yn',renderGuest)});
+ box.querySelectorAll('.yn button').forEach(b=>b.onclick=()=>{draft.status=b.dataset.s;keepSpot('#rsvpCard .yn [data-s="'+b.dataset.s+'"]',renderGuest)});
  box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const gg=guests.find(x=>x.id===asId);const cap=30;draft.count=Math.min(cap,Math.max(1,draft.count+ +b.dataset.c));keepSpot('#rsvpCard [data-c="'+b.dataset.c+'"]',renderGuest)});
  box.querySelector('#rvSend').onclick=submitRsvp;
  box.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>{draft.meals[+b.dataset.mi]=b.dataset.m;keepSpot('#rsvpCard [data-mi="'+b.dataset.mi+'"][data-m="'+b.dataset.m+'"]',renderGuest)});const mn=box.querySelector('#rvMealNote');if(mn)mn.oninput=e=>draft.mealNote=e.target.value;
@@ -4068,7 +4072,9 @@ function renderDash(){
  $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא ענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כל המוזמנים כבר ענו, בהודעה או בשיחה.';
  $('#stdTxt').textContent=ev.stdSentAt?`נשלח לכל המוזמנים ב-${new Date(ev.stdSentAt).toLocaleDateString('he-IL')}.`:'הודעה קצרה וחגיגית שיוצאת לפני ההזמנה הרשמית, כדי שישריינו תאריך.';
  $('#stdBtn').textContent=ev.stdSentAt?'שליחה חוזרת':'שליחת Save the Date';
+ if(SLUG!=='demo'){$('#stdTxt').textContent='בקרוב. בינתיים אפשר לשלוח לכל מוזמן בנפרד בווטסאפ.';$('#stdBtn').disabled=true;$('#stdBtn').textContent='בקרוב'}
  if(days>0||isNaN(days)){$('#thanksTxt').textContent='ייפתח אוטומטית אחרי תאריך האירוע.';$('#thanksBtn').disabled=true;$('#thanksBtn').textContent='יופעל אחרי האירוע'}
+ else if(SLUG!=='demo'){$('#thanksTxt').textContent='בקרוב. בינתיים אפשר לשלוח תודה לכל אורח בנפרד בווטסאפ.';$('#thanksBtn').disabled=true;$('#thanksBtn').textContent='בקרוב'}
  else{$('#thanksBtn').disabled=false;$('#thanksTxt').textContent=ev.thanksSentAt?`נשלח ל-${s.yesG} אורחים שהגיעו ב-${new Date(ev.thanksSentAt).toLocaleDateString('he-IL')}.`:`האירוע עבר - אפשר לשלוח תודה עם תמונה ל-${s.yesG} שהגיעו.`;$('#thanksBtn').textContent=ev.thanksSentAt?'שליחה חוזרת':'שליחת הודעת תודה'}
  $('#recent').innerHTML=guests.filter(g=>g.at&&g.status!=='pending').sort((a,b)=>b.at-a.at).slice(0,5).map(g=>`<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span>${esc(g.name)} <span style="color:${g.status==='yes'?'var(--yes)':'var(--no)'}">${g.status==='yes'?'· '+g.count:'· לא'}</span>${g.msg?`<br><small style="color:var(--mute)">״${esc(g.msg)}״</small>`:''}</span><span class="side">${ago(g.at)}</span></div>`).join('')||'<p>התשובות הראשונות יופיעו כאן</p>';
 }
@@ -4119,22 +4125,22 @@ function sendThanks(){if(SLUG!=='demo'){toast('האפשרות הזו עוד לא
  toast(`הודעת תודה + תמונה מהאירוע נשלחה ל-${yc} אורחים שהגיעו.`);
  renderDash()}
 function inviteMessageText(g){
- if(ev.waText&&ev.waText.trim())return ev.waText.replace(/\{שם\}/g,g.name)+'\n'+guestLink(g);
- const lines=[`היי ${g.name} 👋`,``,`${ev.pre||''}`.trim(),`${typeOf().label} של ${ev.hosts}`,`${fmtDate(ev.date)}`];
+ if(ev.waText&&ev.waText.trim()){const t=ev.waText.replace(/\{שם\}/g,g.name);return t.includes('{קישור}')?t.split('{קישור}').join(guestLink(g)):t+'\n'+guestLink(g)}
+ const lines=[`היי ${g.name} 👋`,``,`${ev.pre||''}`.trim(),`${ev.typeLabel||typeOf().label} של ${ev.hosts}`,`${fmtDate(ev.date)}`];
  if(ev.time){const tl=ev.timeLabel==null?'קבלת פנים':ev.timeLabel;lines.push((tl?tl+' ':'')+ev.time)}
  if(ev.venue)lines.push(ev.venue+(ev.address?', '+ev.address:''));
  if(ev.note)lines.push(ev.note);
  lines.push(``,`לאישור הגעה:`,guestLink(g));
  return lines.filter(Boolean).join('\n');
 }
-function openInvite(){const todo=guests.filter(g=>!g.invSent);
+function openInvite(){if(SLUG!=='demo'&&ME_STATUS&&ME_STATUS!=='approved'){toast('אפשר לשלוח הזמנות אחרי שהאירוע יאושר. עד אז האורחים לא יוכלו לפתוח את הקישור');return}const todo=guests.filter(g=>!g.invSent);
  $('#inviteCount').textContent=`${todo.length} נמענים`;
  $('#inviteList').innerHTML=todo.map(g=>`<div><span>${esc(g.name)}</span>${intlPhone(g.phone)?`<a class="wa" target="_blank" href="https://wa.me/${intlPhone(g.phone)}?text=${encodeURIComponent(inviteMessageText(g))}" onclick="markInviteSent(${g.id})">שליחה</a>`:'<small style="color:var(--mute)">אין מספר תקין</small>'}</div>`).join('')||'<p>לכולם כבר נשלחה הזמנה</p>';
  $('#inviteModal').classList.add('on')}
 function closeInvite(){renderDash();$('#inviteModal').classList.remove('on')}
 function markInviteSent(id){const g=guests.find(x=>x.id===id);if(g)g.invSent=true}
-function openRemind(){const pend=guests.filter(g=>g.status==='pending');
- $('#remText').value=`היי {שם} 👋\nרק מזכירים: ${typeOf().label} של ${ev.hosts} ב${fmtDate(ev.date,{day:'numeric',month:'long'})}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: {קישור}`;
+function openRemind(){if(SLUG!=='demo'&&ME_STATUS&&ME_STATUS!=='approved'){toast('אפשר לשלוח תזכורות אחרי שהאירוע יאושר');return}const pend=guests.filter(g=>g.status==='pending');
+ $('#remText').value=`היי {שם} 👋\nרק מזכירים: ${ev.typeLabel||typeOf().label} של ${ev.hosts} ב${fmtDate(ev.date,{day:'numeric',month:'long'})}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: {קישור}`;
  $('#remCount').textContent=`${pend.length} נמענים`;
  $('#remText').oninput=renderRemList;renderRemList();
  $('#remModal').classList.add('on')}
@@ -4179,12 +4185,12 @@ const gcol=n=>(GROUPS.find(x=>x[0]===n)||[0,0,'#999'])[2];
 
 /* ===== pricing ===== */
 const TIERS=[{id:'s',n:'קטנה',d:'ברית, יום הולדת, אירוע קטן',rec:100,p:149},{id:'m',n:'רגילה',d:'רוב החתונות ובר המצוות',rec:300,p:249},{id:'l',n:'גדולה',d:'אירועים גדולים',rec:600,p:349}];
-const ADDONS=[{id:'seat',n:'סידורי הושבה חכמים + מספרי שולחן',d:'הושבה אוטומטית לפי קבוצות, גרירה, ייצוא לאולם, ושליחת מספר השולחן לכל אורח בווטסאפ ביום האירוע',p:129},{id:'calls',n:'שיחות קוליות אוטומטיות',d:'למבוגרים ולטלפונים כשרים, 3 סבבים',p:99},{id:'save',n:'Save the Date',d:'הודעה מעוצבת חודשים לפני ההזמנה',p:49},{id:'gallery',n:'גלריית תמונות מהאורחים',d:'QR על השולחנות, כל התמונות באלבום אחד',p:79},{id:'checkin',n:'צ׳ק-אין בכניסה',d:'סריקת QR בכניסה וספירת מגיעים בזמן אמת',p:59},{id:'thanks',n:'הודעת תודה אחרי האירוע',d:'עם תמונה מהאירוע, לכל מי שהגיע',p:29},{id:'designer',n:'עיצוב אישי ע״י מעצבת',d:'הזמנה בעיצוב מיוחד לפי הבקשה שלכם',p:199}];
+const ADDONS=[{id:'seat',n:'סידורי הושבה חכמים + מספרי שולחן',d:'הושבה אוטומטית לפי קבוצות, גרירה, ייצוא לאולם, וייצוא רשימה לאולם',p:129},{id:'calls',soon:1,n:'שיחות קוליות אוטומטיות',d:'למבוגרים ולטלפונים כשרים, 3 סבבים',p:99},{id:'save',soon:1,n:'Save the Date',d:'הודעה מעוצבת חודשים לפני ההזמנה',p:49},{id:'gallery',n:'גלריית תמונות מהאורחים',d:'QR על השולחנות, כל התמונות באלבום אחד',p:79},{id:'checkin',n:'צ׳ק-אין בכניסה',d:'חיפוש מהיר וסימון מי הגיע, וספירת מגיעים בזמן אמת',p:59},{id:'thanks',soon:1,n:'הודעת תודה אחרי האירוע',d:'עם תמונה מהאירוע, לכל מי שהגיע',p:29},{id:'designer',n:'עיצוב אישי ע״י מעצבת',d:'הזמנה בעיצוב מיוחד לפי הבקשה שלכם',p:199}];
 let tier='m',cart=new Set(['seat']);
 function renderPricing(){
  $('#tiers').innerHTML=TIERS.map(t=>`<div class="tier ${t.id===tier?'on':''}" data-t="${t.id}"><h3>${t.n}</h3><div class="side">${t.d}</div><div class="p" style="margin:16px 0 4px">₪${t.p}</div><div class="side">עד ${t.rec} הזמנות · ווטסאפ, תזכורות, דף ניהול, כל העיצובים</div></div>`).join('');
  $$('#tiers .tier').forEach(e=>e.onclick=()=>{tier=e.dataset.t;renderPricing()});
- $('#addons').innerHTML=ADDONS.map(a=>`<button class="addon ${cart.has(a.id)?'on':''}" data-a="${a.id}"><span><b>${a.n}</b><span class="side">${a.d}</span></span><span class="pr">${cart.has(a.id)?'✓ ':'+'}₪${a.p}</span></button>`).join('');
+ $('#addons').innerHTML=ADDONS.map(a=>`<button class="addon ${cart.has(a.id)?'on':''}" data-a="${a.id}"><span><b>${a.n}${a.soon?' (בקרוב)':''}</b><span class="side">${a.d}</span></span><span class="pr">${cart.has(a.id)?'✓ ':'+'}₪${a.p}</span></button>`).join('');
  $$('#addons .addon').forEach(e=>e.onclick=()=>{const on=!cart.has(e.dataset.a);on?cart.add(e.dataset.a):cart.delete(e.dataset.a);
   if(e.dataset.a==='designer'&&on&&requestCustomDesign())toast('בקשת העיצוב האישי התקבלה');
   renderPricing()});
@@ -4301,11 +4307,11 @@ function renderGallery(){
 }
 const isImgData=p=>typeof p==='string'&&/^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(p);
 const isPhotoUrl=p=>typeof p==='string'&&/^\/api\/photos\/[^\/?#]+\/\d+$/.test(p);
-function shrinkImage(dataUrl,max=1600,q=.82){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext&&c.getContext('2d');if(!x){res(dataUrl);return}x.drawImage(im,0,0,c.width,c.height);try{res(c.toDataURL('image/jpeg',q))}catch(e){res(dataUrl)}};im.onerror=()=>res(dataUrl);im.src=dataUrl})}
+function shrinkImage(dataUrl,max=1600,q=.82){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext&&c.getContext('2d');if(!x){res(dataUrl);return}x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{res(c.toDataURL('image/jpeg',q))}catch(e){res(dataUrl)}};im.onerror=()=>res(dataUrl);im.src=dataUrl})}
 $('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=async()=>{const img=await shrinkImage(r.result);if(!isImgData(img)){toast('את סוג התמונה הזה לא הצלחנו לפתוח. נסו לשמור אותה כ-JPG או לצלם מסך שלה');return}
  if(SLUG!=='demo'){let url=null;try{const x=await fetch('/api/photos/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img})});const d=await x.json().catch(()=>({}));
-   if(!x.ok)throw x.status===429?'rate':x.status===409?'full':x.status===413?'big':0;url=d.url}
-  catch(err){toast(err==='rate'?'הועלו הרבה תמונות ברצף. נסו שוב בעוד כמה דקות':err==='full'?'הגלריה של האירוע מלאה':err==='big'?'התמונה גדולה מדי':'ההעלאה נכשלה, נסו שוב');return}
+   if(!x.ok)throw x.status===429?'rate':x.status===409?'full':x.status===413?'big':x.status===403?'inactive':0;url=d.url}
+  catch(err){toast(err==='rate'?'הועלו הרבה תמונות ברצף. נסו שוב בעוד כמה דקות':err==='full'?'הגלריה של האירוע מלאה':err==='big'?'התמונה גדולה מדי':err==='inactive'?'אפשר להעלות תמונות רק אחרי שהאירוע יאושר':'ההעלאה נכשלה, נסו שוב');return}
   if(url)photos.push(url);renderGallery();toast('התמונה עלתה, תודה!');return}
  photos.push(img);renderGallery()};r.readAsDataURL(f)});e.target.value=''};
 function copyGalleryLink(){const url=galleryURL();
@@ -4382,8 +4388,8 @@ const mealTag=g=>(g.meals||[]).filter(m=>MTAG[m]).map(m=>MTAG[m]).join('')+((g.m
 function mealTotals(){const c={};MEALS.forEach(m=>c[m]=0);guests.forEach(g=>g.status==='yes'&&(g.meals||[]).forEach(m=>c[m]++));return c}
 function mealsHTML(){if(!(ev.meals&&draft.status==='yes'))return'';const g=guests.find(x=>x.id===asId),n=draft.count||1;
  draft.meals=(draft.meals||[]).slice(0,n);while(draft.meals.length<n)draft.meals.push('רגילה');
- return `<label>סוג מנה</label>`+draft.meals.map((m,i)=>`<div class="mrow"><span>${n>1?'אורח '+(i+1):'המנה שלך'}</span><div class="mopts">${MEALS.map(x=>`<button data-mi="${i}" data-m="${x}" class="${m===x?'on':''}">${x}</button>`).join('')}</div></div>`).join('')+
- (draft.meals.includes('אחר')?`<input id="rvMealNote" placeholder="מה תרצו? למשל: בלי בצל" value="${esc(draft.mealNote||'')}">`:'')}
+ return `<label>סוג מנה</label>`+draft.meals.map((m,i)=>`<div class="mrow" role="group" aria-label="${n>1?'מנה לאורח '+(i+1):'המנה שלך'}"><span>${n>1?'אורח '+(i+1):'המנה שלך'}</span><div class="mopts">${MEALS.map(x=>`<button data-mi="${i}" data-m="${x}" aria-pressed="${m===x}" class="${m===x?'on':''}">${x}</button>`).join('')}</div></div>`).join('')+
+ (draft.meals.includes('אחר')?`<input id="rvMealNote" aria-label="פירוט המנה" placeholder="מה תרצו? למשל: בלי בצל" value="${esc(draft.mealNote||'')}">`:'')}
 function noMealPeople(){const c=mealTotals();return Math.max(0,guests.filter(g=>g.status==='yes').reduce((t,g)=>t+(+g.count||0),0)-MEALS.reduce((t,m)=>t+c[m],0))}
 function fillMeals(){const c=mealTotals(),nm=noMealPeople();$('#mealBox').innerHTML='<div class="mealtbl">'+MEALS.filter(m=>c[m]).map(m=>`<div><span>${m}</span><b>${c[m]}</b></div>`).join('')+(nm?`<div><span>בלי בחירת מנה</span><b>${nm}</b></div>`:'')+'</div>';
  const notes=guests.filter(g=>g.status==='yes'&&g.mealNote);$('#mealNotes').textContent=notes.length?notes.length+' בקשות מיוחדות':''}
@@ -4487,7 +4493,7 @@ $('#liBtn').onclick=async()=>{
  try{
   const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone,password})});
   const d=await r.json();
-  if(!r.ok){showFormError('#loginErr',r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה':'טלפון או סיסמה שגויים');return}
+  if(!r.ok){showFormError('#loginErr',r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה':r.status===401||r.status===400?'טלפון או סיסמה שגויים':'תקלה זמנית, נסו שוב בעוד רגע');return}
   location.href='/e/'+d.slug+'/#dash';
  }catch(e){showFormError('#loginErr','שגיאת תקשורת, נסו שוב')}
 };
@@ -4520,8 +4526,8 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
   root.querySelectorAll('.chip,.mopts button,.yn button,.type,.font,.pal,.tpl,.addon,.dchips button,.stepper button,.demobar button[data-v]').forEach(el=>el.setAttribute('aria-pressed',el.classList.contains('on')));
   root.querySelectorAll('label:not([for])').forEach(l=>{if(l.querySelector('input,select,textarea'))return;
    const c=l.nextElementSibling;if(c&&/^(INPUT|SELECT|TEXTAREA)$/.test(c.tagName)){if(!c.id)c.id='fld'+(++uid);l.htmlFor=c.id}});
-  root.querySelectorAll('[data-c="-1"]').forEach(b=>b.setAttribute('aria-label','פחות אורחים'));
-  root.querySelectorAll('[data-c="1"]').forEach(b=>b.setAttribute('aria-label','עוד אורח'));
+  root.querySelectorAll('[data-c="-1"]:not([aria-label])').forEach(b=>b.setAttribute('aria-label','פחות אורחים'));
+  root.querySelectorAll('[data-c="1"]:not([aria-label])').forEach(b=>b.setAttribute('aria-label','עוד אורח'));
   root.querySelectorAll('.modal').forEach(m=>{m.setAttribute('role','dialog');m.setAttribute('aria-modal','true')});
   root.querySelectorAll('img:not([alt])').forEach(i=>i.setAttribute('alt',''));
  }
@@ -4562,6 +4568,7 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
  if(location.pathname==='/signup'){go('signup')}
  else if(location.pathname==='/login'){go('login')}
  else if(SLUG!=='demo'&&!IS_OWNER){go(['gallery','checkin','guest'].includes(h)?h:'guest')}
+ else if(IS_OWNER&&SLUG!=='demo')go(['dash','build','seat','budget','pricing','guest','gallery','checkin'].includes(h)?h:'dash');
  else if(['gallery','checkin','guest','dash'].includes(h))go(h);
 })();
 </script>
