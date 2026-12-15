@@ -444,7 +444,7 @@ td.num{font-family:var(--serif);font-size:18px}
 .env-card{position:absolute;left:28px;right:28px;top:12px;z-index:2;transform:translateY(0);animation:slide 1.4s 1.7s cubic-bezier(.2,.8,.2,1) forwards}
 .env-card .inv{box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
 @keyframes slide{to{transform:translateY(-330px) rotate(-3deg)}}
-#heroCard{transition:opacity .6s}
+#heroCard{display:grid}#heroCard>.hc{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .6s,visibility 0s .6s}#heroCard>.hc.on{opacity:1;visibility:visible;transition:opacity .6s}
 .vellum{position:absolute;left:-8px;right:-8px;top:58%;height:13%;background:rgba(255,255,255,.38);backdrop-filter:blur(2px);display:grid;place-items:center;box-shadow:0 1px 0 rgba(255,255,255,.6) inset}
 .vellum span{font-family:'Solitreo',cursive;color:var(--crimson);font-size:26px}
 .env-front{position:absolute;inset:0;z-index:3;background:linear-gradient(160deg,#dcccae,#c9b490);clip-path:polygon(0 0,50% 52%,100% 0,100% 100%,0 100%);border-radius:6px}
@@ -4473,8 +4473,16 @@ function sendQuote(){vLeads.push({ids:qIds,at:Date.now()});$('#qModal').classLis
 
 function sim(){}
 /* ===== v4: hero, reveal, meals ===== */
-(()=>{const seq=['p2','p1-champ','p4','p3-champ','p6-blush','p1-pearl','p5','p2-blush'];let i=0;const put=()=>{$('#heroCard').innerHTML=inviteHTML({...ev,design:seq[i%seq.length],font:['frank','bellefair','david','noto'][i%4]})};put();
- setInterval(()=>{const c=$('#heroCard');if(!c.offsetParent)return;c.style.opacity=0;setTimeout(()=>{i++;put();c.style.opacity=1},600)},3200)})();
+/* all hero designs sit stacked in one grid cell, so the card's height never changes when they rotate.
+   Swapping one design for another changed the page height every few seconds, and iPhone Safari
+   (no scroll anchoring) then jumped the page while the visitor scrolled. */
+(()=>{const seq=['p2','p1-champ','p4','p3-champ','p6-blush','p1-pearl','p5','p2-blush'];let i=0;const c=$('#heroCard');
+ const html=k=>inviteHTML({...ev,design:seq[k],font:['frank','bellefair','david','noto'][k%4]});
+ const last=seq.map((d,k)=>html(k));
+ c.innerHTML=last.map((h,k)=>`<div class="hc${k?'':' on'}"${k?' aria-hidden="true"':''}>${h}</div>`).join('');
+ const cards=[...c.children];let seen=false;
+ if('IntersectionObserver' in window)new IntersectionObserver(es=>{seen=es[0].isIntersecting}).observe(c);else seen=true;
+ setInterval(()=>{if(!c.offsetParent||!seen||document.hidden)return;cards[i].classList.remove('on');cards[i].setAttribute('aria-hidden','true');i=(i+1)%cards.length;const h=html(i);if(last[i]!==h){last[i]=h;cards[i].innerHTML=h}cards[i].classList.add('on');cards[i].removeAttribute('aria-hidden')},3200)})();
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
 $$('.rv').forEach(el=>io.observe(el));
 const MEALS=['רגילה','צמחונית','טבעונית','ללא גלוטן','מנת ילדים','אחר'];
