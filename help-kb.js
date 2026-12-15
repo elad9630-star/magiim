@@ -328,7 +328,7 @@ const STOP = new Set(['של', 'את', 'איכ', 'מה', 'אני', 'לי', 'זה'
 
 function normText(s) {
   return String(s || '').toLowerCase()
-    .replace(/[֑-ׇ]/g, '')
+    .replace(/[\u0591-\u05BD\u05BF\u05C1\u05C2\u05C4\u05C5\u05C7]/g, '') // marks only; maqaf becomes a space below
     .replace(/[םןץףך]/g, (c) => FINALS[c])
     .replace(/[׳'"״`]/g, '')
     .replace(/[^0-9a-zא-ת]+/g, ' ')

@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f3ede2">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-48.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title id="pageTitle">__OG_TITLE__</title>
 <meta name="description" content="__OG_DESC__">
 __HEAD_EXTRA__
@@ -24,16 +28,17 @@ __HEAD_EXTRA__
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/400.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/600.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/700.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/suez-one@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/amatic-sc@5/700.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/secular-one@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/david-libre@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/karantina@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bellefair@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5/600.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-hebrew@5/400.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/solitreo@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/suez-one@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/amatic-sc@5/700.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/secular-one@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/david-libre@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/karantina@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bellefair@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5/600.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-hebrew@5/400.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/solitreo@5/400.css" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/suez-one@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/amatic-sc@5/700.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/secular-one@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/david-libre@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/karantina@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bellefair@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/rubik@5/600.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-hebrew@5/400.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/solitreo@5/400.css"></noscript>
 <style>
 :root{--paper:#f3ede2;--paper2:#e9e0cf;--card:#fbf8f2;--ink:#1c1a17;--mute:#6f675b;--line:#d3c8b4;--green:#1f4b3b;--clay:#b2552d;--yes:#2f6b4a;--no:#a0402a;--wait:#a7801f;
 --serif:'Frank Ruhl Libre',serif;--sans:'Assistant',sans-serif}
@@ -837,7 +842,7 @@ body.hub-ok .help-bot{display:flex}
 <a class="skip" href="#mainContent" onclick="event.preventDefault();var m=document.getElementById('mainContent');if(m){m.focus();m.scrollIntoView()}">דילוג לתוכן</a>
 <div id="bootMsg" role="status" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:999;background:var(--paper,#fbf8f2);align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:24px;font-size:18px"><div class="bootspin" aria-hidden="true"></div><p id="bootTxt">טוענים את האירוע…</p><button id="bootRetry" class="btn ghost sm" style="display:none" onclick="location.reload()">לנסות שוב</button><a href="/login" style="font-size:14px;color:inherit;text-decoration:underline">בעלי האירוע? התחברות</a></div>
 <script>if(/^\/e\//.test(location.pathname))document.getElementById('bootMsg').style.display='flex'</script>
-<button class="hub-fab" type="button" aria-haspopup="dialog" aria-controls="hub" aria-expanded="false" onclick="hubOpen()"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>כל האפשרויות</span></button>
+<button class="hub-fab" type="button" aria-label="כל האפשרויות" aria-haspopup="dialog" aria-controls="hub" aria-expanded="false" onclick="hubOpen()"><span class="hub-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>כל האפשרויות</span></button>
 <div class="demobar" id="hub" role="dialog" aria-modal="true" aria-labelledby="hubTitle"><div class="hub-in">
  <div class="hub-h"><div><b id="hubTitle">כל האפשרויות</b><p class="hub-sub">לאן ממשיכים?</p></div><button type="button" class="hub-x" onclick="hubClose()" aria-label="סגירת התפריט">✕</button></div>
  <div class="hub-grid">
@@ -933,7 +938,7 @@ body.hub-ok .help-bot{display:flex}
    <details><summary>איך הקייטרינג יודע כמה מנות טבעוניות?</summary><p>בדף הניהול יש ספירת מנות לפי סוג, ולחיצה אחת מורידה אותה כקובץ מוכן לקייטרינג.</p></details>
   </section>
  </div>
- <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="#" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
+ <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="/privacy" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="/accessibility" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="/terms" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
 </section>
 
 <!-- ============ PRIVACY ============ -->
@@ -984,7 +989,7 @@ body.hub-ok .help-bot{display:flex}
  <p><b>אחריות בעלי האירוע:</b> על רשימת המוזמנים, על התוכן והתמונות שהם מעלים, ועל כך שיש להם רשות לשתף אותם.</p>
  <p><b>הגבלת אחריות:</b> אנחנו לא אחראים להחלטות של אורחים, לתקלות בוואטסאפ או בשירותים של צד שלישי, או לנזק עקיף. בכל מקרה, האחריות שלנו מוגבלת לסכום ששולם עבור האירוע, למעט מה שהחוק לא מאפשר להגביל.</p>
  <p><b>זמינות:</b> אנחנו עושים מאמץ שהאתר יעבוד תמיד ושהנתונים יגובו, אבל ייתכנו תקלות. מומלץ לשמור מדי פעם עותק של רשימת המוזמנים בכפתור "ייצוא לאקסל".</p>
- <p><b>פרטיות:</b> השימוש במידע מוסבר ב<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a>.</p>
+ <p><b>פרטיות:</b> השימוש במידע מוסבר ב<a href="/privacy" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a>.</p>
  <p data-si-any hidden><b>יצירת קשר:</b> לשאלות פנו אלינו<span data-si="email" hidden> במייל <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden>, טלפון: <a data-si-val style="color:inherit;text-decoration:underline"></a></span>.</p>
  <p style="color:var(--mute);font-size:14px">עודכן לאחרונה: דצמבר 2026.</p>
  </div>
@@ -1009,7 +1014,7 @@ body.hub-ok .help-bot{display:flex}
  <label for="suPhone">טלפון (ישמש להתחברות)</label><input id="suPhone" dir="ltr" style="text-align:right" placeholder="050-0000000">
  <label for="suEvent">שם האירוע (לדוגמה: נועה ואיתי)</label><input id="suEvent" placeholder="שם האירוע שלך">
  <label for="suPass">סיסמה</label><input id="suPass" type="password" placeholder="לפחות 8 תווים">
- <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer;margin-top:12px"><input type="checkbox" id="suTerms" style="margin-top:3px;width:auto"><span>קראתי ואני מסכים/ה ל<a href="#" onclick="event.preventDefault();go('terms')" style="color:inherit;text-decoration:underline">תנאי השימוש</a> ול<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
+ <label style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer;margin-top:12px"><input type="checkbox" id="suTerms" style="margin-top:3px;width:auto"><span>קראתי ואני מסכים/ה ל<a href="/terms" onclick="event.preventDefault();go('terms')" style="color:inherit;text-decoration:underline">תנאי השימוש</a> ול<a href="/privacy" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
  <button class="send" id="suBtn" style="margin-top:14px">פתיחת האירוע שלי</button>
  <p style="margin-top:14px;font-size:14px">כבר יש לכם אירוע? <a href="#" onclick="event.preventDefault();go('login')">התחברות</a></p>
  </div>
@@ -4069,7 +4074,7 @@ function renderGuest(){
   ${draft.status==='yes'?`<div class="cnt"><span>כמה תהיו?</span><div><button data-c="-1" aria-label="פחות אורחים, כרגע ${draft.count}">−</button><b aria-live="polite">${draft.count}</b><button data-c="1" aria-label="עוד אורח, כרגע ${draft.count}">+</button></div></div>`:''}
   ${mealsHTML()}
   <label for="rvMsg">ברכה / הערה (לא חובה)</label><textarea id="rvMsg" rows="3" maxlength="500">${esc(draft.msg)}</textarea>
-  <label class="consent2" style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer"><input type="checkbox" id="rvConsent" ${draft.consent?'checked':''} style="margin-top:3px"><span>אני מאשר/ת: הפרטים נמסרים מרצוני לבעלי האירוע לניהול האירוע בלבד, והעדפת המנה תועבר לקייטרינג. VANUE מפעילה את המערכת עבורם. לעיון, תיקון או מחיקה אפשר לפנות לבעלי האירוע או אלינו. פרטים ב<a href="#" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
+  <label class="consent2" style="display:flex;align-items:flex-start;gap:8px;font-size:14px;font-weight:400;cursor:pointer"><input type="checkbox" id="rvConsent" ${draft.consent?'checked':''} style="margin-top:3px"><span>אני מאשר/ת: הפרטים נמסרים מרצוני לבעלי האירוע לניהול האירוע בלבד, והעדפת המנה תועבר לקייטרינג. VANUE מפעילה את המערכת עבורם. לעיון, תיקון או מחיקה אפשר לפנות לבעלי האירוע או אלינו. פרטים ב<a href="/privacy" onclick="event.preventDefault();go('privacy')" style="color:inherit;text-decoration:underline">מדיניות הפרטיות</a></span></label>
   <button class="send" ${draft.status&&draft.consent?'':'disabled'} id="rvSend">שליחת אישור</button>
   ${GUEST_MODE&&g.token&&g.name&&!new URLSearchParams(location.search).get('g')?`<p class="hint" style="margin-top:12px"><a href="#" id="rvNotMe" style="color:inherit;text-decoration:underline">זה לא ${esc(g.name)}? לחצו כאן</a></p>`:''}`;
  const nm=box.querySelector('#rvNotMe');if(nm)nm.onclick=e=>{e.preventDefault();try{localStorage.removeItem('magiim_tok_'+SLUG)}catch(x){}location.href=location.pathname};
@@ -4364,9 +4369,9 @@ let budget=[{id:1,n:'אולם לדוגמה',cat:'אולם',cost:38000,paid:15000
 function addBudgetRow(){budget.push({id:bid++,n:'',cat:'',cost:0,paid:0,note:''});renderBudget()}
 function delBudgetRow(id){budget=budget.filter(b=>b.id!==id);renderBudget()}
 function budgetKpisHTML(){const tot=budget.reduce((s,b)=>s+(+b.cost||0),0),pd=budget.reduce((s,b)=>s+(+b.paid||0),0);
- return `<div class="kpi"><small>סה״כ סגור</small><b>₪${tot.toLocaleString()}</b><span>${budget.length} ספקים</span></div>
-  <div class="kpi"><small>שולם</small><b>₪${pd.toLocaleString()}</b></div>
-  <div class="kpi"><small>נשאר לשלם</small><b>₪${(tot-pd).toLocaleString()}</b></div>`}
+ return `<div class="kpi"><small>סה״כ סגור</small><b>₪${tot.toLocaleString('he-IL')}</b><span>${budget.length} ספקים</span></div>
+  <div class="kpi"><small>שולם</small><b>₪${pd.toLocaleString('he-IL')}</b></div>
+  <div class="kpi"><small>נשאר לשלם</small><b>₪${(tot-pd).toLocaleString('he-IL')}</b></div>`}
 function renderBudget(){
  $('#bkpis').innerHTML=budgetKpisHTML();
  $('#bbody').innerHTML=budget.map(b=>`<tr data-row="${+b.id||0}">
@@ -4374,12 +4379,12 @@ function renderBudget(){
    <td><input data-b="${+b.id||0}" data-f="cat" aria-label="קטגוריה" value="${esc(b.cat)}" placeholder="קטגוריה" style="width:100%;border:0;background:transparent;font:inherit"></td>
    <td><input type="number" data-b="${+b.id||0}" data-f="cost" aria-label="עלות" value="${+b.cost||0}" style="width:90px;border:0;background:transparent;font:inherit"></td>
    <td><input type="number" data-b="${+b.id||0}" data-f="paid" aria-label="שולם" value="${+b.paid||0}" style="width:90px;border:0;background:transparent;font:inherit"></td>
-   <td class="hide-m remcell">₪${((+b.cost||0)-(+b.paid||0)).toLocaleString()}</td>
+   <td class="hide-m remcell">₪${((+b.cost||0)-(+b.paid||0)).toLocaleString('he-IL')}</td>
    <td class="hide-m"><input data-b="${+b.id||0}" data-f="note" aria-label="הערה" value="${esc(b.note)}" placeholder="הערה" style="width:100%;border:0;background:transparent;font:inherit"></td>
    <td><button class="btn ghost sm" onclick="delBudgetRow(${+b.id||0})">מחיקה</button></td></tr>`).join('')||'<tr><td colspan="7" class="side">עוד לא נוספו ספקים לתקציב</td></tr>';
  $$('#bbody [data-b]').forEach(i=>i.oninput=()=>{const row=budget.find(b=>b.id===+i.dataset.b);row[i.dataset.f]=i.dataset.f==='cost'||i.dataset.f==='paid'?+i.value:i.value;
   if(i.dataset.f==='cost'||i.dataset.f==='paid'){
-   const tr=i.closest('tr');if(tr)tr.querySelector('.remcell').textContent='₪'+((+row.cost||0)-(+row.paid||0)).toLocaleString();
+   const tr=i.closest('tr');if(tr)tr.querySelector('.remcell').textContent='₪'+((+row.cost||0)-(+row.paid||0)).toLocaleString('he-IL');
    $('#bkpis').innerHTML=budgetKpisHTML();
   }});
 }

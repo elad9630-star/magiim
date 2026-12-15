@@ -411,6 +411,10 @@ app.get('/sitemap.xml', (req, res) => {
     urls.map(([u, pr]) => `  <url><loc>${base}${u}</loc><priority>${pr}</priority></url>`).join('\n') + '\n</urlset>\n');
 });
 app.use('/img', express.static(path.join(__dirname, 'public', 'img'), { maxAge: '7d' }));
+// Site icons (browser tab, Google results, iPhone home screen); old browsers ask for /favicon.ico.
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/favicon-48.png'));
+app.get(['/favicon.svg', '/favicon-48.png', '/apple-touch-icon.png'], (req, res) =>
+  res.sendFile(path.join(__dirname, 'public', req.path.slice(1)), { maxAge: '7d' }));
 app.get('/admin.html', (req, res) => res.redirect('/admin'));
 // The admin page is served only behind the admin login, also for encoded paths like /%61dmin.html.
 app.use((req, res, next) => {
