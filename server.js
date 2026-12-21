@@ -453,7 +453,20 @@ async function createEvent({ name, phone, eventTitle, passwordHash, status, mana
   if (tempPw) mustChangePw.add(slug);
   tierCache.set(slug, tier || '');
   if (managed) managedSet.add(slug);
+  notifyNewEvent({ eventTitle: eventTitle || name, byAdmin: !!managed, tier: tier || '' });
   return { slug };
+}
+// A short alert to the site admin's phone through ntfy (free app) when an event is opened.
+// Set NTFY_TOPIC on the server to turn it on. No guest or owner contact details go out, only the event name and package.
+function notifyNewEvent({ eventTitle, byAdmin, tier }) {
+  const topic = String(process.env.NTFY_TOPIC || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic) || typeof fetch !== 'function') return;
+  const pkg = { s: 'עד 200', m: 'עד 400', l: 'עד 600', x: '600+' }[tier] || '';
+  const body = `${byAdmin ? 'נפתח אירוע חדש מ-/admin' : 'נרשם אירוע חדש באתר (מחכה לאישור שלך)'}: ${String(eventTitle || '').slice(0, 80)}${pkg ? ' · חבילה ' + pkg : ''}`;
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+  fetch('https://ntfy.sh/' + topic, { method: 'POST', body, headers: { Title: 'VANUE: אירוע חדש', Tags: 'tada' }, signal: ctrl.signal })
+    .catch((e) => console.error('ntfy alert failed', e && e.message))
+    .finally(() => clearTimeout(t));
 }
 // a temporary password that is easy to type from a WhatsApp message (no 0/O, 1/l/I)
 function tempPassword() {
@@ -989,6 +1002,12 @@ app.post('/api/rsvp/:slug', async (req, res) => {
   if (!status || b.consent !== true) return res.status(400).json({ error: 'invalid' });
   if (guestBlocked(slug)) return res.status(403).json({ error: 'event_inactive', status: guestBlocked(slug) });
   if (rateLimited('rsvp:' + slug + ':' + req.ip, 120, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  if (!b.token) {
+    // the general link: a hidden field people never see; a bot that fills it gets a normal-looking answer and nothing is saved
+    if (str(b.website, 200).trim()) { console.log('rsvp honeypot hit', slug); return res.json({ ok: true, count: 0 }); }
+    // generous enough for a family on one Wi-Fi, low enough to stop someone filling the list with fake answers
+    if (rateLimited('rsvpgen:' + slug + ':' + req.ip, 30, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  }
   let client;
   try {
     client = await pool.connect();
@@ -1383,6 +1402,65 @@ app.post('/api/admin/events/:slug/sent', requireSiteAdmin, smallJson, async (req
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('POST /api/admin/sent error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally {
+    if (client) client.release();
+  }
+});
+// The site admin fixes a guest's phone number in any event (empty clears it).
+app.post('/api/admin/events/:slug/guests/:id/phone', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const id = toInt(req.params.id, 0, 1e9, -1);
+  const raw = str((req.body || {}).phone, 25).trim();
+  const pk = raw ? phoneKey(raw) : '';
+  if (id < 0) return res.status(400).json({ error: 'invalid' });
+  if (raw && !phoneValid(pk)) return res.status(400).json({ error: 'bad_phone' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [req.params.slug]);
+    const g = rows.length && (rows[0].data.guests || []).find((x) => x.id === id);
+    if (!g) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_found' }); }
+    g.phone = pk;
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [req.params.slug, rows[0].data, Date.now()]);
+    await client.query('COMMIT');
+    res.json({ ok: true, phone: g.phone });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/admin/guest phone error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally {
+    if (client) client.release();
+  }
+});
+// The site admin deletes a whole event for good (event, guests, photos, owner account).
+// The page asks him to type the event's name, and the server checks that name again.
+app.post('/api/admin/events/:slug/delete', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const slug = req.params.slug;
+  const typed = str((req.body || {}).confirm, 120).trim();
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT o.name, s.data->'ev'->>'hosts' AS hosts FROM event_owners o LEFT JOIN event_state s ON s.slug = o.slug WHERE o.slug = $1 FOR UPDATE OF o`, [slug]);
+    if (!rows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_found' }); }
+    const title = String(rows[0].hosts || rows[0].name || slug).trim();
+    if (!typed || (typed !== title && typed !== slug)) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'confirm_mismatch' }); }
+    await client.query('DELETE FROM event_photos WHERE slug = $1', [slug]);
+    await client.query('DELETE FROM event_state WHERE slug = $1', [slug]);
+    await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
+    await client.query('INSERT INTO deleted_slugs (slug) VALUES ($1) ON CONFLICT (slug) DO UPDATE SET deleted_at = now()', [slug]);
+    await client.query('COMMIT');
+    sessionVer.delete(slug); // the owner's sessions stop working, also after a restart
+    eventStatus.delete(slug); eventFeatures.delete(slug); tierCache.delete(slug); managedSet.delete(slug); mustChangePw.delete(slug);
+    console.log('event deleted by site admin', slug);
+    res.json({ ok: true });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/admin/delete error', err);
     res.status(500).json({ error: 'server_error' });
   } finally {
     if (client) client.release();

@@ -103,6 +103,11 @@
   <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
   <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
   <div id="evList"></div>
+  <details style="margin-top:18px;border-top:1px solid #e6dccd;padding-top:10px"><summary style="cursor:pointer;color:#a3332b;font-weight:600">מחיקת האירוע</summary>
+    <p style="font-size:14px;margin:8px 0">המחיקה <b>סופית ואי אפשר לבטל אותה</b>: ההזמנה, כל המוזמנים והתשובות, התמונות וחשבון בעל האירוע נמחקים. כדאי להוריד קודם עותק (ייצוא לאקסל מתוך דף הניהול של האירוע).</p>
+    <label style="font-size:14px">כדי לאשר, כתוב את שם האירוע: <b id="delName"></b><br><input id="delConfirm" autocomplete="off" style="margin-top:6px;width:260px" oninput="document.getElementById('delBtn').disabled=this.value.trim()!==DEL_NAME"></label>
+    <button id="delBtn" disabled onclick="deleteEv()" style="margin-inline-start:8px;background:#a3332b;color:#fff">מחיקה לצמיתות</button>
+  </details>
 </div></div>
 
 <section>
@@ -220,14 +225,26 @@ async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שים לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
   document.querySelectorAll('[data-feat]').forEach(c=>{c.checked=(e.features||[]).includes(c.dataset.feat);c.onchange=saveFeat});
   document.getElementById('tierSel').value=e.tier||'';renderMng();
+  DEL_NAME=String(CUR.ev.hosts||e.ownerName||slug).trim();document.getElementById('delName').textContent=DEL_NAME;
+  document.getElementById('delConfirm').value='';document.getElementById('delBtn').disabled=true;document.querySelector('#evPanel details').open=false;
   document.getElementById('evFilter').onchange=renderEv;renderEv();document.getElementById('evPanel').classList.add('on')}
+let DEL_NAME='';
+async function deleteEv(){const typed=document.getElementById('delConfirm').value.trim();if(typed!==DEL_NAME)return;
+  if(!confirm('למחוק לצמיתות את "'+DEL_NAME+'"? אי אפשר לבטל את זה.'))return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/delete',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({confirm:typed})});
+  if(!r.ok){alert('המחיקה נכשלה ('+r.status+')');return}alert('האירוע נמחק');closeEv()}
+async function editPhone(id){const g=CUR.guests.find(x=>x.id===id);if(!g)return;
+  const v=prompt('מספר טלפון חדש ל'+(g.name||'אורח')+' (ריק = מחיקת המספר):',g.phone||'');if(v===null)return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/guests/'+Number(id)+'/phone',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({phone:v})});
+  const d=await r.json().catch(()=>({}));if(!r.ok){alert(d.error==='bad_phone'?'המספר לא תקין. מספר מחו״ל: עם + וקידומת המדינה':'השמירה נכשלה ('+r.status+')');return}
+  g.phone=d.phone;renderEv()}
 function closeEv(){document.getElementById('evPanel').classList.remove('on');CUR=null;load()}
 function renderEv(){const f=document.getElementById('evFilter').value;
   const L=CUR.guests.filter(g=>f==='all'||(f==='todo'?!g.invSent:g.status==='pending'));
   document.getElementById('evCount').textContent=`${L.length} מתוך ${CUR.guests.length}`;
   document.getElementById('evList').innerHTML=L.length?`<table><thead><tr><th>שם</th><th>טלפון</th><th>קבוצה</th><th>מצב</th><th>שליחה</th></tr></thead><tbody>${L.map(g=>{const ph=intl(g.phone);
     const st=g.status==='yes'?`<span class="stat yes">מגיעים ${esc(g.count||1)}</span>`:g.status==='no'?'<span class="stat no">לא מגיעים</span>':'<span class="stat pend">לא ענו</span>';
-    return `<tr><td>${esc(g.name)}</td><td dir="ltr">${esc(g.phone)}</td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${esc(g.reminded)} תזכורות</span>`:''}</td>
+    return `<tr><td>${esc(g.name)}</td><td><span dir="ltr">${esc(g.phone)}</span> <button type="button" class="ghost" style="padding:1px 6px;font-size:12px" onclick="editPhone(${Number(g.id)})" aria-label="עריכת הטלפון של ${esc(g.name)}">עריכה</button></td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${esc(g.reminded)} תזכורות</span>`:''}</td>
     <td>${ph?`<a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(inviteText(g)))}" onclick="markSent(${Number(g.id)},'invite')">הזמנה</a>${g.status==='pending'?`<a class="wa rem" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(remindText(g)))}" onclick="markSent(${Number(g.id)},'remind')">תזכורת</a>`:''}`:'<span style="color:#8a7f73">אין מספר תקין</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">אין מוזמנים בסינון הזה</div>'}
 async function markSent(id,kind){const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/sent',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({id,kind})});
   if(r.ok){const d=await r.json();const g=CUR.guests.find(x=>x.id===id);if(g){g.invSent=d.invSent;g.reminded=d.reminded}setTimeout(renderEv,300)}}
