@@ -134,7 +134,78 @@ async function initDb() {
   }
 }
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;     // one photo after the browser shrinks it
-const EVENT_PHOTOS_MAX_BYTES = 40 * 1024 * 1024; // whole gallery of one event
+const EVENT_PHOTOS_MAX_BYTES = 40 * 1024 * 1024; // whole gallery of one event (photos in the database)
+const R2_EVENT_MAX_PHOTOS = 1500;                  // one event's gallery in R2 (about 600 MB of shrunk photos)
+const R2_EVENT_MAX_BYTES = 800 * 1024 * 1024;
+const R2_TOTAL_MAX_BYTES = 9.5 * 1024 * 1024 * 1024; // stays under R2's free 10 GB
+// --- Cloudflare R2 (S3-compatible storage) for gallery photos ---
+// On only when R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET are all set; otherwise
+// photos stay in the database as before. The bucket stays private: the site checks who may see a photo,
+// then sends the browser to a short-lived signed link. A photo in R2 is a row in event_photos with empty
+// bytes and its size in the mime field ("image/jpeg; r2size=12345"), so the table itself is unchanged.
+const R2 = (() => {
+  const a = String(process.env.R2_ACCOUNT_ID || '').trim(), k = String(process.env.R2_ACCESS_KEY_ID || '').trim();
+  const s = String(process.env.R2_SECRET_ACCESS_KEY || '').trim(), b = String(process.env.R2_BUCKET || '').trim();
+  if (!/^[a-f0-9]{32}$/i.test(a) || !k || !s || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(b)) return null;
+  // R2_ENDPOINT is optional, for a bucket in the EU jurisdiction (https://<account>.eu.r2.cloudflarestorage.com)
+  let base;
+  try { base = new URL(String(process.env.R2_ENDPOINT || '').trim() || `https://${a}.r2.cloudflarestorage.com`); } catch (e) { return null; }
+  if (base.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(base.hostname)) return null; // https only (plain http only for a local test)
+  return { origin: base.origin, host: base.host, key: k, secret: s, bucket: b, region: 'auto', service: 's3' };
+})();
+const sha256hex = (d) => crypto.createHash('sha256').update(d).digest('hex');
+const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+const rfc3986 = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+// AWS Signature Version 4. cfg: { host, key, secret, region, service }. Returns the signature parts.
+function sigV4(cfg, { method, path, query = {}, headers = {}, payloadHash, amzDate }) {
+  const date = amzDate.slice(0, 8);
+  const scope = `${date}/${cfg.region}/${cfg.service}/aws4_request`;
+  const hk = Object.keys(headers).map((h) => h.toLowerCase()).sort();
+  const hv = Object.fromEntries(Object.entries(headers).map(([h, v]) => [h.toLowerCase(), String(v).trim().replace(/\s+/g, ' ')]));
+  const canonHeaders = hk.map((h) => `${h}:${hv[h]}\n`).join('');
+  const signedHeaders = hk.join(';');
+  const canonQuery = Object.keys(query).sort().map((q) => `${rfc3986(q)}=${rfc3986(query[q])}`).join('&');
+  const canonReq = [method, path, canonQuery, canonHeaders, signedHeaders, payloadHash].join('\n');
+  const toSign = ['AWS4-HMAC-SHA256', amzDate, scope, sha256hex(canonReq)].join('\n');
+  const kSig = hmac(hmac(hmac(hmac('AWS4' + cfg.secret, date), cfg.region), cfg.service), 'aws4_request');
+  return { signature: crypto.createHmac('sha256', kSig).update(toSign).digest('hex'), scope, signedHeaders, canonQuery };
+}
+const amzNow = () => new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const r2Key = (slug, id) => `photos/${slug}/${id}`;
+const r2Path = (key) => '/' + R2.bucket + '/' + key.split('/').map(rfc3986).join('/');
+async function r2Request(method, key, body, contentType) {
+  const amzDate = amzNow(), path = r2Path(key);
+  const payloadHash = body ? sha256hex(body) : sha256hex('');
+  const headers = { host: R2.host, 'x-amz-content-sha256': payloadHash, 'x-amz-date': amzDate };
+  if (contentType) headers['content-type'] = contentType;
+  const { signature, scope, signedHeaders } = sigV4(R2, { method, path, headers, payloadHash, amzDate });
+  const h = { ...headers, Authorization: `AWS4-HMAC-SHA256 Credential=${R2.key}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}` };
+  delete h.host;
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 20000);
+  try { return await fetch(`${R2.origin}${path}`, { method, headers: h, body: body || undefined, signal: ctrl.signal }); }
+  finally { clearTimeout(t); }
+}
+async function r2Put(key, bytes, mime) { const r = await r2Request('PUT', key, bytes, mime); if (!r.ok) throw new Error('R2 PUT ' + r.status); }
+async function r2Get(key) { const r = await r2Request('GET', key); if (!r.ok) throw new Error('R2 GET ' + r.status); return Buffer.from(await r.arrayBuffer()); }
+async function r2Delete(key) { const r = await r2Request('DELETE', key); if (!r.ok && r.status !== 404) throw new Error('R2 DELETE ' + r.status); }
+// A signed link to one photo that works for a few minutes only.
+function r2SignedUrl(key, seconds = 600, cfg = R2, amzDate = amzNow()) {
+  const path = cfg === R2 ? r2Path(key) : key;
+  const query = { 'X-Amz-Algorithm': 'AWS4-HMAC-SHA256', 'X-Amz-Credential': `${cfg.key}/${amzDate.slice(0, 8)}/${cfg.region}/${cfg.service}/aws4_request`,
+    'X-Amz-Date': amzDate, 'X-Amz-Expires': String(seconds), 'X-Amz-SignedHeaders': 'host' };
+  const { signature, canonQuery } = sigV4(cfg, { method: 'GET', path, query, headers: { host: cfg.host }, payloadHash: 'UNSIGNED-PAYLOAD', amzDate });
+  return `${cfg.origin || 'https://' + cfg.host}${path}?${canonQuery}&X-Amz-Signature=${signature}`;
+}
+const r2SizeOf = (mime) => { const m = /;\s*r2size=(\d+)/.exec(mime || ''); return m ? +m[1] : null; };
+const plainMime = (mime) => String(mime || '').split(';')[0].trim();
+// best effort: a photo whose row is gone but whose file stays in R2 only takes space, it can't be seen
+function r2DeleteMany(slug, ids) {
+  if (!R2 || !ids.length) return;
+  (async () => { for (const id of ids) { try { await r2Delete(r2Key(slug, id)); } catch (e) { console.warn('R2 delete failed', slug, id, e.message); } } })();
+}
+async function r2IdsOf(q, slug) {
+  return (await q.query("SELECT id FROM event_photos WHERE slug = $1 AND mime LIKE '%r2size=%'", [slug])).rows.map((r) => r.id);
+}
 function decodePhoto(p) {
   const m = typeof p === 'string' && /^data:image\/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(p);
   if (!m) return null;
@@ -576,6 +647,7 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
     if (!rows.length) return res.status(401).json({ error: 'not_authenticated' });
     if (!checkPassword(password, rows[0].password_hash)) { noteFail(key); return res.status(403).json({ error: 'wrong_password' }); }
     await client.query('BEGIN');
+    const r2ids = await r2IdsOf(client, slug);
     await client.query('DELETE FROM event_photos WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_state WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
@@ -583,6 +655,7 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
     await client.query('COMMIT');
     sessionVer.delete(slug); // any old session cookie for this event stops working, also after a restart
     eventStatus.delete(slug);
+    r2DeleteMany(slug, r2ids); r2Used.at = 0;
     clearSessionCookie(res);
     console.log('event deleted by owner', slug);
     res.json({ ok: true });
@@ -1079,6 +1152,7 @@ app.post('/api/rsvp/:slug', async (req, res) => {
 });
 
 const dbSize = { b: 0, at: 0 }; // keeps the free 500 MB database from filling up with photos
+const r2Used = { b: 0, at: 0 }; // photos in R2, counted from the database rows
 // Gallery upload (guests and owner). Images only, one at a time.
 app.post('/api/photos/:slug', async (req, res) => {
   const slug = req.params.slug;
@@ -1098,16 +1172,37 @@ app.post('/api/photos/:slug', async (req, res) => {
     try {
       await client.query('BEGIN');
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['photos:' + slug]);
-      const tot = await client.query('SELECT COUNT(*)::int AS n, COALESCE(SUM(octet_length(bytes)),0)::bigint AS b FROM event_photos WHERE slug = $1', [slug]);
-      if (Date.now() - dbSize.at > 5 * 60 * 1000) {
-        dbSize.b = +(await client.query('SELECT pg_database_size(current_database())::bigint AS b')).rows[0].b; dbSize.at = Date.now();
+      const tot = await client.query(`SELECT COUNT(*)::int AS n, COALESCE(SUM(CASE WHEN octet_length(bytes) > 0 THEN octet_length(bytes)
+        ELSE coalesce(substring(mime from 'r2size=(\\d+)')::bigint, 0) END),0)::bigint AS b FROM event_photos WHERE slug = $1`, [slug]);
+      if (R2) {
+        if (Date.now() - r2Used.at > 5 * 60 * 1000) {
+          r2Used.b = +(await client.query("SELECT coalesce(sum(substring(mime from 'r2size=(\\d+)')::bigint),0)::bigint AS b FROM event_photos WHERE mime LIKE '%r2size=%'")).rows[0].b; r2Used.at = Date.now();
+        }
+        if (r2Used.b + d.bytes.length > R2_TOTAL_MAX_BYTES) { await client.query('ROLLBACK'); console.error('photo upload refused: R2 storage near the free 10 GB'); return res.status(409).json({ error: 'gallery_full' }); }
+        if (tot.rows[0].n >= R2_EVENT_MAX_PHOTOS || +tot.rows[0].b + d.bytes.length > R2_EVENT_MAX_BYTES) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'gallery_full' }); }
+        ins = await client.query("INSERT INTO event_photos (slug, mime, bytes) VALUES ($1, $2, ''::bytea) RETURNING id", [slug, d.mime + '; r2size=' + d.bytes.length]);
+        r2Used.b += d.bytes.length;
+      } else {
+        if (Date.now() - dbSize.at > 5 * 60 * 1000) {
+          dbSize.b = +(await client.query('SELECT pg_database_size(current_database())::bigint AS b')).rows[0].b; dbSize.at = Date.now();
+        }
+        if (dbSize.b > 420 * 1048576) { await client.query('ROLLBACK'); console.error('photo upload refused: database near the free limit'); return res.status(409).json({ error: 'gallery_full' }); }
+        if (tot.rows[0].n >= 300 || +tot.rows[0].b + d.bytes.length > EVENT_PHOTOS_MAX_BYTES) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'gallery_full' }); }
+        ins = await client.query('INSERT INTO event_photos (slug, mime, bytes) VALUES ($1, $2, $3) RETURNING id', [slug, d.mime, d.bytes]);
       }
-      if (dbSize.b > 420 * 1048576) { await client.query('ROLLBACK'); console.error('photo upload refused: database near the free limit'); return res.status(409).json({ error: 'gallery_full' }); }
-      if (tot.rows[0].n >= 300 || +tot.rows[0].b + d.bytes.length > EVENT_PHOTOS_MAX_BYTES) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'gallery_full' }); }
-      ins = await client.query('INSERT INTO event_photos (slug, mime, bytes) VALUES ($1, $2, $3) RETURNING id', [slug, d.mime, d.bytes]);
       await client.query('UPDATE event_state SET updated_at = to_timestamp($2 / 1000.0) WHERE slug = $1', [slug, Date.now()]);
       await client.query('COMMIT');
     } catch (e) { try { await client.query('ROLLBACK'); } catch (_) {} throw e; } finally { client.release(); }
+    if (R2) {
+      try { await r2Put(r2Key(slug, ins.rows[0].id), d.bytes, d.mime); }
+      catch (e) {
+        // the file didn't reach R2: take the row out again so the gallery shows no broken photo
+        await pool.query('DELETE FROM event_photos WHERE slug = $1 AND id = $2', [slug, ins.rows[0].id]).catch(() => {});
+        r2Used.at = 0;
+        console.error('R2 upload failed', e.message);
+        return res.status(502).json({ error: 'upload_failed' });
+      }
+    }
     res.json({ ok: true, url: `/api/photos/${encodeURIComponent(slug)}/${ins.rows[0].id}` });
   } catch (err) {
     console.error('POST /api/photos error', err);
@@ -1120,7 +1215,13 @@ app.get('/api/photos/:slug/:id', async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT mime, bytes FROM event_photos WHERE slug = $1 AND id = $2', [req.params.slug, req.params.id]);
     if (!rows.length) return res.status(404).end();
-    res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" });
+    if (r2SizeOf(rows[0].mime) !== null) {
+      // a photo in R2: after the same check as above, the browser gets a link that works for 10 minutes
+      if (!R2) return res.status(404).end();
+      res.set({ 'Cache-Control': 'private, max-age=300', 'Referrer-Policy': 'no-referrer' });
+      return res.redirect(302, r2SignedUrl(r2Key(req.params.slug, req.params.id)));
+    }
+    res.set({ 'Content-Type': plainMime(rows[0].mime), 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': "default-src 'none'; sandbox" });
     res.send(rows[0].bytes);
   } catch (err) {
     console.error('GET photo error', err);
@@ -1155,9 +1256,13 @@ async function sendPhotosZip(req, res, slug) {
     if (aborted) return;
     const r = (await pool.query('SELECT mime, bytes, created_at FROM event_photos WHERE slug = $1 AND id = $2', [slug, id])).rows[0];
     if (!r) continue;
+    let data = r.bytes;
+    if (r2SizeOf(r.mime) !== null) {
+      if (!R2) continue;
+      try { data = await r2Get(r2Key(slug, id)); } catch (e) { console.warn('zip: R2 photo missing', slug, id, e.message); continue; }
+    }
     n++;
-    const name = Buffer.from(`photo-${String(n).padStart(3, '0')}.${PHOTO_EXT[r.mime] || 'jpg'}`);
-    const data = r.bytes; const crc = crc32(data); const { time, date } = dosTime(r.created_at);
+    const name = Buffer.from(`photo-${String(n).padStart(3, '0')}.${PHOTO_EXT[plainMime(r.mime)] || 'jpg'}`); const crc = crc32(data); const { time, date } = dosTime(r.created_at);
     const lh = Buffer.alloc(30);
     lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0, 6); lh.writeUInt16LE(0, 8);
     lh.writeUInt16LE(time, 10); lh.writeUInt16LE(date, 12); lh.writeUInt32LE(crc, 14);
@@ -1190,7 +1295,8 @@ app.delete('/api/photos/:slug/:id', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
   try {
-    await pool.query('DELETE FROM event_photos WHERE slug = $1 AND id = $2', [req.params.slug, req.params.id]);
+    const del = await pool.query('DELETE FROM event_photos WHERE slug = $1 AND id = $2 RETURNING mime', [req.params.slug, req.params.id]);
+    if (del.rows.length && r2SizeOf(del.rows[0].mime) !== null) { r2DeleteMany(req.params.slug, [+req.params.id]); r2Used.at = 0; }
     pool.query('UPDATE event_state SET updated_at = to_timestamp($2 / 1000.0) WHERE slug = $1', [req.params.slug, Date.now()]).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
@@ -1450,6 +1556,7 @@ app.post('/api/admin/events/:slug/delete', requireSiteAdmin, smallJson, async (r
     if (!rows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_found' }); }
     const title = String(rows[0].hosts || rows[0].name || slug).trim();
     if (!typed || (typed !== title && typed !== slug)) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'confirm_mismatch' }); }
+    const r2ids = await r2IdsOf(client, slug);
     await client.query('DELETE FROM event_photos WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_state WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
@@ -1457,6 +1564,7 @@ app.post('/api/admin/events/:slug/delete', requireSiteAdmin, smallJson, async (r
     await client.query('COMMIT');
     sessionVer.delete(slug); // the owner's sessions stop working, also after a restart
     eventStatus.delete(slug); eventFeatures.delete(slug); tierCache.delete(slug); managedSet.delete(slug); mustChangePw.delete(slug);
+    r2DeleteMany(slug, r2ids); r2Used.at = 0;
     console.log('event deleted by site admin', slug);
     res.json({ ok: true });
   } catch (err) {
@@ -1695,10 +1803,12 @@ async function purgeOldPhotos() {
       try {
         await client.query('BEGIN');
         await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['photos:' + r.slug]);
+        const r2ids = await r2IdsOf(client, r.slug);
         const del = await client.query('DELETE FROM event_photos WHERE slug = $1', [r.slug]);
         // the mark lets a restore from an older backup skip these photos
         await client.query(`UPDATE event_state SET data = data || jsonb_build_object('photosPurgedAt', to_jsonb(now()::text)), updated_at = now() WHERE slug = $1`, [r.slug]);
         await client.query('COMMIT');
+        r2DeleteMany(r.slug, r2ids); r2Used.at = 0;
         console.log('gallery photos deleted 30 days after the event:', r.slug, del.rowCount);
       } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
     }
