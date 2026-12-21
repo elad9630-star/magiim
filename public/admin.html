@@ -101,6 +101,12 @@
     <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (200)</option><option value="m">רגילה (400)</option><option value="l">גדולה (600)</option><option value="x">ענקית (600+)</option></select></label>
   </div>
   <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
+  <div class="bar" id="waBar" hidden style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:8px;padding:8px">
+    <b style="font-size:14px">וואטסאפ רשמי:</b>
+    <button onclick="waSend('invite')">שליחת הזמנה לכולם</button>
+    <button class="ghost" onclick="waSend('remind')">תזכורת למי שלא ענה</button>
+    <span id="waProg" style="font-size:13px;color:#4a5a4a"></span>
+  </div>
   <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
   <div id="evList"></div>
   <details style="margin-top:18px;border-top:1px solid #e6dccd;padding-top:10px"><summary style="cursor:pointer;color:#a3332b;font-weight:600">מחיקת האירוע</summary>
@@ -218,6 +224,24 @@ function inviteText(g){const ev=CUR.ev;
   if(ev.venue)L.push(ev.venue+(ev.address?', '+ev.address:''));if(ev.note)L.push(ev.note);
   L.push('','לאישור הגעה:',glink(g));return L.filter((x,i)=>x||L[i-1]).join('\n')}
 function remindText(g){const ev=CUR.ev;return `היי ${g.name} 👋\nרק מזכירים: ${ev.typeLabel||TYPE_LABEL[ev.type]||'האירוע'} של ${ev.hosts||''}${ev.date?' ב'+fdate(ev.date):''}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: ${glink(g)}`}
+let WA_ON=false;fetch('/api/admin/wa').then(r=>r.ok?r.json():{}).then(d=>{WA_ON=!!d.on}).catch(()=>{});
+const WA_TPL={vanue_wedding:'הזמנה לחתונה',vanue_mitzvah:'הזמנה לבר/בת מצווה',vanue_event:'הזמנה לאירוע',vanue_reminder:'תזכורת'};
+const WA_ERR={missing_hosts:'לאירוע אין שם (בעלי השמחה)',missing_date:'לאירוע אין תאריך',missing_venue:'לאירוע אין מקום או כתובת',event_not_approved:'האירוע עוד לא מאושר',already_sending:'כבר יש שליחה פעילה לאירוע הזה',wa_off:'וואטסאפ רשמי עוד לא מחובר',count_changed:'רשימת הנמענים השתנתה, נסה שוב'};
+async function waSend(kind){const post=b=>fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/wa-send',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify(b)});
+  let r=await post({kind,dry:true}),d=await r.json().catch(()=>({}));
+  if(!r.ok){alert(WA_ERR[d.error]||'הבדיקה נכשלה ('+r.status+')');return}
+  const sk=d.skippedCount?`\n\nבלי מספר תקין, לא יקבלו (${d.skippedCount}): ${d.skipped.join(', ')}${d.skippedCount>d.skipped.length?'…':''}`:'';
+  if(!d.count){alert((kind==='invite'?'אין למי לשלוח: כולם כבר קיבלו הזמנה בוואטסאפ, או שאין מספרים תקינים.':'אין למי לשלוח תזכורת: כולם כבר ענו.')+sk);return}
+  if(!confirm(`לשלוח ${kind==='invite'?'הזמנה':'תזכורת'} ל-${d.count} מוזמנים בוואטסאפ?\nתבנית: ${WA_TPL[d.template]||d.template} (${d.template})\nההודעות יוצאות מיד ואי אפשר לבטל אותן.`+sk))return;
+  r=await post({kind,count:d.count});d=await r.json().catch(()=>({}));
+  if(!r.ok){alert(WA_ERR[d.error]||'השליחה נכשלה ('+r.status+')');return}
+  waPoll(CUR.slug)}
+async function waPoll(slug){if(!CUR||CUR.slug!==slug)return;const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/wa-job');const j=r.ok?await r.json():null;const el=document.getElementById('waProg');
+  if(!j){el.textContent='';return}
+  el.textContent=`${j.done?'הסתיים':'שולח…'} ${j.sent} נשלחו${j.failed?`, ${j.failed} נכשלו`:''} מתוך ${j.total}${j.stopped?' · נעצר: '+j.stopped:''}`;
+  if(!j.done)setTimeout(()=>waPoll(slug),2000);else{const g=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/guests');if(g.ok&&CUR&&CUR.slug===slug){CUR.guests=(await g.json()).guests||[];renderEv()}}}
+function waBadge(w){if(!w)return'';const m={sent:['נשלח בוואטסאפ','#6b7b6b'],delivered:['נמסר','#2f7a3a'],read:['נקרא','#1f5fa8'],failed:['וואטסאפ נכשל','#a3332b']}[w.st];
+  return m?` <span style="color:${m[1]};font-size:12px" title="${esc(w.err||'')}">● ${m[0]}</span>`:''}
 async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/guests');if(!r.ok){alert('הטעינה נכשלה ('+r.status+')');return}
   const d=await r.json();CUR={slug,e,ev:d.ev||{},guests:d.guests||[]};
@@ -227,6 +251,7 @@ async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   document.getElementById('tierSel').value=e.tier||'';renderMng();
   DEL_NAME=String(CUR.ev.hosts||e.ownerName||slug).trim();document.getElementById('delName').textContent=DEL_NAME;
   document.getElementById('delConfirm').value='';document.getElementById('delBtn').disabled=true;document.querySelector('#evPanel details').open=false;
+  document.getElementById('waBar').hidden=!WA_ON;document.getElementById('waProg').textContent='';if(WA_ON)waPoll(slug);
   document.getElementById('evFilter').onchange=renderEv;renderEv();document.getElementById('evPanel').classList.add('on')}
 let DEL_NAME='';
 async function deleteEv(){const typed=document.getElementById('delConfirm').value.trim();if(typed!==DEL_NAME)return;
@@ -244,7 +269,7 @@ function renderEv(){const f=document.getElementById('evFilter').value;
   document.getElementById('evCount').textContent=`${L.length} מתוך ${CUR.guests.length}`;
   document.getElementById('evList').innerHTML=L.length?`<table><thead><tr><th>שם</th><th>טלפון</th><th>קבוצה</th><th>מצב</th><th>שליחה</th></tr></thead><tbody>${L.map(g=>{const ph=intl(g.phone);
     const st=g.status==='yes'?`<span class="stat yes">מגיעים ${esc(g.count||1)}</span>`:g.status==='no'?'<span class="stat no">לא מגיעים</span>':'<span class="stat pend">לא ענו</span>';
-    return `<tr><td>${esc(g.name)}</td><td><span dir="ltr">${esc(g.phone)}</span> <button type="button" class="ghost" style="padding:1px 6px;font-size:12px" onclick="editPhone(${Number(g.id)})" aria-label="עריכת הטלפון של ${esc(g.name)}">עריכה</button></td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${esc(g.reminded)} תזכורות</span>`:''}</td>
+    return `<tr><td>${esc(g.name)}</td><td><span dir="ltr">${esc(g.phone)}</span> <button type="button" class="ghost" style="padding:1px 6px;font-size:12px" onclick="editPhone(${Number(g.id)})" aria-label="עריכת הטלפון של ${esc(g.name)}">עריכה</button></td><td>${esc(g.group)}</td><td>${st} ${g.invSent?'<span class="done">✓ הזמנה נשלחה</span>':''} ${g.reminded?`<span class="done">✓ ${esc(g.reminded)} תזכורות</span>`:''}${waBadge(g.wa)}</td>
     <td>${ph?`<a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(inviteText(g)))}" onclick="markSent(${Number(g.id)},'invite')">הזמנה</a>${g.status==='pending'?`<a class="wa rem" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(remindText(g)))}" onclick="markSent(${Number(g.id)},'remind')">תזכורת</a>`:''}`:'<span style="color:#8a7f73">אין מספר תקין</span>'}</td></tr>`}).join('')}</tbody></table>`:'<div class="empty">אין מוזמנים בסינון הזה</div>'}
 async function markSent(id,kind){const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/sent',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({id,kind})});
   if(r.ok){const d=await r.json();const g=CUR.guests.find(x=>x.id===id);if(g){g.invSent=d.invSent;g.reminded=d.reminded}setTimeout(renderEv,300)}}

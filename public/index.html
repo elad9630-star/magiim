@@ -4159,12 +4159,15 @@ function renameGroup(){const ex=groupsInUse();if(!ex.length){toast('עוד אי�
  const from=gClean(prompt('איזו קבוצה לשנות?\n'+ex.join(', '),$('#qGroup').value||ex[0])||'');if(!from)return;if(!ex.includes(from)){toast('אין קבוצה בשם הזה');return}
  const to=prompt('השם החדש של הקבוצה "'+from+'" (ריק = להסיר את הקבוצה מכולם)',from);if(to===null)return;const t2=gClean(to).slice(0,60);
  guests.forEach(g=>{if((g.group||'').trim()===from)g.group=t2});if($('#qGroup').value===from)$('#qGroup').value=t2;renderDash();toast(t2?'שם הקבוצה עודכן':'הקבוצה הוסרה')}
+/* the official WhatsApp message's status, kept by the server */
+function waTag(w){const m=w&&{sent:['נשלח','#6b7b6b'],delivered:['נמסר','#2f7a3a'],read:['נקרא','#1f5fa8'],failed:['לא נמסר','#a3332b']}[w.st];
+ return m?`<br><small style="color:${m[1]};font-weight:400">וואטסאפ: ${m[0]}</small>`:''}
 function renderRows(){const q=$('#q').value.trim();
  {const sel=$('#qGroup'),cur=sel.value,ex=groupsInUse();sel.innerHTML=`<option value="">כל הקבוצות</option>${ex.map(x=>`<option ${x===cur?'selected':''}>${esc(x)}</option>`).join('')}<option value="__none" ${cur==='__none'?'selected':''}>בלי קבוצה</option><option value="__rename">שינוי שם קבוצה…</option>`;if(cur&&cur!=='__none'&&!ex.includes(cur))sel.value='';
   if(sel.value==='__rename'){sel.value='';setTimeout(renameGroup,0)}}
  const gq=$('#qGroup').value;
  const rows=guests.filter(g=>(filter==='all'||g.status===filter)&&(!q||String(g.name||'').includes(q)||String(g.phone||'').includes(q))&&(!gq||(gq==='__none'?!(g.group||'').trim():(g.group||'').trim()===gq)));
- $('#tbody').innerHTML=rows.map(g=>`<tr><td><b>${esc(g.name)}</b></td><td class="hide-m">${esc(g.phone)}</td><td class="hide-m side">${esc(g.group||'')}</td>
+ $('#tbody').innerHTML=rows.map(g=>`<tr><td><b>${esc(g.name)}</b>${waTag(g.wa)}</td><td class="hide-m">${esc(g.phone)}</td><td class="hide-m side">${esc(g.group||'')}</td>
   <td class="num">${g.status==='yes'?g.count:'–'}</td><td class="hide-m side">${mealSum(g)}</td>
   <td><select class="st ${g.status}" data-id="${g.id}" aria-label="סטטוס ${esc(g.name)}">${Object.entries(ST).map(([k,l])=>`<option value="${k}" ${k===g.status?'selected':''}>${l}</option>`).join('')}</select></td>
   <td class="hide-m side">${g.reminded?g.reminded+' נשלחו':'–'}</td>

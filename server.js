@@ -252,6 +252,7 @@ app.use((req, res, next) => {
     if (!isOwner(req, slug)) return res.status(401).json({ error: 'not_authenticated' });
     return (guestBlocked(slug) ? photoJson : bigJson)(req, res, next);
   }
+  if (req.method === 'POST' && req.path === '/api/wa/webhook') return express.raw({ type: '*/*', limit: '1mb' })(req, res, next);
   if (photoPost) {
     let slug = ''; try { slug = decodeURIComponent(req.path.split('/')[3] || ''); } catch (e) {}
     if (slug !== 'demo' && guestBlocked(slug)) return res.status(403).json({ error: 'event_inactive' });
@@ -947,7 +948,7 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
     if (!cur) {
       if (!inc.createdAt) inc.createdAt = Date.now();
       // only the site admin marks invitations sent, so a new guest always starts unsent
-      inc.invSent = false; inc.invSentAt = null; inc.reminded = 0;
+      inc.invSent = false; inc.invSentAt = null; inc.reminded = 0; delete inc.wa;
       out.push(inc); continue;
     }
     const merged = { ...inc };
@@ -957,6 +958,7 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
     if (cur.token && !merged.token) merged.token = cur.token;
     // only the site admin sends invitations and reminders, so the server's marks win
     merged.invSent = !!cur.invSent; merged.invSentAt = cur.invSentAt || null; merged.reminded = +cur.reminded || 0;
+    if (cur.wa) merged.wa = cur.wa; else delete merged.wa;
     if ((+cur.arrivedAt || 0) > (+inc.arrivedAt || 0) || (cur.arrived && !inc.arrived && !inc.arrivedAt)) {
       merged.arrived = !!cur.arrived; merged.arrivedAt = cur.arrivedAt || null;
     }
@@ -1483,7 +1485,7 @@ app.get('/api/admin/events/:slug/guests', requireSiteAdmin, async (req, res) => 
     const d = rows[0].data || {};
     const { customImg, waImg, hallImg, ogImg, ...ev } = d.ev || {};
     const guests = (d.guests || []).map((g) => ({ id: g.id, name: g.name, phone: g.phone, group: g.group || '', status: g.status,
-      count: g.count, token: g.token, invSent: !!g.invSent, reminded: +g.reminded || 0 }));
+      count: g.count, token: g.token, invSent: !!g.invSent, reminded: +g.reminded || 0, wa: g.wa ? { st: g.wa.st, err: g.wa.err || '', kind: g.wa.kind } : null }));
     res.set('Cache-Control', 'no-store');
     res.json({ ev, guests });
   } catch (err) {
@@ -1573,6 +1575,183 @@ app.post('/api/admin/events/:slug/delete', requireSiteAdmin, smallJson, async (r
     res.status(500).json({ error: 'server_error' });
   } finally {
     if (client) client.release();
+  }
+});
+// --- Official WhatsApp Cloud API (Meta) for invitations and reminders ---
+// On only when WA_PHONE_ID and WA_TOKEN are set. Only the site admin sends, from /admin, one event at a time.
+// Delivery statuses come back to /api/wa/webhook (WA_VERIFY_TOKEN for Meta's check, WA_APP_SECRET to
+// verify each call) and are kept on the guest in the event's JSON (g.wa), so the table itself is unchanged.
+const WA = (() => {
+  const phoneId = String(process.env.WA_PHONE_ID || '').trim(), token = String(process.env.WA_TOKEN || '').trim();
+  if (!/^\d{5,25}$/.test(phoneId) || !token) return null;
+  let base;
+  try { base = new URL(String(process.env.WA_API_BASE || '').trim() || 'https://graph.facebook.com/v21.0'); } catch (e) { return null; }
+  if (base.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(base.hostname)) return null; // plain http only for a local test
+  return { phoneId, token, base: base.href.replace(/\/+$/, ''), lang: String(process.env.WA_LANG || 'he').trim() || 'he' };
+})();
+const WA_TYPE_WORD = { wedding: 'חתונה', bar: 'בר המצווה', bat: 'בת המצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין',
+  birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
+const WA_ORDER = { sent: 1, delivered: 2, read: 3 };
+// one guest's phone in WhatsApp's format (country code, digits only), or '' when it can't be used
+function waNumber(p) {
+  const k = phoneKey(p || '');
+  if (!phoneValid(k)) return '';
+  return k.startsWith('+') ? k.slice(1) : '972' + k.slice(1);
+}
+const waClean = (v) => String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 200);
+// the template and its values for one guest; null with a reason when the event lacks what the text needs
+function waMessage(ev, g, kind, link) {
+  const hosts = waClean(ev.hosts), venue = waClean(ev.venue || ev.address);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date || '') ? new Date(ev.date + 'T12:00:00Z').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const word = waClean(ev.typeLabel) || WA_TYPE_WORD[ev.type] || 'האירוע';
+  if (!hosts || !date || (!venue && kind === 'invite')) return { error: !hosts ? 'missing_hosts' : !date ? 'missing_date' : 'missing_venue' };
+  const name = waClean(g.name) || 'אורח';
+  let name_, vals;
+  if (kind === 'remind') { name_ = 'vanue_reminder'; vals = [name, word, hosts, date, link]; }
+  else if (ev.type === 'wedding') { name_ = 'vanue_wedding'; vals = [name, hosts, date, venue, link]; }
+  else if (ev.type === 'bar' || ev.type === 'bat') { name_ = 'vanue_mitzvah'; vals = [name, word, hosts, date, venue, link]; }
+  else { name_ = 'vanue_event'; vals = [name, hosts, word, date, venue, link]; }
+  return { template: name_, vals };
+}
+async function waSendOne(to, tpl) {
+  const body = { messaging_product: 'whatsapp', to, type: 'template',
+    template: { name: tpl.template, language: { code: WA.lang }, components: [{ type: 'body', parameters: tpl.vals.map((t) => ({ type: 'text', text: t })) }] } };
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await fetch(`${WA.base}/${WA.phoneId}/messages`, { method: 'POST', signal: ctrl.signal,
+      headers: { Authorization: 'Bearer ' + WA.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.messages && d.messages[0] && d.messages[0].id) return { id: String(d.messages[0].id) };
+    const e = d.error || {};
+    return { error: { code: +e.code || r.status, msg: String(e.error_user_msg || e.message || 'HTTP ' + r.status).slice(0, 200) } };
+  } catch (e) { return { error: { code: 0, msg: 'network: ' + String(e.message).slice(0, 100) } }; }
+  finally { clearTimeout(t); }
+}
+// who gets a message: invite = everyone with a valid phone who didn't get it by WhatsApp yet; remind = no answer yet
+function waPlan(data, kind, base, slug) {
+  const ev = (data && data.ev) || {};
+  const list = [], skipped = [];
+  let reason = null;
+  for (const g of (data && data.guests) || []) {
+    if (kind === 'invite' && g.wa && g.wa.inv && g.wa.st !== 'failed') continue;
+    if (kind === 'remind' && (g.status && g.status !== 'pending')) continue;
+    const to = waNumber(g.phone);
+    if (!to || !g.token) { skipped.push(waClean(g.name) || ('#' + g.id)); continue; }
+    const link = `${base}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}`;
+    const m = waMessage(ev, g, kind, link);
+    if (m.error) { reason = m.error; break; }
+    list.push({ id: g.id, to, tpl: m });
+  }
+  return { list, skipped, reason, template: list[0] ? list[0].tpl.template : null };
+}
+// one record of the latest WhatsApp message on a guest; the webhook moves it forward
+async function waMark(slug, gid, patch) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [slug]);
+    const g = rows.length && (rows[0].data.guests || []).find((x) => x.id === gid);
+    if (!g) { await client.query('ROLLBACK'); return; }
+    patch(g);
+    await client.query('UPDATE event_state SET data = $2 WHERE slug = $1', [slug, rows[0].data]);
+    await client.query('COMMIT');
+  } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+}
+const waJobs = new Map(); // slug -> { kind, total, sent, failed, done, stopped, errors }
+async function waRun(slug, kind, list) {
+  const job = { kind, total: list.length, sent: 0, failed: 0, done: false, stopped: null, errors: [], startedAt: Date.now() };
+  waJobs.set(slug, job);
+  let inRow = 0;
+  for (const m of list) {
+    const r = await waSendOne(m.to, m.tpl);
+    const now = Date.now();
+    if (r.id) {
+      job.sent++; inRow = 0;
+      await waMark(slug, m.id, (g) => {
+        g.wa = { id: r.id, st: 'sent', at: now, kind, inv: (g.wa && g.wa.inv) || kind === 'invite' };
+        if (kind === 'invite') { g.invSent = true; g.invSentAt = g.invSentAt || now; } else g.reminded = (+g.reminded || 0) + 1;
+      }).catch((e) => console.error('wa mark failed', e.message));
+    } else {
+      job.failed++; inRow++;
+      if (job.errors.length < 20) job.errors.push(r.error.msg);
+      await waMark(slug, m.id, (g) => { g.wa = { ...(g.wa || {}), st: 'failed', at: now, kind, err: r.error.msg }; }).catch(() => {});
+      // a wrong token or a template Meta doesn't know fails every message: stop instead of trying them all
+      if ([190, 132000, 132001, 132005, 132012, 131031, 100].includes(r.error.code) || inRow >= 10) { job.stopped = r.error.msg; break; }
+    }
+    await new Promise((ok) => setTimeout(ok, 300)); // a few messages a second, well under Meta's limits
+  }
+  job.done = true;
+  console.log('whatsapp batch done', slug, kind, job.sent, 'sent', job.failed, 'failed', job.stopped ? 'stopped: ' + job.stopped : '');
+}
+
+app.get('/api/admin/wa', requireSiteAdmin, (req, res) => res.json({ on: !!WA, webhook: !!(process.env.WA_VERIFY_TOKEN && process.env.WA_APP_SECRET) }));
+// dry: true returns the count and the template for the confirm box; otherwise starts sending in the background
+app.post('/api/admin/events/:slug/wa-send', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  if (!WA) return res.status(409).json({ error: 'wa_off' });
+  const slug = req.params.slug, kind = (req.body || {}).kind;
+  if (!['invite', 'remind'].includes(kind)) return res.status(400).json({ error: 'invalid' });
+  if (guestBlocked(slug)) return res.status(409).json({ error: 'event_not_approved' });
+  const job = waJobs.get(slug);
+  if (job && !job.done) return res.status(409).json({ error: 'already_sending' });
+  try {
+    const { rows } = await pool.query('SELECT data FROM event_state WHERE slug = $1', [slug]);
+    if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    const plan = waPlan(rows[0].data, kind, siteUrl(req), slug);
+    if (plan.reason) return res.status(409).json({ error: plan.reason });
+    const out = { count: plan.list.length, template: plan.template, skipped: plan.skipped.slice(0, 50), skippedCount: plan.skipped.length };
+    if ((req.body || {}).dry === true || !plan.list.length) return res.json(out);
+    if ((req.body || {}).count !== plan.list.length) return res.status(409).json({ error: 'count_changed', ...out });
+    waRun(slug, kind, plan.list).catch((e) => { console.error('whatsapp batch error', e); const j = waJobs.get(slug); if (j) { j.done = true; j.stopped = 'server_error'; } });
+    res.json({ ...out, started: true });
+  } catch (err) {
+    console.error('POST /api/admin/wa-send error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+app.get('/api/admin/events/:slug/wa-job', requireSiteAdmin, (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(waJobs.get(req.params.slug) || null);
+});
+// Meta checks the webhook address once with a GET, then sends delivery statuses with POST.
+app.get('/api/wa/webhook', (req, res) => {
+  const vt = String(process.env.WA_VERIFY_TOKEN || '');
+  if (vt && req.query['hub.mode'] === 'subscribe' && req.query['hub.verify_token'] === vt) return res.type('text/plain').send(String(req.query['hub.challenge'] || ''));
+  res.status(403).end();
+});
+app.post('/api/wa/webhook', async (req, res) => {
+  const secret = String(process.env.WA_APP_SECRET || '');
+  const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const got = String(req.get('x-hub-signature-256') || '');
+  const want = 'sha256=' + crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  if (!secret || got.length !== want.length || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) return res.status(403).end();
+  res.sendStatus(200); // answer Meta at once; the statuses are saved after
+  let body; try { body = JSON.parse(raw.toString('utf8')); } catch (e) { return; }
+  const statuses = [];
+  for (const en of (body && body.entry) || []) for (const ch of (en && en.changes) || []) for (const st of ((ch && ch.value && ch.value.statuses) || [])) statuses.push(st);
+  for (const st of statuses.slice(0, 500)) {
+    const id = String(st.id || '').slice(0, 200), status = String(st.status || '');
+    if (!id || !['sent', 'delivered', 'read', 'failed'].includes(status)) continue;
+    try {
+      const { rows } = await pool.query(`SELECT slug FROM event_state WHERE data->'guests' @> $1::jsonb LIMIT 1`, [JSON.stringify([{ wa: { id } }])]);
+      if (!rows.length) continue;
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const r = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [rows[0].slug]);
+        const g = r.rows.length && (r.rows[0].data.guests || []).find((x) => x.wa && x.wa.id === id);
+        if (g) {
+          const cur = g.wa.st;
+          // statuses can arrive out of order: only move forward, and a failure always counts
+          if (status === 'failed' || cur === 'failed' ? status === 'failed' : (WA_ORDER[status] || 0) > (WA_ORDER[cur] || 0)) {
+            g.wa.st = status; g.wa.at = (+st.timestamp || 0) * 1000 || Date.now();
+            if (status === 'failed') g.wa.err = String((st.errors && st.errors[0] && (st.errors[0].title || st.errors[0].message)) || 'failed').slice(0, 200);
+            await client.query('UPDATE event_state SET data = $2 WHERE slug = $1', [rows[0].slug, r.rows[0].data]);
+          }
+        }
+        await client.query('COMMIT');
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    } catch (e) { console.warn('wa webhook status not saved', e.message); }
   }
 });
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
