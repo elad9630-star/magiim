@@ -1195,7 +1195,7 @@ const PAGE_META = {
   '/reset': ['סיסמה חדשה · VANUE', DEFAULT_OG_DESC],
 };
 const SEO_PATHS = new Set(['/', '/terms', '/privacy', '/accessibility']);
-const TIER_OFFERS = [['עד 200 מוזמנים', 199], ['עד 400 מוזמנים', 349], ['עד 600 מוזמנים', 549], ['600+ מוזמנים', 749]];
+const TIER_OFFERS = [['עד 200 מוזמנים', 199], ['עד 400 מוזמנים', 349], ['עד 600 מוזמנים', 449], ['600+ מוזמנים', 649]];
 function headExtra(req) {
   if (!req || !SEO_PATHS.has(req.path)) return '';
   const base = siteUrl(req);

@@ -189,7 +189,7 @@ async function setStatus(slug,status){
 let EVENTS=[],CUR=null,TOT={};setTimeout(newQuote,0);
 const TIER_NAME={s:'קטנה (200)',m:'רגילה (400)',l:'גדולה (600)',x:'ענקית (600+)'},FEAT_NAME={gallery:'גלריה',thanks:'הודעת תודה'},ADD_NAME={...FEAT_NAME};
 /* the site's price list (same as the price page): one-time per event, no discounts */
-const PRICE_T={s:199,m:349,l:549,x:749},PRICE_A={gallery:79,thanks:50};
+const PRICE_T={s:199,m:349,l:449,x:649},PRICE_A={gallery:79,thanks:50};
 function quote(t,adds){return (PRICE_T[t]||0)+(adds||[]).reduce((s,a)=>s+(PRICE_A[a]||0),0)}
 function quoteText(t,adds){return '₪'+quote(t,adds).toLocaleString('he-IL')}
 const TYPE_LABEL={wedding:'חתונה',bar:'בר מצווה',bat:'בת מצווה',brit:'ברית',zeved:'בריתה',henna:'חינה',engage:'אירוסין',birthday:'יום הולדת',corporate:'אירוע חברה',house:'חנוכת בית'};
