@@ -1924,6 +1924,10 @@ function startKeepAwake() {
   const base = process.env.RENDER_EXTERNAL_URL;
   if (base && typeof fetch === 'function') {
     setInterval(() => {
+      // nights 00:00-07:00 Israel time: no self-ping, so the free service can sleep and save hours
+      // (a visitor at night waits about a minute while it wakes up)
+      const h = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(new Date());
+      if (h < 7) return;
       fetch(base.replace(/\/$/, '') + '/healthz', { signal: AbortSignal.timeout(20000) })
         .catch((err) => console.warn('keep-awake ping failed:', err.message));
     }, 10 * 60 * 1000).unref();
