@@ -230,6 +230,7 @@ footer .wrap{display:flex;justify-content:space-between}
 .rsvp2 .hint{text-align:center;font-size:14px;margin:0 0 18px}
 .rsvp2 label{display:block;font-family:var(--serif);font-size:18px;margin:16px 0 8px}
 .rsvp2 input,.rsvp2 textarea{width:100%;border-radius:16px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);background:color-mix(in srgb,var(--bg) 70%,#fff);padding:13px 16px;outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06),0 1px 0 rgba(255,255,255,.7);color:var(--ink)}
+.rsvp2 input[type=checkbox]{width:18px;height:18px;flex:none;padding:0;border:0;border-radius:3px;box-shadow:none;background:none}
 .rsvp2 .yn{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rsvp2 .yn button{border-radius:16px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent);background:color-mix(in srgb,var(--bg) 70%,#fff);padding:13px;cursor:pointer;box-shadow:0 2px 4px rgba(0,0,0,.06);color:var(--ink);font-weight:600}
 .rsvp2 .yn button.on{background:color-mix(in srgb,var(--ac) 30%,var(--bg));border-color:var(--ac)}
@@ -397,6 +398,8 @@ td.num{font-family:var(--serif);font-size:18px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute);margin:14px 0}
 .seatctl{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:24px 0 6px}
 .seatctl .field{margin:0}.seatctl input{width:90px}
+.qrbox svg{width:100%;height:100%;display:block}
+#galQR{width:160px;height:160px}
 .qrbox{width:96px;height:96px;flex:none;border:2px dashed var(--line);border-radius:8px;display:grid;place-items:center;color:var(--mute);font-weight:700;font-size:13px;background:repeating-conic-gradient(#0000 0 25%,#0000 0 50%),linear-gradient(135deg,#0000 48%,var(--line) 48% 52%,#0000 52%)}
 .galgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .galitem{border-radius:10px;overflow:hidden;border:1px solid var(--line);aspect-ratio:1}
@@ -4063,9 +4066,12 @@ function renderGuest(){
  if(GUEST_MODE&&!draft.done&&rsvpClosed()){box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">אישורי ההגעה נסגרו</h3><p class="hint">${ev.date&&ev.date<todayIL()?'האירוע כבר התקיים.':'המועד לאישור הגעה עבר. לשינוי פנו ישירות למארחים.'}</p>`;return}
  if(draft.done){box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">${draft.status==='yes'?'מחכים לראותכם!':'תודה שעדכנתם'}</h3>
    <p class="hint">${draft.status==='yes'?`רשמנו ${draft.count} ${draft.count>1?'אורחים':'אורח'}.`:'חבל, נתגעגע.'}</p>${draft.status==='yes'?afterBtns():''}
-   <button class="send" style="background:transparent;color:var(--ink);border:1px solid var(--ac);box-shadow:none;font-size:16px" onclick="draft.done=false;renderGuest()">שינוי תשובה</button>`;if(draft.locked||(GUEST_MODE&&rsvpClosed()))box.lastElementChild.outerHTML='<p class="hint">לשינוי התשובה פנו למארחים</p>';return}
+   <button class="send" style="background:transparent;color:var(--ink);border:1px solid var(--ac);box-shadow:none;font-size:16px" onclick="draft.done=false;renderGuest()">שינוי תשובה</button>`;if(draft.locked||(GUEST_MODE&&rsvpClosed()))box.lastElementChild.outerHTML='<p class="hint">לשינוי התשובה פנו למארחים</p>';
+  /* the general link remembers who answered on this phone; someone else on the same phone can start a new answer */
+  if(GUEST_MODE&&g.token&&g.name&&!new URLSearchParams(location.search).get('g')&&!rsvpClosed()){box.insertAdjacentHTML('beforeend',`<p class="hint" style="margin-top:12px"><a href="#" id="rvNotMe2" style="color:inherit;text-decoration:underline">לא ${esc(g.name)}? אישור הגעה של מישהו אחר</a></p>`);box.querySelector('#rvNotMe2').onclick=e=>{e.preventDefault();try{localStorage.removeItem('magiim_tok_'+SLUG)}catch(x){}location.href=location.pathname}}
+  return}
  box.innerHTML=`<div class="orn2">— ◆ —</div><h3 style="font-family:${f.css}">אישור הגעה</h3><p class="hint">${ev.deadline?`נשמח לתשובה עד ${fmtDate(ev.deadline,{day:'numeric',month:'long'})}`:''}</p>
-  <label for="rvName">שם מלא</label><input id="rvName" autocomplete="name" value="${esc(draft.name)}" placeholder="השם המלא"><input id="rvWeb" name="rv_hp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+  <label for="rvName">שם מלא</label><input id="rvName" autocomplete="name" value="${esc(draft.name)}" placeholder="השם המלא"><div aria-hidden="true" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><input id="rvWeb" name="rv_hp" tabindex="-1" autocomplete="off"></div>
   <label for="rvPhone">טלפון${GUEST_MODE&&!(guests.find(x=>x.id===asId)||{}).token?' (חובה)':''}</label><input id="rvPhone" type="tel" autocomplete="tel" value="${esc(draft.phone)}" placeholder="050-0000000" inputmode="tel" dir="ltr" style="text-align:left">
   <label>מגיעים?</label><div class="yn"><button class="${draft.status==='yes'?'on':''}" aria-pressed="${draft.status==='yes'}" data-s="yes">בטח שמגיעים!</button><button class="${draft.status==='no'?'on':''}" aria-pressed="${draft.status==='no'}" data-s="no">לצערי לא</button></div>
   ${draft.status==='yes'?`<div class="cnt"><span>כמה תהיו?</span><div><button data-c="-1" aria-label="פחות אורחים, כרגע ${draft.count}">−</button><b aria-live="polite">${draft.count}</b><button data-c="1" aria-label="עוד אורח, כרגע ${draft.count}">+</button></div></div>`:''}
