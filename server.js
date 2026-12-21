@@ -1090,8 +1090,9 @@ app.post('/api/photos/:slug', async (req, res) => {
   if (d.bytes.length > PHOTO_MAX_BYTES) return res.status(413).json({ error: 'image_too_big' });
   if (!looksLikeImage(d.bytes)) return res.status(400).json({ error: 'invalid_image' });
   try {
-    const ex = await pool.query('SELECT 1 FROM event_state WHERE slug = $1', [slug]);
+    const ex = await pool.query("SELECT data->'ev' AS ev FROM event_state WHERE slug = $1", [slug]);
     if (!ex.rows.length) return res.status(404).json({ error: 'not_found' });
+    if (galleryClosed(ex.rows[0].ev)) return res.status(403).json({ error: 'gallery_closed' });
     const client = await pool.connect();
     let ins;
     try {
@@ -1670,10 +1671,45 @@ async function purgeOldGuests() {
   } catch (err) { console.warn('guest purge failed:', err.message); }
 }
 
+// Gallery photos are deleted 30 days after the event date (terms and privacy policy say so), and
+// uploads close on that same day, so nothing is uploaded and then deleted. Same safeguards as the
+// guest lists: a date typed in after it had passed counts from when it was typed in (ev.dateSetAt),
+// and only events dated from PURGE_FROM on are touched.
+const PHOTO_KEEP_DAYS = 30;
+const daysAgoIL = (n) => new Date(Date.now() - n * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+function galleryClosed(ev) {
+  if (!ev || !/^\d{4}-\d{2}-\d{2}$/.test(ev.date || '')) return false;
+  const setAt = /^\d{1,15}$/.test(String(ev.dateSetAt || '')) ? +ev.dateSetAt : 0;
+  return ev.date < daysAgoIL(PHOTO_KEEP_DAYS) && setAt < Date.now() - PHOTO_KEEP_DAYS * 86400000;
+}
+// The events whose photos are due for deletion now (also used for the check before turning this on).
+const PHOTO_PURGE_SQL = `SELECT s.slug, count(p.id)::int AS n FROM event_state s JOIN event_photos p ON p.slug = s.slug
+  WHERE s.data->'ev'->>'date' ~ '^\\d{4}-\\d{2}-\\d{2}$' AND s.data->'ev'->>'date' < $1 AND s.data->'ev'->>'date' >= $2
+    AND coalesce(CASE WHEN s.data->'ev'->>'dateSetAt' ~ '^\\d{1,15}$' THEN (s.data->'ev'->>'dateSetAt')::bigint END, 0) < $3
+  GROUP BY s.slug`;
+async function purgeOldPhotos() {
+  try {
+    const { rows } = await pool.query(PHOTO_PURGE_SQL, [daysAgoIL(PHOTO_KEEP_DAYS), PURGE_FROM, Date.now() - PHOTO_KEEP_DAYS * 86400000]);
+    for (const r of rows) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['photos:' + r.slug]);
+        const del = await client.query('DELETE FROM event_photos WHERE slug = $1', [r.slug]);
+        // the mark lets a restore from an older backup skip these photos
+        await client.query(`UPDATE event_state SET data = data || jsonb_build_object('photosPurgedAt', to_jsonb(now()::text)), updated_at = now() WHERE slug = $1`, [r.slug]);
+        await client.query('COMMIT');
+        console.log('gallery photos deleted 30 days after the event:', r.slug, del.rowCount);
+      } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
+    }
+  } catch (err) { console.warn('photo purge failed:', err.message); }
+}
+async function purgeOld() { await purgeOldGuests(); await purgeOldPhotos(); }
+
 initDb()
   .then(() => {
-    setTimeout(purgeOldGuests, 60 * 1000).unref();
-    setInterval(purgeOldGuests, 12 * 60 * 60 * 1000).unref();
+    setTimeout(purgeOld, 60 * 1000).unref();
+    setInterval(purgeOld, 12 * 60 * 60 * 1000).unref();
     app.listen(PORT, () => console.log(`VANUE server listening on ${PORT}`));
     startKeepAwake();
   })
