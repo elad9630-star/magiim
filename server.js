@@ -996,6 +996,7 @@ app.put('/api/state/:slug', async (req, res) => {
       guests: Array.isArray(incoming.guests) ? mergeGuests(current.guests, incoming.guests, baseMs) : (current.guests || []),
     };
     delete merged.photos;
+    if (current.waJob) merged.waJob = current.waJob; else delete merged.waJob; // only /admin and the sender change it
     // After the automatic deletion of the guest list, a tab that loaded the event before it
     // must not bring the deleted guests back.
     if (current.guestsPurgedAt) {
@@ -1644,74 +1645,153 @@ function waPlan(data, kind, base, slug) {
   }
   return { list, skipped, reason, template: list[0] ? list[0].tpl.template : null };
 }
-// one record of the latest WhatsApp message on a guest; the webhook moves it forward
-async function waMark(slug, gid, patch) {
+// Sending goes out in waves after one click in /admin, so the guests don't all open the site in the same minute:
+// WA_WAVE_SIZE guests, then a pause of WA_WAVE_GAP_MIN minutes (400 guests = 4 waves over about 3 hours).
+// Waves go out only between 08:00 and 21:00 Israel time; one that falls outside waits for 08:00. The queue lives in the event's JSON (data.waJob), so a restart or a night's sleep
+// picks it up where it stopped.
+const WA_WAVE_SIZE = Math.max(1, Math.min(500, +process.env.WA_WAVE_SIZE || 100));
+const WA_WAVE_GAP_MS = Math.max(1, Math.min(240, +process.env.WA_WAVE_GAP_MIN || 60)) * 60000;
+const ilHour = (t) => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(new Date(t));
+const waQuiet = (t) => { const h = ilHour(t); return h >= 21 || h < 8; };
+// the next moment from t that is inside 08:00-21:00 Israel time (steps by 1 minute, at most a day)
+function waNextOpen(t) { let x = t; for (let i = 0; i < 1500 && waQuiet(x); i++) x += 60000; return x; }
+const waBusy = new Set(); // slugs with a wave running in this process
+// one change to the job (and maybe one guest) in a single transaction; returns the job after the change
+async function waUpdate(slug, fn) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [slug]);
-    const g = rows.length && (rows[0].data.guests || []).find((x) => x.id === gid);
-    if (!g) { await client.query('ROLLBACK'); return; }
-    patch(g);
-    await client.query('UPDATE event_state SET data = $2 WHERE slug = $1', [slug, rows[0].data]);
+    if (!rows.length) { await client.query('ROLLBACK'); return null; }
+    const data = rows[0].data;
+    const keep = fn(data);
+    if (keep === false) { await client.query('ROLLBACK'); return data.waJob || null; }
+    await client.query('UPDATE event_state SET data = $2 WHERE slug = $1', [slug, data]);
     await client.query('COMMIT');
+    return data.waJob || null;
   } catch (e) { await client.query('ROLLBACK').catch(() => {}); throw e; } finally { client.release(); }
 }
-const waJobs = new Map(); // slug -> { kind, total, sent, failed, done, stopped, errors }
-async function waRun(slug, kind, list) {
-  const job = { kind, total: list.length, sent: 0, failed: 0, done: false, stopped: null, errors: [], startedAt: Date.now() };
-  waJobs.set(slug, job);
-  let inRow = 0;
-  for (const m of list) {
-    const r = await waSendOne(m.to, m.tpl);
-    const now = Date.now();
-    if (r.id) {
-      job.sent++; inRow = 0;
-      await waMark(slug, m.id, (g) => {
-        g.wa = { id: r.id, st: 'sent', at: now, kind, inv: (g.wa && g.wa.inv) || kind === 'invite' };
-        if (kind === 'invite') { g.invSent = true; g.invSentAt = g.invSentAt || now; } else g.reminded = (+g.reminded || 0) + 1;
-      }).catch((e) => console.error('wa mark failed', e.message));
-    } else {
-      job.failed++; inRow++;
-      if (job.errors.length < 20) job.errors.push(r.error.msg);
-      await waMark(slug, m.id, (g) => { g.wa = { ...(g.wa || {}), st: 'failed', at: now, kind, err: r.error.msg }; }).catch(() => {});
-      // a wrong token or a template Meta doesn't know fails every message: stop instead of trying them all
-      if ([190, 132000, 132001, 132005, 132012, 131031, 100].includes(r.error.code) || inRow >= 10) { job.stopped = r.error.msg; break; }
+async function waWave(slug) {
+  if (!WA || waBusy.has(slug)) return;
+  waBusy.add(slug);
+  try {
+    const { rows } = await pool.query('SELECT data FROM event_state WHERE slug = $1', [slug]);
+    const data = rows.length && rows[0].data, job = data && data.waJob;
+    if (!job || job.status !== 'running' || (job.nextAt || 0) > Date.now()) return;
+    if (waQuiet(Date.now())) { await waUpdate(slug, (d) => { if (!d.waJob || d.waJob.status !== 'running') return false; d.waJob.nextAt = waNextOpen(Date.now()); }); return; }
+    const batch = job.ids.slice(0, WA_WAVE_SIZE);
+    let inRow = 0;
+    for (const gid of batch) {
+      // read the guest now: the owner may have changed the phone, or the guest answered in the meantime
+      const cur = (await pool.query('SELECT data FROM event_state WHERE slug = $1', [slug])).rows[0];
+      const d = cur && cur.data; const j = d && d.waJob;
+      if (!j || j.status !== 'running') break; // paused or cancelled from /admin
+      const g = (d.guests || []).find((x) => x.id === gid);
+      const still = g && (j.kind === 'invite' ? !(g.wa && g.wa.inv && g.wa.st !== 'failed') : (!g.status || g.status === 'pending'));
+      const to = g && waNumber(g.phone);
+      const tpl = still && to && g.token ? waMessage(d.ev || {}, g, j.kind, `${j.base}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}`) : null;
+      if (!tpl || tpl.error) {
+        await waUpdate(slug, (dd) => { const jj = dd.waJob; if (!jj) return false; jj.ids = jj.ids.filter((x) => x !== gid); jj.skippedLate = (jj.skippedLate || 0) + 1; });
+        continue;
+      }
+      const r = await waSendOne(to, tpl);
+      const now = Date.now();
+      let stop = null;
+      if (r.id) inRow = 0;
+      else { inRow++; if ([190, 132000, 132001, 132005, 132012, 131031, 100].includes(r.error.code) || inRow >= 10) stop = r.error.msg; }
+      await waUpdate(slug, (dd) => {
+        const jj = dd.waJob, gg = (dd.guests || []).find((x) => x.id === gid);
+        if (gg) {
+          if (r.id) {
+            gg.wa = { id: r.id, st: 'sent', at: now, kind: jj ? jj.kind : 'invite', inv: (gg.wa && gg.wa.inv) || (jj && jj.kind === 'invite') };
+            if (jj && jj.kind === 'invite') { gg.invSent = true; gg.invSentAt = gg.invSentAt || now; } else gg.reminded = (+gg.reminded || 0) + 1;
+          } else gg.wa = { ...(gg.wa || {}), st: 'failed', at: now, kind: jj ? jj.kind : 'invite', err: r.error.msg };
+        }
+        if (jj) {
+          jj.ids = jj.ids.filter((x) => x !== gid);
+          if (r.id) jj.sent++; else { jj.failed++; if (jj.errors.length < 20) jj.errors.push(r.error.msg); }
+          // a wrong token or a template Meta doesn't know fails every message: stop instead of trying them all
+          if (stop) { jj.status = 'stopped'; jj.stopped = stop; }
+        }
+      });
+      if (stop) break;
+      await new Promise((ok) => setTimeout(ok, 300)); // a few messages a second inside a wave
     }
-    await new Promise((ok) => setTimeout(ok, 300)); // a few messages a second, well under Meta's limits
-  }
-  job.done = true;
-  console.log('whatsapp batch done', slug, kind, job.sent, 'sent', job.failed, 'failed', job.stopped ? 'stopped: ' + job.stopped : '');
+    await waUpdate(slug, (dd) => {
+      const jj = dd.waJob; if (!jj || jj.status !== 'running') return false;
+      if (!jj.ids.length) { jj.status = 'done'; jj.doneAt = Date.now(); jj.nextAt = null; console.log('whatsapp job done', slug, jj.kind, jj.sent, 'sent', jj.failed, 'failed'); }
+      else jj.nextAt = waNextOpen(Date.now() + WA_WAVE_GAP_MS);
+    });
+  } catch (e) { console.error('whatsapp wave error', slug, e.message); }
+  finally { waBusy.delete(slug); }
+}
+// every 30 seconds: start the waves that are due (also right after a restart)
+async function waTick() {
+  if (!WA) return;
+  try {
+    const { rows } = await pool.query("SELECT slug FROM event_state WHERE data->'waJob'->>'status' = 'running' AND coalesce((data->'waJob'->>'nextAt')::bigint, 0) <= $1", [Date.now()]);
+    for (const r of rows) waWave(r.slug);
+  } catch (e) { console.warn('whatsapp tick failed', e.message); }
 }
 
-app.get('/api/admin/wa', requireSiteAdmin, (req, res) => res.json({ on: !!WA, webhook: !!(process.env.WA_VERIFY_TOKEN && process.env.WA_APP_SECRET) }));
-// dry: true returns the count and the template for the confirm box; otherwise starts sending in the background
+app.get('/api/admin/wa', requireSiteAdmin, (req, res) => res.json({ on: !!WA, webhook: !!(process.env.WA_VERIFY_TOKEN && process.env.WA_APP_SECRET), waveSize: WA_WAVE_SIZE, waveGapMin: WA_WAVE_GAP_MS / 60000 }));
+// dry: true returns the count and the template for the confirm box; otherwise queues the job (sent in waves)
 app.post('/api/admin/events/:slug/wa-send', requireSiteAdmin, smallJson, async (req, res) => {
   if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
   if (!WA) return res.status(409).json({ error: 'wa_off' });
   const slug = req.params.slug, kind = (req.body || {}).kind;
   if (!['invite', 'remind'].includes(kind)) return res.status(400).json({ error: 'invalid' });
   if (guestBlocked(slug)) return res.status(409).json({ error: 'event_not_approved' });
-  const job = waJobs.get(slug);
-  if (job && !job.done) return res.status(409).json({ error: 'already_sending' });
   try {
     const { rows } = await pool.query('SELECT data FROM event_state WHERE slug = $1', [slug]);
     if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    const cur = rows[0].data.waJob;
+    if (cur && ['running', 'paused'].includes(cur.status)) return res.status(409).json({ error: 'already_sending' });
     const plan = waPlan(rows[0].data, kind, siteUrl(req), slug);
     if (plan.reason) return res.status(409).json({ error: plan.reason });
-    const out = { count: plan.list.length, template: plan.template, skipped: plan.skipped.slice(0, 50), skippedCount: plan.skipped.length };
+    const waves = Math.ceil(plan.list.length / WA_WAVE_SIZE);
+    const out = { count: plan.list.length, template: plan.template, skipped: plan.skipped.slice(0, 50), skippedCount: plan.skipped.length,
+      waves, waveSize: WA_WAVE_SIZE, minutes: Math.max(0, waves - 1) * WA_WAVE_GAP_MS / 60000, quietNow: waQuiet(Date.now()) };
     if ((req.body || {}).dry === true || !plan.list.length) return res.json(out);
     if ((req.body || {}).count !== plan.list.length) return res.status(409).json({ error: 'count_changed', ...out });
-    waRun(slug, kind, plan.list).catch((e) => { console.error('whatsapp batch error', e); const j = waJobs.get(slug); if (j) { j.done = true; j.stopped = 'server_error'; } });
-    res.json({ ...out, started: true });
+    const job = { kind, status: 'running', ids: plan.list.map((m) => m.id), total: plan.list.length, sent: 0, failed: 0, errors: [],
+      base: siteUrl(req), startedAt: Date.now(), nextAt: waNextOpen(Date.now()) };
+    const saved = await waUpdate(slug, (d) => { if (d.waJob && ['running', 'paused'].includes(d.waJob.status)) return false; d.waJob = job; });
+    if (!saved || saved.startedAt !== job.startedAt) return res.status(409).json({ error: 'already_sending' });
+    waWave(slug);
+    res.json({ ...out, started: true, nextAt: job.nextAt });
   } catch (err) {
     console.error('POST /api/admin/wa-send error', err);
     res.status(500).json({ error: 'server_error' });
   }
 });
-app.get('/api/admin/events/:slug/wa-job', requireSiteAdmin, (req, res) => {
+app.get('/api/admin/events/:slug/wa-job', requireSiteAdmin, async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(waJobs.get(req.params.slug) || null);
+  try {
+    const { rows } = await pool.query("SELECT data->'waJob' AS j FROM event_state WHERE slug = $1", [req.params.slug]);
+    const j = rows.length && rows[0].j;
+    if (!j) return res.json(null);
+    const { ids, base, ...rest } = j;
+    res.json({ ...rest, left: (ids || []).length });
+  } catch (err) { res.status(500).json({ error: 'server_error' }); }
+});
+// pause, resume or cancel a job from /admin (a message already on its way still goes)
+app.post('/api/admin/events/:slug/wa-job', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const act = (req.body || {}).action;
+  if (!['pause', 'resume', 'cancel'].includes(act)) return res.status(400).json({ error: 'invalid' });
+  try {
+    const j = await waUpdate(req.params.slug, (d) => {
+      const jj = d.waJob; if (!jj) return false;
+      if (act === 'pause' && jj.status === 'running') jj.status = 'paused';
+      else if (act === 'resume' && jj.status === 'paused') { jj.status = 'running'; jj.nextAt = waNextOpen(Date.now()); }
+      else if (act === 'cancel' && ['running', 'paused'].includes(jj.status)) { jj.status = 'cancelled'; jj.nextAt = null; }
+      else return false;
+    });
+    if (!j) return res.status(404).json({ error: 'not_found' });
+    if (act === 'resume') waWave(req.params.slug);
+    res.json({ ok: true, status: j.status });
+  } catch (err) { console.error('POST wa-job error', err); res.status(500).json({ error: 'server_error' }); }
 });
 // Meta checks the webhook address once with a GET, then sends delivery statuses with POST.
 app.get('/api/wa/webhook', (req, res) => {
@@ -2002,6 +2082,7 @@ async function purgeOld() { await purgeOldGuests(); await purgeOldPhotos(); }
 initDb()
   .then(() => {
     setTimeout(purgeOld, 60 * 1000).unref();
+    setTimeout(waTick, 15 * 1000).unref(); setInterval(waTick, 30 * 1000).unref();
     setInterval(purgeOld, 12 * 60 * 60 * 1000).unref();
     app.listen(PORT, () => console.log(`VANUE server listening on ${PORT}`));
     startKeepAwake();

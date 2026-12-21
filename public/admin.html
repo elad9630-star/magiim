@@ -106,6 +106,7 @@
     <button onclick="waSend('invite')">שליחת הזמנה לכולם</button>
     <button class="ghost" onclick="waSend('remind')">תזכורת למי שלא ענה</button>
     <span id="waProg" style="font-size:13px;color:#4a5a4a"></span>
+    <span id="waCtl"></span>
   </div>
   <div class="bar"><span>סינון:</span><select id="evFilter"><option value="todo">עוד לא נשלחה הזמנה</option><option value="pending">לא ענו (לתזכורת)</option><option value="all">כולם</option></select><span id="evCount" style="color:#8a7f73;font-size:13px"></span></div>
   <div id="evList"></div>
@@ -232,14 +233,22 @@ async function waSend(kind){const post=b=>fetch('/api/admin/events/'+encodeURICo
   if(!r.ok){alert(WA_ERR[d.error]||'הבדיקה נכשלה ('+r.status+')');return}
   const sk=d.skippedCount?`\n\nבלי מספר תקין, לא יקבלו (${d.skippedCount}): ${d.skipped.join(', ')}${d.skippedCount>d.skipped.length?'…':''}`:'';
   if(!d.count){alert((kind==='invite'?'אין למי לשלוח: כולם כבר קיבלו הזמנה בוואטסאפ, או שאין מספרים תקינים.':'אין למי לשלוח תזכורת: כולם כבר ענו.')+sk);return}
-  if(!confirm(`לשלוח ${kind==='invite'?'הזמנה':'תזכורת'} ל-${d.count} מוזמנים בוואטסאפ?\nתבנית: ${WA_TPL[d.template]||d.template} (${d.template})\nההודעות יוצאות מיד ואי אפשר לבטל אותן.`+sk))return;
+  const waveTxt=d.waves>1?`\nהשליחה יוצאת בפעימות: ${d.waveSize} מוזמנים בכל פעם, בערך ${d.minutes>=60?Math.round(d.minutes/6)/10+' שעות':Math.round(d.minutes)+' דקות'} בסך הכל. שולחים רק בין 08:00 ל-21:00, ומה שנשאר יוצא למחרת ב-08:00. לא צריך לעשות שום דבר נוסף.`:'';
+  if(!confirm(`לשלוח ${kind==='invite'?'הזמנה':'תזכורת'} ל-${d.count} מוזמנים בוואטסאפ?\nתבנית: ${WA_TPL[d.template]||d.template} (${d.template})${waveTxt}${d.quietNow?'\nעכשיו מחוץ לשעות השליחה, אז הפעימה הראשונה תצא ב-08:00.':''}\nאפשר לעצור באמצע, אבל הודעה שכבר יצאה לא חוזרת.`+sk))return;
   r=await post({kind,count:d.count});d=await r.json().catch(()=>({}));
   if(!r.ok){alert(WA_ERR[d.error]||'השליחה נכשלה ('+r.status+')');return}
   waPoll(CUR.slug)}
 async function waPoll(slug){if(!CUR||CUR.slug!==slug)return;const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/wa-job');const j=r.ok?await r.json():null;const el=document.getElementById('waProg');
-  if(!j){el.textContent='';return}
-  el.textContent=`${j.done?'הסתיים':'שולח…'} ${j.sent} נשלחו${j.failed?`, ${j.failed} נכשלו`:''} מתוך ${j.total}${j.stopped?' · נעצר: '+j.stopped:''}`;
-  if(!j.done)setTimeout(()=>waPoll(slug),2000);else{const g=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/guests');if(g.ok&&CUR&&CUR.slug===slug){CUR.guests=(await g.json()).guests||[];renderEv()}}}
+  if(!j){el.textContent='';document.getElementById('waCtl').innerHTML='';return}
+  const tm=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'});
+  const ST_={running:'שולח בפעימות',paused:'מושהה',done:'הסתיים',cancelled:'בוטל',stopped:'נעצר'}[j.status]||j.status;
+  el.textContent=`${j.kind==='remind'?'תזכורת':'הזמנה'}: ${ST_}. ${j.sent} נשלחו${j.failed?`, ${j.failed} נכשלו`:''} מתוך ${j.total}${j.status==='running'&&j.left&&j.nextAt>Date.now()?` · הפעימה הבאה ב-${tm(j.nextAt)}`:''}${j.stopped?' · '+j.stopped:''}`;
+  const live=j.status==='running'||j.status==='paused';
+  document.getElementById('waCtl').innerHTML=live?`<button class="ghost" style="padding:2px 8px" onclick="waAct('${j.status==='running'?'pause':'resume'}')">${j.status==='running'?'השהיה':'המשך'}</button> <button class="ghost" style="padding:2px 8px" onclick="waAct('cancel')">ביטול השליחה</button>`:'';
+  if(live)setTimeout(()=>waPoll(slug),j.status==='running'?4000:15000);else{const g=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/guests');if(g.ok&&CUR&&CUR.slug===slug){CUR.guests=(await g.json()).guests||[];renderEv()}}}
+async function waAct(action){if(action==='cancel'&&!confirm('לבטל את מה שעוד לא נשלח? הודעות שכבר יצאו לא חוזרות.'))return;
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/wa-job',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({action})});
+  if(!r.ok){alert('הפעולה נכשלה ('+r.status+')')}waPoll(CUR.slug)}
 function waBadge(w){if(!w)return'';const m={sent:['נשלח בוואטסאפ','#6b7b6b'],delivered:['נמסר','#2f7a3a'],read:['נקרא','#1f5fa8'],failed:['וואטסאפ נכשל','#a3332b']}[w.st];
   return m?` <span style="color:${m[1]};font-size:12px" title="${esc(w.err||'')}">● ${m[0]}</span>`:''}
 async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
