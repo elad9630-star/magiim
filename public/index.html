@@ -4094,14 +4094,27 @@ function keepSpot(sel,fn){const el=document.querySelector(sel),y0=el?el.getBound
 function todayIL(){return new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'})}
 function rsvpClosed(){const t=todayIL();return !!((/^\d{4}-\d{2}-\d{2}$/.test(ev.date||'')&&ev.date<t)||(/^\d{4}-\d{2}-\d{2}$/.test(ev.deadline||'')&&ev.deadline<t))}
 function phoneOk(p){p=String(p||'').replace(/[\u0660-\u0669]/g,c=>c.charCodeAt(0)-0x660).replace(/[\u06F0-\u06F9]/g,c=>c.charCodeAt(0)-0x6F0).trim();const intl=/^\(?\s*(\+|00)/.test(p);p=p.replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(intl&&!p.startsWith('972'))return /^\d{8,15}$/.test(p);if(p.startsWith('972'))p=p.slice(3);p=p.replace(/^0+/,'');return /^\d{8,9}$/.test(p)}
+/* a POST that survives a slow or waking server: each try waits up to 25s, and a failed connection or a
+   server error (5xx) is tried again after 2s, 4s, 8s. Returns {r,d,tries}; throws 'net' when every try failed. */
+async function postRetry(url,body,onRetry,max=4){let last='net';
+ for(let i=1;i<=max;i++){const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);
+  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:c.signal});clearTimeout(t);
+   if(r.status>=500&&i<max){last='net';onRetry&&onRetry(i);await new Promise(ok=>setTimeout(ok,2000*2**(i-1)));continue}
+   return {r,d:await r.json().catch(()=>({})),tries:i}}
+  catch(e){clearTimeout(t);last='net';if(i<max){onRetry&&onRetry(i);await new Promise(ok=>setTimeout(ok,2000*2**(i-1)))}}}
+ throw last}
 async function submitRsvp(){if(!draft.consent)return;const g=guests.find(x=>x.id===asId);
  if(GUEST_MODE&&!g.token&&!(draft.name||'').trim()){toast('נא לכתוב את השם שלכם');$('#rvName')?.focus();return}
  if(GUEST_MODE&&!g.token&&!phoneOk(draft.phone)){toast('נא לכתוב מספר טלפון תקין. מספר מחו״ל: עם + וקידומת המדינה');$('#rvPhone')?.focus();return}
  if(GUEST_MODE){const btn=$('#rvSend');if(btn)btn.disabled=true;
   const body={token:g.token||null,name:draft.name||g.name,phone:draft.phone,msg:draft.msg,status:draft.status,count:draft.status==='yes'?(draft.count||1):0,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',consent:true,website:(document.getElementById('rvWeb')||{}).value||''};
-  try{const r=await fetch('/api/rsvp/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw d.error||0;
+  if(btn)btn.textContent='שומרים…';
+  try{const {r,d,tries}=await postRetry('/api/rsvp/'+encodeURIComponent(SLUG),body,()=>{if(btn)btn.textContent='השרת איטי, מנסים שוב…'});
+   // a try that timed out may still have been saved: on the general link the retry then finds this phone already answered
+   if(!r.ok&&!(tries>1&&d.error==='already_answered'))throw d.error||0;
    if(d.guest){Object.assign(g,d.guest);asId=g.id;try{localStorage.setItem('magiim_tok_'+SLUG,g.token)}catch(e){}}if(!d.guest)draft.locked=true;if(typeof d.count==='number')draft.count=d.count;draft.done=true;renderGuest();toast('התשובה נקלטה, תודה!')}
-  catch(e){if(btn)btn.disabled=false;toast(e==='too_many_attempts'?'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות':e==='name_required'?'נא לכתוב את השם שלכם':e==='phone_required'?'נא לכתוב מספר טלפון תקין':e==='already_answered'?'כבר התקבלה תשובה מהמספר הזה. לשינוי, פתחו את הקישור האישי שקיבלתם או פנו לבעלי האירוע':e==='event_passed'?'האירוע כבר התקיים, אישורי ההגעה נסגרו':e==='deadline_passed'?'המועד לאישור הגעה עבר. לשינוי פנו ישירות למארחים':e==='event_inactive'?'האירוע אינו פעיל כרגע. פנו למארחים':e==='event_full'?'רשימת המוזמנים מלאה. כדאי לפנות ישירות למארחים':e==='guest_not_found'?'הקישור האישי כבר לא בתוקף. בקשו מהמארחים קישור חדש':'לא הצלחנו לשלוח את התשובה. נסו שוב בעוד רגע')}
+  catch(e){if(btn)btn.disabled=false;toast(e==='too_many_attempts'?'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות':e==='name_required'?'נא לכתוב את השם שלכם':e==='phone_required'?'נא לכתוב מספר טלפון תקין':e==='already_answered'?'כבר התקבלה תשובה מהמספר הזה. לשינוי, פתחו את הקישור האישי שקיבלתם או פנו לבעלי האירוע':e==='event_passed'?'האירוע כבר התקיים, אישורי ההגעה נסגרו':e==='deadline_passed'?'המועד לאישור הגעה עבר. לשינוי פנו ישירות למארחים':e==='event_inactive'?'האירוע אינו פעיל כרגע. פנו למארחים':e==='event_full'?'רשימת המוזמנים מלאה. כדאי לפנות ישירות למארחים':e==='guest_not_found'?'הקישור האישי כבר לא בתוקף. בקשו מהמארחים קישור חדש':'לא הצלחנו לשמור את התשובה, כנראה בגלל החיבור. מה שמילאתם נשמר כאן, לחצו "נסו שוב"');
+   if(btn)btn.textContent=e==='net'||e===0?'נסו שוב':'שליחת אישור'}
   return}
  if(SLUG!=='demo'){draft.done=true;renderGuest();toast('זו תצוגה מקדימה, התשובה לא נשמרה');return}
  Object.assign(g,{name:draft.name||g.name,phone:draft.phone,msg:draft.msg,meals:draft.status==='yes'&&ev.meals?draft.meals:null,mealNote:draft.meals&&draft.meals.includes('אחר')?draft.mealNote:'',status:draft.status,count:draft.status==='yes'?(draft.count||1):0,at:Date.now(),consent:true});draft.done=true;renderGuest();toast('התשובה נקלטה ומופיעה בדף הניהול')}
@@ -4434,7 +4447,7 @@ const isImgData=p=>typeof p==='string'&&/^data:image\/(png|jpe?g|gif|webp);base6
 const isPhotoUrl=p=>typeof p==='string'&&/^\/api\/photos\/[^\/?#]+\/\d+$/.test(p);
 function shrinkImage(dataUrl,max=1600,q=.82){return new Promise(res=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext&&c.getContext('2d');if(!x){res(dataUrl);return}x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);try{res(c.toDataURL('image/jpeg',q))}catch(e){res(dataUrl)}};im.onerror=()=>res(dataUrl);im.src=dataUrl})}
 $('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader();r.onload=async()=>{const img=await shrinkImage(r.result);if(!isImgData(img)){toast('את סוג התמונה הזה לא הצלחנו לפתוח. נסו לשמור אותה כ-JPG או לצלם מסך שלה');return}
- if(SLUG!=='demo'){let url=null;try{const x=await fetch('/api/photos/'+encodeURIComponent(SLUG),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({img})});const d=await x.json().catch(()=>({}));
+ if(SLUG!=='demo'){let url=null;try{const {r:x,d}=await postRetry('/api/photos/'+encodeURIComponent(SLUG),{img},null,3);
    if(!x.ok)throw x.status===429?'rate':x.status===409?'full':x.status===413?'big':x.status===403?(d.error==='gallery_closed'?'closed':'inactive'):0;url=d.url}
   catch(err){toast(err==='rate'?'הועלו הרבה תמונות ברצף. נסו שוב בעוד כמה דקות':err==='full'?'הגלריה של האירוע מלאה':err==='big'?'התמונה גדולה מדי':err==='closed'?'ההעלאה לגלריה נסגרה 30 יום אחרי האירוע':err==='inactive'?'אפשר להעלות תמונות רק אחרי שהאירוע יאושר':'ההעלאה נכשלה, נסו שוב');return}
   if(url)photos.push(url);renderGallery();toast('התמונה עלתה, תודה!');return}
