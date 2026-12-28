@@ -1059,6 +1059,7 @@ app.put('/api/state/:slug', async (req, res) => {
     delete merged.photos;
     if (current.waJob) merged.waJob = current.waJob; else delete merged.waJob; // only /admin and the sender change it
     if (current.helpers) merged.helpers = current.helpers; else delete merged.helpers; // only the sender-link routes change them
+    if (current.sendMode) merged.sendMode = current.sendMode; else delete merged.sendMode; // only the site admin sets it
     // After the automatic deletion of the guest list, a tab that loaded the event before it
     // must not bring the deleted guests back.
     if (current.guestsPurgedAt) {
@@ -1237,10 +1238,16 @@ const HELPER_TOTAL_MAX = 300; // all links ever made for one event, cancelled on
 const HELPER_GUESTS_MAX = 500; // guests one link may add
 const TYPE_LABEL = { wedding: 'חתונה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין', birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
 const helperToken = () => crypto.randomBytes(18).toString('base64url');
-// what the owner's page gets: everything but the server's own list of deleted guests
+// Send mode, set by the site admin per event: 'manual' (the owner and helpers send from their own
+// WhatsApp) or 'admin' (they only add guests until a flexible deadline, and the site admin sends).
+// In 'admin' mode the owner's and helpers' views get no personal guest links, so they can't send.
+const sendModeOf = (data) => { const m = (data && data.sendMode) || {}; return { mode: m.mode === 'admin' ? 'admin' : 'manual', deadline: typeof m.deadline === 'string' ? m.deadline : '' }; };
+const noTokens = (guests) => (guests || []).map(({ token, ...g }) => g);
+// what the owner's page gets: never the server's own list of deleted guests, and no guest links in admin mode
 function ownerView(data) {
   const { deletedGuests, ...rest } = data || {};
-  return rest;
+  if (sendModeOf(rest).mode !== 'admin') return rest;
+  return { ...rest, guests: noTokens(rest.guests) };
 }
 function helperByToken(data, token) {
   if (typeof token !== 'string' || !/^[\w-]{20,40}$/.test(token)) return null;
@@ -1328,14 +1335,14 @@ app.get('/api/helper/:slug', async (req, res) => {
     const blocked = guestBlocked(slug);
     if (blocked) return res.status(403).json({ error: 'event_inactive', status: blocked });
     const ev = rows[0].data.ev || {};
-    const base = siteUrl(req);
+    const base = siteUrl(req), sm = sendModeOf(rows[0].data), manual = sm.mode === 'manual';
     // only the guests this link added, with their answer and ready WhatsApp links; nobody else's
     const guests = (rows[0].data.guests || []).filter((g) => +g.helperId === +h.id).map((g) => {
       const link = `${base}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}#guest`, to = waNumber(g.phone);
       return { id: g.id, name: g.name, phone: g.phone, status: STATUSES.has(g.status) ? g.status : 'pending', count: g.status === 'yes' ? +g.count || 0 : 0, reminded: +g.reminded || 0,
-        inv: to ? `https://wa.me/${to}?text=${encodeURIComponent(inviteText(ev, g, link))}` : '', rem: to ? `https://wa.me/${to}?text=${encodeURIComponent(remindText(ev, g, link))}` : '' };
+        inv: manual && to ? `https://wa.me/${to}?text=${encodeURIComponent(inviteText(ev, g, link))}` : '', rem: manual && to ? `https://wa.me/${to}?text=${encodeURIComponent(remindText(ev, g, link))}` : '' };
     }).reverse();
-    res.json({ label: h.label, title: `${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}`.trim(), guests });
+    res.json({ label: h.label, title: `${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}`.trim(), guests, sendMode: sm });
   } catch (err) { console.error('GET /api/helper error', err); res.status(500).json({ error: 'server_error' }); }
 });
 // the helper adds one guest; the answer is only the WhatsApp link for that guest
@@ -1369,12 +1376,15 @@ app.post('/api/helper/:slug/guest', async (req, res) => {
     const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
     const now = Date.now();
     const g = { id: maxId + 1, name, phone, side: '', group: h.label, invited: 1, status: 'pending', count: 0, reminded: 0,
-      token: newToken(), createdAt: now, srvUpd: now, helperId: h.id, invSent: true, invSentAt: now };
+      token: newToken(), createdAt: now, srvUpd: now, helperId: h.id };
+    const manual = sendModeOf(data).mode === 'manual';
+    if (manual) { g.invSent = true; g.invSentAt = now; } // in admin mode the site admin sends it later
     ensureTokens([...data.guests, g]);
     data.guests.push(g);
     await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, now]);
     await client.query('COMMIT');
     const link = `${siteUrl(req)}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}#guest`;
+    if (!manual) return res.json({ ok: true, name, queued: true });
     res.json({ ok: true, name, wa: `https://wa.me/${to}?text=${encodeURIComponent(inviteText(data.ev || {}, g, link))}` });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
@@ -1394,6 +1404,7 @@ app.post('/api/helper/:slug/remind', async (req, res) => {
     const data = rows.length ? rows[0].data || {} : null;
     const h = data && helperByToken(data, b.h);
     if (!h) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'bad_link' }); }
+    if (sendModeOf(data).mode !== 'manual') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'admin_sends' }); }
     const g = (data.guests || []).find((x) => +x.helperId === +h.id && +x.id === id);
     if (!g) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_yours' }); }
     g.reminded = (+g.reminded || 0) + 1;
@@ -2091,6 +2102,24 @@ app.post('/api/wa/webhook', async (req, res) => {
     } catch (e) { console.warn('wa webhook status not saved', e.message); }
   }
 });
+app.post('/api/admin/events/:slug/send-mode', requireSiteAdmin, smallJson, async (req, res) => {
+  if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  const b = req.body || {};
+  const mode = b.mode === 'admin' ? 'admin' : b.mode === 'manual' ? 'manual' : null;
+  const deadline = typeof b.deadline === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(b.deadline) ? b.deadline : '';
+  if (!mode) return res.status(400).json({ error: 'bad_mode' });
+  try {
+    const { rows } = await pool.query(
+      "UPDATE event_state SET data = jsonb_set(data, '{sendMode}', $2::jsonb), updated_at = now() WHERE slug = $1 RETURNING slug",
+      [req.params.slug, JSON.stringify({ mode, deadline, setAt: Date.now() })]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    res.json({ ok: true, mode, deadline });
+  } catch (err) {
+    console.error('POST /api/admin/send-mode error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
@@ -2119,7 +2148,8 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
         rsvpYes: guests.filter(g => g.status === 'yes').length,
         rsvpNo: guests.filter(g => g.status === 'no').length,
         rsvpPending: guests.filter(g => !g.status || g.status === 'pending').length,
-        photoCount: r.photo_count || 0
+        photoCount: r.photo_count || 0,
+        sendMode: sendModeOf(r.data)
       };
     });
     const now = new Date();

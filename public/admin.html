@@ -100,6 +100,13 @@
     <span id="featNote" style="color:#8a7f73;font-size:12px"></span>
     <label style="margin-inline-start:12px">חבילה: <select id="tierSel" onchange="saveTier()"><option value="">ללא</option><option value="s">קטנה (200)</option><option value="m">רגילה (400)</option><option value="l">גדולה (600)</option><option value="x">ענקית (600+)</option></select></label>
   </div>
+  <div class="bar" style="background:#f6f1e7;border:1px solid #e3d9c6;border-radius:8px;padding:8px">
+    <b style="font-size:14px">שליחת הזמנות:</b>
+    <label><select id="smSel"><option value="manual">ידנית: בעלי האירוע והעוזרים שולחים</option><option value="admin">על ידי: אני שולח לכולם</option></select></label>
+    <label id="smDl">מוסיפים מוזמנים עד <input type="datetime-local" id="smDate"></label>
+    <button onclick="saveSendMode()">שמירה</button>
+    <span id="smNote" style="font-size:12px;color:#8a7f73"></span>
+  </div>
   <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
   <div class="bar" id="waBar" hidden style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:8px;padding:8px">
     <b style="font-size:14px">וואטסאפ רשמי:</b>
@@ -258,11 +265,17 @@ async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שים לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
   document.querySelectorAll('[data-feat]').forEach(c=>{c.checked=(e.features||[]).includes(c.dataset.feat);c.onchange=saveFeat});
   document.getElementById('tierSel').value=e.tier||'';renderMng();
+  {const sm=e.sendMode||{};document.getElementById('smSel').value=sm.mode==='admin'?'admin':'manual';document.getElementById('smDate').value=sm.deadline&&sm.deadline.length>10?sm.deadline:(sm.deadline?sm.deadline+'T20:00':'');document.getElementById('smSel').onchange=smShow;document.getElementById('smNote').textContent='';smShow()}
   DEL_NAME=String(CUR.ev.hosts||e.ownerName||slug).trim();document.getElementById('delName').textContent=DEL_NAME;
   document.getElementById('delConfirm').value='';document.getElementById('delBtn').disabled=true;document.querySelector('#evPanel details').open=false;
   document.getElementById('waBar').hidden=!WA_ON;document.getElementById('waProg').textContent='';if(WA_ON)waPoll(slug);
   document.getElementById('evFilter').onchange=renderEv;renderEv();document.getElementById('evPanel').classList.add('on')}
 let DEL_NAME='';
+function smShow(){document.getElementById('smDl').style.display=document.getElementById('smSel').value==='admin'?'':'none'}
+async function saveSendMode(){const mode=document.getElementById('smSel').value,deadline=mode==='admin'?document.getElementById('smDate').value:'';
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/send-mode',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({mode,deadline})});
+  if(!r.ok){alert('השמירה נכשלה ('+r.status+')');return}CUR.e.sendMode={mode,deadline};
+  document.getElementById('smNote').textContent=mode==='admin'?'נשמר. בעלי האירוע והעוזרים רואים את התאריך, ולא יכולים לשלוח בעצמם.':'נשמר. בעלי האירוע והעוזרים שולחים בעצמם.'}
 async function deleteEv(){const typed=document.getElementById('delConfirm').value.trim();if(typed!==DEL_NAME)return;
   if(!confirm('למחוק לצמיתות את "'+DEL_NAME+'"? אי אפשר לבטל את זה.'))return;
   const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/delete',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({confirm:typed})});
