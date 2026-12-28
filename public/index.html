@@ -701,6 +701,9 @@ body.hub-ok .hub-fab{display:inline-flex}
 body.hub-ok:is([data-view=dash],[data-view=seat],[data-view=guest],[data-view=checkin],[data-view=budget]) .qnav{display:flex}
 body.hub-ok:is([data-view=dash],[data-view=seat],[data-view=guest],[data-view=checkin],[data-view=budget]) .hub-fab{display:none}
 body.hub-ok{padding-bottom:84px}
+/* the legal pages show only the text, without the menu to the demo dashboard */
+body:is([data-view=terms],[data-view=privacy],[data-view=accessibility]) :is(.hub-fab,.qnav){display:none!important}
+body:is([data-view=terms],[data-view=privacy],[data-view=accessibility]){padding-bottom:0}
 body.hub-ok .toast{bottom:84px}
 @media(max-width:600px){
  body{line-height:1.65}
@@ -3917,7 +3920,8 @@ addEventListener('popstate',e=>{if(e.state&&e.state.v)go(e.state.v,true)});
 $$('.qnav button[data-q]').forEach(b=>b.onclick=()=>go(b.dataset.q));
 document.body.dataset.view=(document.querySelector('.view.on')||{id:'v-landing'}).id.slice(2);
 let _hubPrev=null;
-function hubOpen(){const h=$('#hub');if(!h||h.style.display==='none')return;_hubPrev=document.activeElement;h.classList.add('open');$$('[aria-controls=hub]').forEach(b=>b.setAttribute('aria-expanded','true'));setTimeout(()=>{const f=h.querySelector('.hub-grid button.on')||h.querySelector('.hub-grid button');if(f)f.focus()},40)}
+const LEGAL_VIEWS=new Set(['terms','privacy','accessibility']);
+function hubOpen(){const h=$('#hub');if(!h||h.style.display==='none'||LEGAL_VIEWS.has(document.body.dataset.view))return;_hubPrev=document.activeElement;h.classList.add('open');$$('[aria-controls=hub]').forEach(b=>b.setAttribute('aria-expanded','true'));setTimeout(()=>{const f=h.querySelector('.hub-grid button.on')||h.querySelector('.hub-grid button');if(f)f.focus()},40)}
 function hubClose(silent){const h=$('#hub');if(!h||!h.classList.contains('open'))return;h.classList.remove('open');$$('[aria-controls=hub]').forEach(b=>b.setAttribute('aria-expanded','false'));if(!silent&&_hubPrev&&_hubPrev.focus)_hubPrev.focus()}
 $('#hub').addEventListener('click',e=>{if(e.target.id==='hub')hubClose()});
 document.addEventListener('keydown',e=>{const h=$('#hub');if(!h||!h.classList.contains('open'))return;if(e.key==='Escape'){hubClose();return}if(e.key!=='Tab')return;const f=[...h.querySelectorAll('button')].filter(b=>b.style.display!=='none');if(!f.length)return;const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}});
