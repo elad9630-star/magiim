@@ -1176,7 +1176,8 @@ const r2Used = { b: 0, at: 0 }; // photos in R2, counted from the database rows
 // invitations (e.g. the groom's mother). The link only adds a guest (name + phone) and gives
 // back a WhatsApp link with that guest's personal invitation. It never shows the guest list
 // or any answer. Helpers are stored in data.helpers and changed only through these routes.
-const HELPER_MAX = 30; // links per event (active and cancelled)
+const HELPER_MAX = 30; // active links per event
+const HELPER_TOTAL_MAX = 300; // all links ever made for one event, cancelled ones included (keeps the record small)
 const HELPER_GUESTS_MAX = 500; // guests one link may add
 const TYPE_LABEL = { wedding: 'חתונה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין', birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
 const helperToken = () => crypto.randomBytes(18).toString('base64url');
@@ -1233,7 +1234,7 @@ app.post('/api/helpers/:slug', async (req, res) => {
   if (!label) return res.status(400).json({ error: 'label_required' });
   try {
     const r = await editHelpers(slug, (data) => {
-      if (data.helpers.length >= HELPER_MAX) return { error: 'too_many' };
+      if (data.helpers.filter((h) => !h.revokedAt).length >= HELPER_MAX || data.helpers.length >= HELPER_TOTAL_MAX) return { error: 'too_many' };
       const id = data.helpers.reduce((m, h) => Math.max(m, +h.id || 0), 0) + 1;
       data.helpers.push({ id, label, token: helperToken(), createdAt: Date.now() });
     });
