@@ -1239,9 +1239,9 @@ const HELPER_GUESTS_MAX = 500; // guests one link may add
 const TYPE_LABEL = { wedding: 'חתונה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין', birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
 const helperToken = () => crypto.randomBytes(18).toString('base64url');
 // Send mode, set by the site admin per event: 'manual' (the owner and helpers send from their own
-// WhatsApp) or 'admin' (they only add guests until a flexible deadline, and the site admin sends).
+// WhatsApp) or 'admin' (they only add guests, and the site admin sends when he and the customer agree).
 // In 'admin' mode the owner's and helpers' views get no personal guest links, so they can't send.
-const sendModeOf = (data) => { const m = (data && data.sendMode) || {}; return { mode: m.mode === 'admin' ? 'admin' : 'manual', deadline: typeof m.deadline === 'string' ? m.deadline : '' }; };
+const sendModeOf = (data) => { const m = (data && data.sendMode) || {}; return { mode: m.mode === 'admin' ? 'admin' : 'manual' }; };
 const noTokens = (guests) => (guests || []).map(({ token, ...g }) => g);
 // what the owner's page gets: never the server's own list of deleted guests, and no guest links in admin mode
 function ownerView(data) {
@@ -2106,15 +2106,14 @@ app.post('/api/admin/events/:slug/send-mode', requireSiteAdmin, smallJson, async
   if (req.get('x-admin-action') !== '1') return res.status(403).json({ error: 'forbidden' });
   const b = req.body || {};
   const mode = b.mode === 'admin' ? 'admin' : b.mode === 'manual' ? 'manual' : null;
-  const deadline = typeof b.deadline === 'string' && /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(b.deadline) ? b.deadline : '';
   if (!mode) return res.status(400).json({ error: 'bad_mode' });
   try {
     const { rows } = await pool.query(
       "UPDATE event_state SET data = jsonb_set(data, '{sendMode}', $2::jsonb), updated_at = now() WHERE slug = $1 RETURNING slug",
-      [req.params.slug, JSON.stringify({ mode, deadline, setAt: Date.now() })]
+      [req.params.slug, JSON.stringify({ mode, setAt: Date.now() })]
     );
     if (!rows.length) return res.status(404).json({ error: 'not_found' });
-    res.json({ ok: true, mode, deadline });
+    res.json({ ok: true, mode });
   } catch (err) {
     console.error('POST /api/admin/send-mode error', err);
     res.status(500).json({ error: 'server_error' });

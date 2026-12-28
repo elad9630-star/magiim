@@ -95,12 +95,11 @@ input:focus{outline:2px solid var(--ink);outline-offset:1px}
    const d=await r.json().catch(()=>({}));
    if(!r.ok){if(r.status===403)return stop(d.error);throw 0}
    SM=d.sendMode&&d.sendMode.mode==='admin'?d.sendMode:null;
-   $('modeNote').textContent=SM?'את ההזמנות שולח צוות VANUE לכל הרשימה'+(SM.deadline?'. אפשר להוסיף מוזמנים עד '+fmtD(SM.deadline):'')+'. כאן רק מוסיפים שם וטלפון, ורואים מי אישר.':'';$('modeNote').classList.toggle('hidden',!SM);$('howTxt').classList.toggle('hidden',!!SM);$('go').textContent=SM?'הוספה לרשימה':'המשך לשליחה';
+   $('modeNote').textContent=SM?'את ההזמנות שולח צוות VANUE לכל הרשימה. כאן רק מוסיפים שם וטלפון, ורואים מי אישר.':'';$('modeNote').classList.toggle('hidden',!SM);$('howTxt').classList.toggle('hidden',!!SM);$('go').textContent=SM?'הוספה לרשימה':'המשך לשליחה';
    $('title').textContent=d.title||'';renderList(Array.isArray(d.guests)?d.guests:[]);if($('loading').classList.contains('hidden')===false)show('form')}
   catch(e){$('loading').innerHTML='<p>לא הצלחנו לטעון כרגע. <a href="" style="color:inherit">לנסות שוב</a></p>'}
  }
  let SM=null;
- function fmtD(d){const x=new Date(d.length===10?d+'T12:00':d);if(isNaN(x))return'';return x.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})+(d.length>10?' בשעה '+d.slice(11,16):'')}
  const MSG={name_required:'צריך לכתוב שם',bad_phone:'מספר הטלפון לא נראה תקין',already_on_list:'המספר הזה כבר ברשימת המוזמנים של האירוע',already_yours:'המספר הזה כבר ברשימה שלך למטה',event_full:'אי אפשר להוסיף עוד מוזמנים. כדאי לדבר עם בעלי האירוע',event_over:'האירוע כבר עבר',too_many_attempts:'הרבה ניסיונות. אפשר לנסות שוב בעוד כמה דקות'};
  $('f').addEventListener('submit',async e=>{
   e.preventDefault();const name=$('nm').value.trim(),phone=$('ph').value.trim();

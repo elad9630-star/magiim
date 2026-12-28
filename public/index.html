@@ -4144,9 +4144,8 @@ let filter='all';
 const ST={yes:'אישרו',no:'לא מגיעים',pending:'ממתינים'};
 function stats(){const s={yesP:0,yesG:0,noG:0,pend:0};guests.forEach(g=>{if(g.status==='yes'){s.yesP+=+g.count||0;s.yesG++}else if(g.status==='no'){s.noG++}else{s.pend++}});return s}
 /* sender links: someone who helps send invitations only adds a guest and sends from their own WhatsApp */
-let HELPERS=[],SEND_MODE={mode:'manual',deadline:''};
+let HELPERS=[],SEND_MODE={mode:'manual'};
 const adminSends=()=>SLUG!=='demo'&&SEND_MODE.mode==='admin';
-function fmtDeadline(d){if(!d)return'';const x=new Date(d.length===10?d+'T12:00':d);if(isNaN(x))return'';return x.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})+(d.length>10?' בשעה '+d.slice(11,16):'')}
 const helperURL=h=>location.origin+'/e/'+encodeURIComponent(SLUG)+'/send?h='+encodeURIComponent(h.token);
 function renderHelpers(){const el=$('#helpList');if(!el)return;
  el.innerHTML=HELPERS.length?HELPERS.map(h=>{const n=guests.filter(g=>+g.helperId===+h.id).length;
@@ -4169,7 +4168,7 @@ function copyHelper(id){const h=HELPERS.find(x=>+x.id===id);if(!h)return;const u
 function renderSendMode(){const a=adminSends(),t=$('#adminSendTxt');if(!t)return;
  $('#invBtn').style.display=a?'none':'';$('#remBtn').style.display=a?'none':'';t.style.display=a?'':'none';
  $('#helpTxt').textContent=a?'פותחים קישור למי שעוזר, למשל אמא של החתן. בקישור הוא מוסיף שם וטלפון של המוזמנים שלו, ורואה רק אותם ומי מהם אישר. את ההזמנות שולח צוות VANUE. כל מוזמן שהוא מוסיף מופיע גם אצלכם ברשימה, בקבוצה עם השם שלו.':'פותחים קישור למי שעוזר לשלוח, למשל אמא של החתן. בקישור הוא מוסיף שם וטלפון, שולח בווטסאפ מהטלפון שלו, ורואה רק את המוזמנים שהוא עצמו הוסיף ומי מהם אישר. את שאר האירוע הוא לא רואה. כל מוזמן שהוא מוסיף מופיע גם אצלכם ברשימה, בקבוצה עם השם שלו.';
- if(a)t.textContent='את ההזמנות והתזכורות שולח צוות VANUE לכל הרשימה.'+(SEND_MODE.deadline?' אפשר להוסיף מוזמנים עד '+fmtDeadline(SEND_MODE.deadline)+', ואז נשלח לכולם.':' אפשר להוסיף מוזמנים, ונעדכן אתכם לפני השליחה.')+' מי שתוסיפו אחרי השליחה יקבל הזמנה בסבב הבא.'}
+ if(a)t.textContent='את ההזמנות והתזכורות שולח צוות VANUE לכל הרשימה. אפשר להוסיף מוזמנים, ונתאם איתכם את מועד השליחה.'}
 function renderDash(){renderHelpers();renderSendMode();
  const s=stats();
  $('#dType').textContent=typeOf().label;$('#dTitle').textContent=ev.hosts;const _dl=ev.date?daysLeft():NaN;$('#dSub').textContent=[ev.date?fmtDate(ev.date):'',ev.venue,isNaN(_dl)?'':_dl>0?`בעוד ${_dl} ${_dl===1?'יום':'ימים'}`:_dl===0?'היום!':'האירוע כבר עבר'].filter(Boolean).join(' · ')||'עוד לא נקבעו תאריך ומקום';
@@ -4582,7 +4581,7 @@ function snapshot(){return{ev,guests,budget,tables,seatOf,designReqs,photos,tid,
 function applySnapshot(d){
  if(!d)return;
  if(Array.isArray(d.helpers))HELPERS=d.helpers.filter(h=>!h.revokedAt);
- if(d.sendMode&&typeof d.sendMode==='object')SEND_MODE={mode:d.sendMode.mode==='admin'?'admin':'manual',deadline:String(d.sendMode.deadline||'')};
+ if(d.sendMode&&typeof d.sendMode==='object')SEND_MODE={mode:d.sendMode.mode==='admin'?'admin':'manual'};
  if(d.ev)Object.assign(ev,d.ev);
  if(d.guests){guests.length=0;guests.push(...d.guests);gid=guests.reduce((m,g)=>Math.max(m,+g.id||0),0)}
  if(d.budget){budget.length=0;budget.push(...d.budget)}
