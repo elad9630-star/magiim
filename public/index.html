@@ -1092,7 +1092,7 @@ body.hub-ok .help-bot{display:flex}
     <h2>העיצוב</h2><p class="sub">בחרו עיצוב, או העלו עיצוב משלכם. הטקסט מתעדכן לבד.</p>
     <div class="dchips" id="dchips"></div>
     <div class="tpls" id="tpls"></div>
-    <input type="file" id="upDesign" accept="image/*" hidden>
+    <input type="file" id="upDesign" accept="image/*" hidden aria-label="העלאת עיצוב משלכם">
     <div class="uprow" id="upRow" style="display:none"><button class="sw" id="swNoText"></button><span>הטקסט כבר מופיע בתמונה שהעליתי (לא להוסיף טקסט מעליה)</span></div>
     <div class="label2">גופן</div><div class="fonts" id="fonts"></div>
     <div id="palWrap"><div class="label2">צבעים</div><div class="pals" id="pals"></div></div>
@@ -1114,7 +1114,7 @@ body.hub-ok .help-bot{display:flex}
        <button class="chip" data-v="invite">ההזמנה שעיצבנו</button>
        <button class="chip" data-v="custom">תמונה משלי</button>
       </div>
-      <input type="file" id="upWa" accept="image/*" hidden>
+      <input type="file" id="upWa" accept="image/*" hidden aria-label="העלאת תמונה להודעת הווטסאפ">
       <div class="field"><label for="f-waText">טקסט ההודעה שנשלח בשמכם בווטסאפ ({שם} יוחלף בשם המוזמן)</label><textarea id="f-waText" rows="6"></textarea></div>
       <p class="fine" style="margin-top:0">הקישור האישי של כל מוזמן מתווסף אוטומטית בסוף ההודעה.</p>
      </div>
@@ -1264,7 +1264,7 @@ body.hub-ok .help-bot{display:flex}
  <div class="vfilters">
   <select id="vReg" aria-label="אזור"><option value="">כל האזורים</option></select>
   <label class="side">עד <b id="vMaxT"></b> <input type="range" id="vMax"></label>
-  <select id="vSort"><option value="price">מהזול ליקר</option><option value="rating">הכי מדורגים</option></select>
+  <select id="vSort" aria-label="מיון ספקים"><option value="price">מהזול ליקר</option><option value="rating">הכי מדורגים</option></select>
   <button class="btn sm" id="vQuoteSel" style="margin-right:auto">הצעת מחיר מהמסומנים</button>
  </div>
  <div id="cmp"></div>
