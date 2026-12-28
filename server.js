@@ -102,6 +102,11 @@ async function initDb() {
   await pool.query('CREATE INDEX IF NOT EXISTS event_photos_slug ON event_photos (slug, id)');
   // events the owner deleted: a restore from an older backup must not bring them back
   await pool.query('CREATE TABLE IF NOT EXISTS deleted_slugs (slug TEXT PRIMARY KEY, deleted_at TIMESTAMPTZ NOT NULL DEFAULT now())');
+  // site admin's own business tools (new tables only; nothing existing changes)
+  await pool.query(`CREATE TABLE IF NOT EXISTS event_payments (slug TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'unpaid', amount INTEGER, paid_on DATE, note TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS leads (id BIGSERIAL PRIMARY KEY, name TEXT NOT NULL, phone TEXT, source TEXT, stage TEXT NOT NULL DEFAULT 'new', follow_up DATE, note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS reviews (id BIGSERIAL PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, event_type TEXT, rating SMALLINT NOT NULL, body TEXT NOT NULL, approved BOOLEAN NOT NULL DEFAULT false, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS admin_reminders (key TEXT PRIMARY KEY, done_at TIMESTAMPTZ, pushed_at TIMESTAMPTZ)`);
   // One-time move of photos that were stored inside the event JSON into event_photos.
   try {
     const { rows } = await pool.query(
@@ -439,6 +444,9 @@ app.get('/api/backup-export', async (req, res) => {
     const limitMb = Number(process.env.BACKUP_PHOTO_MB || 40);
     const owners = (await pool.query('SELECT slug, name, phone, password_hash, created_at, session_ver, status, tier, features, managed, terms_at, terms_ver FROM event_owners')).rows;
     const deleted = (await pool.query('SELECT slug, deleted_at FROM deleted_slugs')).rows;
+    const payments = (await pool.query('SELECT * FROM event_payments')).rows;
+    const leads = (await pool.query('SELECT * FROM leads')).rows;
+    const reviews = (await pool.query('SELECT * FROM reviews')).rows;
     const states = (await pool.query('SELECT slug, data, updated_at FROM event_state')).rows;
     const pc = (await pool.query('SELECT count(*)::int AS n, coalesce(sum(octet_length(bytes)),0)::bigint AS b FROM event_photos')).rows[0];
     const photosIncluded = Number(pc.b) <= limitMb * 1048576;
@@ -452,6 +460,7 @@ app.get('/api/backup-export', async (req, res) => {
       counts: { owners: owners.length, events: states.length, photos: pc.n },
       photos_included: photosIncluded,
       event_owners: owners, event_state: states, event_photos: photos, deleted_slugs: deleted,
+      event_payments: payments, leads, reviews,
     })));
     photos = null;
     const key = crypto.randomBytes(32), iv = crypto.randomBytes(12);
@@ -533,15 +542,20 @@ async function createEvent({ name, phone, eventTitle, passwordHash, status, mana
 }
 // A short alert to the site admin's phone through ntfy (free app) when an event is opened.
 // Set NTFY_TOPIC on the server to turn it on. No guest or owner contact details go out, only the event name and package.
-function notifyNewEvent({ eventTitle, byAdmin, tier }) {
-  const topic = String(process.env.NTFY_TOPIC || '').trim();
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(topic) || typeof fetch !== 'function') return;
-  const pkg = { s: 'עד 200', m: 'עד 400', l: 'עד 600', x: '600+' }[tier] || '';
-  const body = `${byAdmin ? 'נפתח אירוע חדש מ-/admin' : 'נרשם אירוע חדש באתר (מחכה לאישור שלך)'}: ${String(eventTitle || '').slice(0, 80)}${pkg ? ' · חבילה ' + pkg : ''}`;
+const ntfyTopic = () => { const t = String(process.env.NTFY_TOPIC || '').trim(); return /^[A-Za-z0-9_-]{1,64}$/.test(t) && typeof fetch === 'function' ? t : ''; };
+function notifyAdmin(title, body, tag) {
+  const topic = ntfyTopic(); if (!topic) return;
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
-  fetch('https://ntfy.sh/' + topic, { method: 'POST', body, headers: { Title: 'VANUE: אירוע חדש', Tags: 'tada' }, signal: ctrl.signal })
+  // ntfy reads non-ASCII titles only in RFC 2047 form
+  fetch('https://ntfy.sh/' + topic, { method: 'POST', body, headers: { Title: '=?UTF-8?B?' + Buffer.from(title).toString('base64') + '?=', Tags: tag || 'bell' }, signal: ctrl.signal })
     .catch((e) => console.error('ntfy alert failed', e && e.message))
     .finally(() => clearTimeout(t));
+}
+function notifyNewEvent({ eventTitle, byAdmin, tier }) {
+  if (!ntfyTopic()) return;
+  const pkg = { s: 'עד 200', m: 'עד 400', l: 'עד 600', x: '600+' }[tier] || '';
+  const body = `${byAdmin ? 'נפתח אירוע חדש מ-/admin' : 'נרשם אירוע חדש באתר (מחכה לאישור שלך)'}: ${String(eventTitle || '').slice(0, 80)}${pkg ? ' · חבילה ' + pkg : ''}`;
+  notifyAdmin('VANUE: אירוע חדש', body, 'tada'); // a Hebrew title sent as-is made every alert fail before it left the server
 }
 // a temporary password that is easy to type from a WhatsApp message (no 0/O, 1/l/I)
 function tempPassword() {
@@ -1831,6 +1845,8 @@ app.post('/api/admin/events/:slug/delete', requireSiteAdmin, smallJson, async (r
     await client.query('DELETE FROM event_photos WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_state WHERE slug = $1', [slug]);
     await client.query('DELETE FROM event_owners WHERE slug = $1', [slug]);
+    await client.query('DELETE FROM event_payments WHERE slug = $1', [slug]);
+    await client.query('DELETE FROM reviews WHERE slug = $1 AND NOT approved', [slug]);
     await client.query('INSERT INTO deleted_slugs (slug) VALUES ($1) ON CONFLICT (slug) DO UPDATE SET deleted_at = now()', [slug]);
     await client.query('COMMIT');
     sessionVer.delete(slug); // the owner's sessions stop working, also after a restart
@@ -1915,14 +1931,34 @@ function waPlan(data, kind, base, slug) {
 }
 // Sending goes out in waves after one click in /admin, so the guests don't all open the site in the same minute:
 // WA_WAVE_SIZE guests, then a pause of WA_WAVE_GAP_MIN minutes (400 guests = 4 waves over about 3 hours).
-// Waves go out only between 08:00 and 21:00 Israel time; one that falls outside waits for 08:00. The queue lives in the event's JSON (data.waJob), so a restart or a night's sleep
+// Waves go out only between 08:00 and 21:00 Israel time, never on Shabbat or a holiday; one that falls outside waits for the next open hour. The queue lives in the event's JSON (data.waJob), so a restart or a night's sleep
 // picks it up where it stopped.
 const WA_WAVE_SIZE = Math.max(1, Math.min(500, +process.env.WA_WAVE_SIZE || 100));
 const WA_WAVE_GAP_MS = Math.max(1, Math.min(240, +process.env.WA_WAVE_GAP_MIN || 60)) * 60000;
-const ilHour = (t) => +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' }).format(new Date(t));
-const waQuiet = (t) => { const h = ilHour(t); return h >= 21 || h < 8; };
-// the next moment from t that is inside 08:00-21:00 Israel time (steps by 1 minute, at most a day)
-function waNextOpen(t) { let x = t; for (let i = 0; i < 1500 && waQuiet(x); i++) x += 60000; return x; }
+const IL_HOUR = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hourCycle: 'h23' });
+const IL_WDAY = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short' });
+// the Hebrew date of the Israel calendar day, from the runtime's own calendar data (ICU), so no yearly list and no outside service
+const IL_HEB = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'long' });
+const ilHour = (t) => +IL_HOUR.format(new Date(t));
+// Yom Tov days in Israel (one day each, Rosh Hashana two): Rosh Hashana, Yom Kippur, Sukkot, Shmini Atzeret, Pesach first and seventh day, Shavuot
+const YOM_TOV = new Set(['1 Tishri', '2 Tishri', '10 Tishri', '15 Tishri', '22 Tishri', '15 Nisan', '21 Nisan', '6 Sivan']);
+const isYomTov = (t) => YOM_TOV.has(IL_HEB.format(new Date(t)));
+if (IL_HEB.format(new Date(Date.UTC(2026, 8, 12, 9))) !== '1 Tishri') console.warn('Hebrew calendar data missing: holidays will not pause sending (Shabbat still does)');
+// Shabbat and holidays, on the safe side: from 12:00 on Friday or the eve of a holiday, all of Saturday and the holiday itself
+// (the evening after is already outside the 08:00-21:00 sending hours). Returns 'shabbat', 'holiday' or ''.
+function restDay(t) {
+  const wd = IL_WDAY.format(new Date(t));
+  if (wd === 'Sat') return 'shabbat';
+  if (isYomTov(t)) return 'holiday';
+  if (ilHour(t) >= 12) {
+    if (wd === 'Fri') return 'shabbat';
+    if (isYomTov(t + 24 * 3600e3)) return 'holiday';
+  }
+  return '';
+}
+const waQuiet = (t) => { const h = ilHour(t); return h >= 21 || h < 8 || !!restDay(t); };
+// the next moment from t that is inside the sending hours (steps by 5 minutes, at most 6 days: Rosh Hashana next to Shabbat is the longest stop)
+function waNextOpen(t) { let x = t; for (let i = 0; i < 1800 && waQuiet(x); i++) x += 300000; return x; }
 const waBusy = new Set(); // slugs with a wave running in this process
 // one change to the job (and maybe one guest) in a single transaction; returns the job after the change
 async function waUpdate(slug, fn) {
@@ -2019,7 +2055,7 @@ app.post('/api/admin/events/:slug/wa-send', requireSiteAdmin, smallJson, async (
     if (plan.reason) return res.status(409).json({ error: plan.reason });
     const waves = Math.ceil(plan.list.length / WA_WAVE_SIZE);
     const out = { count: plan.list.length, template: plan.template, skipped: plan.skipped.slice(0, 50), skippedCount: plan.skipped.length,
-      waves, waveSize: WA_WAVE_SIZE, minutes: Math.max(0, waves - 1) * WA_WAVE_GAP_MS / 60000, quietNow: waQuiet(Date.now()) };
+      waves, waveSize: WA_WAVE_SIZE, minutes: Math.max(0, waves - 1) * WA_WAVE_GAP_MS / 60000, quietNow: waQuiet(Date.now()), restNow: restDay(Date.now()), opensAt: waNextOpen(Date.now()) };
     if ((req.body || {}).dry === true || !plan.list.length) return res.json(out);
     if ((req.body || {}).count !== plan.list.length) return res.status(409).json({ error: 'count_changed', ...out });
     const job = { kind, status: 'running', ids: plan.list.map((m) => m.id), total: plan.list.length, sent: 0, failed: 0, errors: [],
@@ -2119,13 +2155,204 @@ app.post('/api/admin/events/:slug/send-mode', requireSiteAdmin, smallJson, async
     res.status(500).json({ error: 'server_error' });
   }
 });
+// ---------- the site admin's business tools: payments, leads, reviews, reminders ----------
+const ilDay = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+const isYmd = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + 'T12:00:00Z'));
+const adminPost = (req, res) => { if (req.get('x-admin-action') !== '1') { res.status(403).json({ error: 'forbidden' }); return false; } return true; };
+
+// payment tracking per event (the money itself moves outside the site)
+const PAY_STATUS = new Set(['unpaid', 'partial', 'paid']);
+app.post('/api/admin/events/:slug/payment', requireSiteAdmin, smallJson, async (req, res) => {
+  if (!adminPost(req, res)) return;
+  const b = req.body || {};
+  const status = PAY_STATUS.has(b.status) ? b.status : null;
+  const amount = b.amount === '' || b.amount == null ? null : Math.round(Number(b.amount));
+  if (!status) return res.status(400).json({ error: 'bad_status' });
+  if (amount != null && !(amount >= 0 && amount <= 100000)) return res.status(400).json({ error: 'bad_amount' });
+  const paidOn = isYmd(b.paidOn) ? b.paidOn : null;
+  const note = str(b.note, 300).trim();
+  try {
+    const own = await pool.query('SELECT 1 FROM event_owners WHERE slug = $1', [req.params.slug]);
+    if (!own.rows.length) return res.status(404).json({ error: 'not_found' });
+    await pool.query(`INSERT INTO event_payments (slug, status, amount, paid_on, note, updated_at) VALUES ($1, $2, $3, $4, $5, now())
+      ON CONFLICT (slug) DO UPDATE SET status = $2, amount = $3, paid_on = $4, note = $5, updated_at = now()`, [req.params.slug, status, amount, paidOn, note]);
+    res.json({ ok: true, payment: { status, amount, paidOn: paidOn || '', note } });
+  } catch (err) { console.error('POST payment error', err); res.status(500).json({ error: 'server_error' }); }
+});
+
+// leads: people who asked about VANUE and are not customers yet
+const LEAD_STAGES = new Set(['new', 'talked', 'quote', 'won', 'lost']);
+const leadOut = (r) => ({ id: Number(r.id), name: r.name, phone: r.phone || '', source: r.source || '', stage: r.stage, followUp: r.follow_up || '', note: r.note || '', createdAt: r.created_at });
+const LEAD_COLS = `id, name, phone, source, stage, to_char(follow_up, 'YYYY-MM-DD') AS follow_up, note, created_at`;
+app.get('/api/admin/leads', requireSiteAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`SELECT ${LEAD_COLS} FROM leads ORDER BY (stage IN ('won','lost')), follow_up NULLS LAST, created_at DESC LIMIT 1000`);
+    res.json({ leads: rows.map(leadOut) });
+  } catch (err) { console.error('GET leads error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.post('/api/admin/leads', requireSiteAdmin, smallJson, async (req, res) => {
+  if (!adminPost(req, res)) return;
+  const b = req.body || {};
+  const name = str(b.name, 80).trim();
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  const phone = str(b.phone, 30).replace(/[^\d+\-\s()]/g, '').trim();
+  const source = str(b.source, 60).trim();
+  const stage = LEAD_STAGES.has(b.stage) ? b.stage : 'new';
+  const followUp = isYmd(b.followUp) ? b.followUp : null;
+  const note = str(b.note, 1000).trim();
+  const id = Number(b.id) || 0;
+  try {
+    if (id) {
+      const { rows } = await pool.query(`UPDATE leads SET name = $2, phone = $3, source = $4, stage = $5, follow_up = $6, note = $7, updated_at = now() WHERE id = $1 RETURNING ${LEAD_COLS}`,
+        [id, name, phone, source, stage, followUp, note]);
+      if (!rows.length) return res.status(404).json({ error: 'not_found' });
+      return res.json({ ok: true, lead: leadOut(rows[0]) });
+    }
+    const n = await pool.query('SELECT count(*)::int AS n FROM leads');
+    if (n.rows[0].n >= 5000) return res.status(409).json({ error: 'too_many' });
+    const { rows } = await pool.query(`INSERT INTO leads (name, phone, source, stage, follow_up, note) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${LEAD_COLS}`,
+      [name, phone, source, stage, followUp, note]);
+    res.json({ ok: true, lead: leadOut(rows[0]) });
+  } catch (err) { console.error('POST leads error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.post('/api/admin/leads/:id/delete', requireSiteAdmin, smallJson, async (req, res) => {
+  if (!adminPost(req, res)) return;
+  try {
+    const r = await pool.query('DELETE FROM leads WHERE id = $1', [Number(req.params.id) || 0]);
+    res.json({ ok: true, deleted: r.rowCount });
+  } catch (err) { console.error('POST leads delete error', err); res.status(500).json({ error: 'server_error' }); }
+});
+
+// reviews: the site admin sends the event owner a personal link after the event; a review shows on the home page only after he approves it
+const reviewToken = (slug) => crypto.createHmac('sha256', SESSION_SECRET).update('review:' + slug).digest('base64url').slice(0, 22);
+const reviewOk = (slug, t) => { if (typeof t !== 'string' || t.length !== 22) return false; const a = Buffer.from(reviewToken(slug)), b = Buffer.from(t); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+const TYPE_HE = { wedding: 'חתונה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין', birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
+app.get('/api/admin/events/:slug/review-link', requireSiteAdmin, async (req, res) => {
+  const slug = req.params.slug;
+  const { rows } = await pool.query('SELECT name FROM event_owners WHERE slug = $1', [slug]).catch(() => ({ rows: [] }));
+  if (!rows.length) return res.status(404).json({ error: 'not_found' });
+  res.json({ url: siteUrl(req) + '/review/' + encodeURIComponent(slug) + '?t=' + reviewToken(slug), name: rows[0].name || '' });
+});
+app.get('/help', (req, res) => { res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(__dirname, 'public', 'help.html')); });
+app.get('/review/:slug', (req, res) => {
+  res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex');
+  res.sendFile(path.join(__dirname, 'public', 'review.html'));
+});
+app.get('/api/review/:slug', async (req, res) => {
+  const slug = req.params.slug;
+  if (!reviewOk(slug, String(req.query.t || ''))) return res.status(403).json({ error: 'bad_link' });
+  try {
+    const { rows } = await pool.query(`SELECT o.name, s.data->'ev'->>'hosts' AS hosts, s.data->'ev'->>'type' AS type FROM event_owners o LEFT JOIN event_state s ON s.slug = o.slug WHERE o.slug = $1`, [slug]);
+    if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    const rv = (await pool.query('SELECT name, rating, body FROM reviews WHERE slug = $1', [slug])).rows[0] || null;
+    res.json({ hosts: rows[0].hosts || '', name: String(rows[0].name || '').trim().split(/\s+/)[0] || '', type: TYPE_HE[rows[0].type] || '', review: rv });
+  } catch (err) { console.error('GET review error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.post('/api/review/:slug', smallJson, async (req, res) => {
+  const slug = req.params.slug, b = req.body || {};
+  if (rateLimited('review:' + req.ip, 20, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  if (!reviewOk(slug, String(b.t || ''))) return res.status(403).json({ error: 'bad_link' });
+  const rating = Math.round(Number(b.rating));
+  const name = str(b.name, 40).replace(/[<>]/g, '').trim();
+  const body = str(b.body, 600).replace(/[<>]/g, '').trim();
+  if (!(rating >= 1 && rating <= 5)) return res.status(400).json({ error: 'bad_rating' });
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  if (body.length < 5) return res.status(400).json({ error: 'body_required' });
+  if (b.consent !== true) return res.status(400).json({ error: 'consent_required' });
+  try {
+    const { rows } = await pool.query(`SELECT s.data->'ev'->>'type' AS type FROM event_owners o LEFT JOIN event_state s ON s.slug = o.slug WHERE o.slug = $1`, [slug]);
+    if (!rows.length) return res.status(404).json({ error: 'not_found' });
+    // an edited review goes back to waiting for approval
+    await pool.query(`INSERT INTO reviews (slug, name, event_type, rating, body) VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT (slug) DO UPDATE SET name = $2, event_type = $3, rating = $4, body = $5, approved = false, created_at = now()`,
+      [slug, name, TYPE_HE[rows[0].type] || '', rating, body]);
+    notifyAdmin('VANUE: ביקורת חדשה', `התקבלה ביקורת חדשה (${rating} כוכבים). היא תופיע באתר רק אחרי שתאשר אותה ב-/admin.`, 'star');
+    res.json({ ok: true });
+  } catch (err) { console.error('POST review error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.get('/api/reviews', async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT name, event_type, rating, body FROM reviews WHERE approved ORDER BY created_at DESC LIMIT 6');
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ reviews: rows.map((r) => ({ name: r.name, type: r.event_type || '', rating: r.rating, body: r.body })) });
+  } catch (err) { res.json({ reviews: [] }); }
+});
+app.get('/api/admin/reviews', requireSiteAdmin, async (req, res) => {
+  try {
+    const { rows } = await pool.query(`SELECT r.id, r.slug, r.name, r.event_type, r.rating, r.body, r.approved, r.created_at, s.data->'ev'->>'hosts' AS hosts
+      FROM reviews r LEFT JOIN event_state s ON s.slug = r.slug ORDER BY r.approved, r.created_at DESC LIMIT 500`);
+    res.json({ reviews: rows.map((r) => ({ id: Number(r.id), slug: r.slug, name: r.name, type: r.event_type || '', rating: r.rating, body: r.body, approved: r.approved, createdAt: r.created_at, hosts: r.hosts || '' })) });
+  } catch (err) { console.error('GET admin reviews error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.post('/api/admin/reviews/:id', requireSiteAdmin, smallJson, async (req, res) => {
+  if (!adminPost(req, res)) return;
+  const id = Number(req.params.id) || 0, act = (req.body || {}).action;
+  try {
+    let r;
+    if (act === 'approve' || act === 'hide') r = await pool.query('UPDATE reviews SET approved = $2 WHERE id = $1', [id, act === 'approve']);
+    else if (act === 'delete') r = await pool.query('DELETE FROM reviews WHERE id = $1', [id]);
+    else return res.status(400).json({ error: 'bad_action' });
+    if (!r.rowCount) return res.status(404).json({ error: 'not_found' });
+    res.json({ ok: true });
+  } catch (err) { console.error('POST admin review error', err); res.status(500).json({ error: 'server_error' }); }
+});
+
+// reminders to the site admin: 3 days before an event (check in with the customer) and 1-14 days after it (ask for a review)
+async function computeReminders() {
+  const { rows } = await pool.query(`SELECT o.slug, o.name, o.phone, s.data->'ev'->>'hosts' AS hosts, s.data->'ev'->>'date' AS date,
+      (SELECT 1 FROM reviews rv WHERE rv.slug = o.slug) AS has_review
+    FROM event_owners o JOIN event_state s ON s.slug = o.slug WHERE o.status = 'approved'`);
+  const done = new Map((await pool.query('SELECT key, done_at, pushed_at FROM admin_reminders')).rows.map((r) => [r.key, r]));
+  const today = ilDay(Date.now()), day = (s) => Date.parse(s + 'T12:00:00Z') / 864e5;
+  const out = [];
+  for (const r of rows) {
+    if (!isYmd(r.date || '')) continue;
+    const diff = Math.round(day(r.date) - day(today));
+    const base = { slug: r.slug, title: r.hosts || r.name || r.slug, owner: r.name || '', phone: r.phone || '', date: r.date, days: diff };
+    if (diff >= 0 && diff <= 3) out.push({ ...base, kind: 'checkin', key: 'checkin:' + r.slug + ':' + r.date });
+    if (diff <= -1 && diff >= -14 && !r.has_review) out.push({ ...base, kind: 'review', key: 'review:' + r.slug + ':' + r.date });
+  }
+  return out.map((x) => ({ ...x, done: !!(done.get(x.key) && done.get(x.key).done_at), pushed: !!(done.get(x.key) && done.get(x.key).pushed_at) }))
+    .sort((a, b) => a.done - b.done || Math.abs(a.days) - Math.abs(b.days));
+}
+app.get('/api/admin/reminders', requireSiteAdmin, async (req, res) => {
+  try { res.json({ reminders: await computeReminders() }); } catch (err) { console.error('GET reminders error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.post('/api/admin/reminders/done', requireSiteAdmin, smallJson, async (req, res) => {
+  if (!adminPost(req, res)) return;
+  const key = str((req.body || {}).key, 200);
+  if (!/^(checkin|review):[\w-]{1,80}:\d{4}-\d{2}-\d{2}$/.test(key)) return res.status(400).json({ error: 'bad_key' });
+  const undo = (req.body || {}).undo === true;
+  try {
+    await pool.query(`INSERT INTO admin_reminders (key, done_at) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET done_at = $2`, [key, undo ? null : new Date()]);
+    res.json({ ok: true });
+  } catch (err) { console.error('POST reminders done error', err); res.status(500).json({ error: 'server_error' }); }
+});
+// one push to the admin's phone per reminder, through ntfy, between 07:00 and 21:00 Israel time and never on Shabbat or a holiday.
+// No customer contact details go out, only the event name.
+async function reminderTick() {
+  try {
+    if (!ntfyTopic() || waQuiet(Date.now())) return;
+    for (const r of await computeReminders()) {
+      if (r.done || r.pushed) continue;
+      const claim = await pool.query(`INSERT INTO admin_reminders (key, pushed_at) VALUES ($1, now()) ON CONFLICT (key) DO UPDATE SET pushed_at = now() WHERE admin_reminders.pushed_at IS NULL RETURNING key`, [r.key]);
+      if (!claim.rows.length) continue;
+      const when = r.days === 0 ? 'היום' : r.days === 1 ? 'מחר' : r.days > 0 ? `בעוד ${r.days} ימים` : '';
+      if (r.kind === 'checkin') notifyAdmin('VANUE: אירוע מתקרב', `האירוע של ${String(r.title).slice(0, 60)} ${when}. זה זמן טוב לשיחה עם הלקוח.`, 'calendar');
+      else notifyAdmin('VANUE: לבקש ביקורת', `האירוע של ${String(r.title).slice(0, 60)} עבר. אפשר לשלוח ללקוח בקשה לביקורת מ-/admin.`, 'star');
+    }
+  } catch (err) { console.warn('reminder tick failed:', err.message); }
+}
 app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT o.slug, o.name, o.phone, o.created_at, o.status, o.features, o.tier, o.managed, o.terms_at, o.terms_ver, s.data, s.updated_at,
-        (SELECT COUNT(*)::int FROM event_photos p WHERE p.slug = o.slug) AS photo_count
+        (SELECT COUNT(*)::int FROM event_photos p WHERE p.slug = o.slug) AS photo_count,
+        pay.status AS pay_status, pay.amount AS pay_amount, to_char(pay.paid_on, 'YYYY-MM-DD') AS pay_on, pay.note AS pay_note,
+        (SELECT approved FROM reviews rv WHERE rv.slug = o.slug) AS review_state
       FROM event_owners o
       LEFT JOIN event_state s ON s.slug = o.slug
+      LEFT JOIN event_payments pay ON pay.slug = o.slug
       ORDER BY o.created_at DESC
     `);
     const events = rows.map(r => {
@@ -2148,7 +2375,10 @@ app.get('/api/admin/events', requireSiteAdmin, async (req, res) => {
         rsvpNo: guests.filter(g => g.status === 'no').length,
         rsvpPending: guests.filter(g => !g.status || g.status === 'pending').length,
         photoCount: r.photo_count || 0,
-        sendMode: sendModeOf(r.data)
+        sendMode: sendModeOf(r.data),
+        eventDate: /^\d{4}-\d{2}-\d{2}$/.test(ev.date || '') ? ev.date : '',
+        payment: { status: r.pay_status || 'unpaid', amount: r.pay_amount, paidOn: r.pay_on || '', note: r.pay_note || '' },
+        review: r.review_state == null ? '' : r.review_state ? 'approved' : 'waiting'
       };
     });
     const now = new Date();
@@ -2370,6 +2600,7 @@ initDb()
     setTimeout(purgeOld, 60 * 1000).unref();
     setTimeout(waTick, 15 * 1000).unref(); setInterval(waTick, 30 * 1000).unref();
     setInterval(purgeOld, 12 * 60 * 60 * 1000).unref();
+    setTimeout(reminderTick, 30 * 1000).unref(); setInterval(reminderTick, 30 * 60 * 1000).unref();
     app.listen(PORT, () => console.log(`VANUE server listening on ${PORT}`));
     startKeepAwake();
   })

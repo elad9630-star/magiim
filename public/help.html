@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מרכז העזרה · VANUE</title>
+<meta name="description" content="מדריכים קצרים, צעד אחר צעד: עריכת ההזמנה, הוספת מוזמנים, שליחה בווטסאפ, תזכורות, עוזרים, הושבה וגלריה.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/600.css">
+<style>
+:root{--paper:#f3ede2;--card:#fbf8f2;--ink:#1c1a17;--mute:#6f675b;--line:#d3c8b4;--green:#1f4b3b;--clay:#b2552d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Assistant',sans-serif;font-size:17px;line-height:1.6}
+.skip{position:absolute;inset-inline-start:-9999px;top:8px;background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:8px;z-index:5}
+.skip:focus{inset-inline-start:8px}
+header{max-width:820px;margin:0 auto;padding:34px 18px 10px}
+header a.logo{font-family:'Frank Ruhl Libre',serif;font-size:24px;color:var(--ink);text-decoration:none;font-weight:700}
+h1{font-family:'Frank Ruhl Libre',serif;font-size:36px;line-height:1.15;margin:18px 0 6px}
+header p{color:var(--mute);margin:0}
+main{max-width:820px;margin:0 auto;padding:10px 18px 60px}
+.search{margin:18px 0 22px}
+.search input{width:100%;font:inherit;padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+input:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:12px}
+summary{cursor:pointer;padding:16px 18px;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';font-size:22px;color:var(--mute);flex:none}
+details[open] summary::after{content:'−'}
+.body{padding:0 18px 16px}
+.body > p{color:var(--mute);margin:0 0 10px}
+ol{margin:0;padding-inline-start:0;list-style:none;counter-reset:s}
+ol li{counter-increment:s;position:relative;padding:10px 0 10px 0;padding-inline-start:44px;border-top:1px solid var(--line)}
+ol li::before{content:counter(s);position:absolute;inset-inline-start:0;top:9px;width:30px;height:30px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px}
+.ui{display:inline-block;background:var(--ink);color:var(--paper);border-radius:999px;padding:1px 12px;font-size:15px;font-weight:600;white-space:nowrap}
+.ui.wa{background:#1f7a3a}
+.tip{background:#eef3ee;border:1px solid #cfe0d3;border-radius:10px;padding:10px 12px;margin-top:10px;font-size:15px}
+.video{margin-top:12px;aspect-ratio:16/9;width:100%;border:0;border-radius:12px;background:#000}
+.none{color:var(--mute);display:none}
+.contact{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:26px}
+.contact h2{font-family:'Frank Ruhl Libre',serif;font-size:22px;margin:0 0 6px}
+.contact a.btn{display:inline-block;margin:8px 0 0 8px;background:var(--green);color:#fff;border-radius:999px;padding:10px 18px;text-decoration:none;font-weight:600}
+footer{text-align:center;font-size:13px;color:var(--mute);padding:0 12px 40px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<a class="skip" href="#guides">דלג למדריכים</a>
+<header>
+ <a class="logo" href="/">VANUE</a>
+ <h1>מרכז העזרה</h1>
+ <p>מדריכים קצרים, צעד אחר צעד. בוחרים נושא, והשלבים נפתחים.</p>
+</header>
+<main id="guides">
+ <div class="search"><label for="q" style="display:block;font-weight:600;margin-bottom:6px">חיפוש מדריך</label><input id="q" type="search" placeholder="למשל: תזכורת, עוזרים, סיסמה" autocomplete="off"></div>
+ <p class="none" id="none" role="status">לא מצאנו מדריך כזה. אפשר לכתוב לנו, בתחתית הדף.</p>
+
+ <details data-k="first-login"><summary>כניסה ראשונה ובחירת סיסמה</summary><div class="body">
+  <p>קיבלתם מאיתנו בווטסאפ טלפון וסיסמה זמנית.</p>
+  <ol>
+   <li>לוחצים על הקישור לדף הכניסה שבהודעה.</li>
+   <li>מקלידים את מספר הטלפון ואת הסיסמה הזמנית, ולוחצים <span class="ui">התחברות</span>.</li>
+   <li>בוחרים סיסמה משלכם (8 תווים לפחות), כותבים אותה שוב ולוחצים <span class="ui">שמירה וכניסה</span>.</li>
+   <li>מאשרים את התקנון, ונכנסים לדף הניהול של האירוע.</li>
+  </ol>
+ </div></details>
+
+ <details data-k="edit-invite"><summary>עריכת ההזמנה: פרטים, עיצוב והודעה</summary><div class="body">
+  <p>כל שינוי מופיע מיד בתצוגה המקדימה, ומתעדכן גם אצל מוזמנים שכבר קיבלו קישור.</p>
+  <ol>
+   <li>בדף הניהול לוחצים <span class="ui">עריכת ההזמנה</span>.</li>
+   <li>בשלב <b>פרטים</b> ממלאים שמות, תאריך, שעה, מקום וכתובת. הכתובת משמשת לניווט בווייז וליומן.</li>
+   <li>בשלב <b>עיצוב</b> בוחרים עיצוב, גופן וצבעים, או מעלים עיצוב משלכם.</li>
+   <li>בשלב <b>הודעת הווטסאפ</b> כותבים את הטקסט שיישלח. המילה {שם} תוחלף בשם של כל מוזמן, והקישור האישי מתווסף לבד.</li>
+   <li>אין כפתור שמירה: השינויים נשמרים לבד תוך כמה שניות.</li>
+  </ol>
+  <div class="tip">רוצים להזיז טקסט בהזמנה? גוררים אותו בתצוגה המקדימה.</div>
+ </div></details>
+
+ <details data-k="guests"><summary>הוספת מוזמנים</summary><div class="body">
+  <p>יש שלוש דרכים, ואפשר לשלב ביניהן.</p>
+  <ol>
+   <li><b>רשימה שלמה:</b> בעריכת ההזמנה, בשלב <b>מוזמנים ואפשרויות</b>, מדביקים רשימה מהאקסל או מאנשי הקשר. שורה לכל מוזמן: שם, טלפון, קבוצה (הקבוצה לא חובה).</li>
+   <li><b>מוזמן אחד:</b> בדף הניהול לוחצים <span class="ui">+ מוזמן</span> וכותבים שם וטלפון.</li>
+   <li><b>בעזרת עוזרים:</b> אמא, אבא או חברים מוסיפים את המוזמנים שלהם בקישור משלהם. ראו את המדריך "עוזרים לשליחה".</li>
+  </ol>
+  <div class="tip">רוצים את הרשימה בקובץ? <span class="ui">ייצוא לאקסל</span> בדף הניהול מוריד אותה עם כל התשובות.</div>
+ </div></details>
+
+ <details data-k="send"><summary>שליחת ההזמנות בווטסאפ</summary><div class="body">
+  <p>ההזמנה יוצאת מהווטסאפ שלכם, עם קישור אישי לכל מוזמן. אפשר לשלוח אחרי שאישרנו את האירוע.</p>
+  <ol>
+   <li>בדף הניהול, בקטע "שליחת ההזמנות בווטסאפ", לוחצים <span class="ui">שליחת הזמנות</span>.</li>
+   <li>נפתחת רשימה של מי שעוד לא קיבל הזמנה. ליד כל שם לוחצים <span class="ui wa">שליחה</span>.</li>
+   <li>הווטסאפ נפתח עם הודעה מוכנה. לוחצים שליחה בווטסאפ, וחוזרים לרשימה למוזמן הבא.</li>
+  </ol>
+  <div class="tip">אם סיכמנו שצוות VANUE שולח בשבילכם, במקום הכפתור תופיע הודעה על כך. אתם רק מוסיפים מוזמנים.</div>
+ </div></details>
+
+ <details data-k="remind"><summary>תזכורת למי שלא ענה</summary><div class="body">
+  <ol>
+   <li>בדף הניהול לוחצים <span class="ui">תזכורת למי שלא ענה</span>.</li>
+   <li>אפשר לשנות את נוסח התזכורת בתיבה שנפתחת.</li>
+   <li>ליד כל שם לוחצים <span class="ui wa">שליחה ידנית</span>, ושולחים בווטסאפ.</li>
+  </ol>
+  <div class="tip">כדאי לשלוח תזכורת כשבוע לפני תאריך "לאשר עד".</div>
+ </div></details>
+
+ <details data-k="helpers"><summary>עוזרים לשליחה (למשל אמא של החתן)</summary><div class="body">
+  <p>העוזר מקבל קישור משלו. הוא מוסיף שם וטלפון של המוזמנים שלו, ורואה רק אותם ומי מהם אישר. את שאר האירוע הוא לא רואה.</p>
+  <ol>
+   <li>בדף הניהול, בקטע "עוזרים לשליחה", כותבים שם לעוזר ולוחצים <span class="ui">יצירת קישור</span>.</li>
+   <li>שולחים לו את הקישור בווטסאפ.</li>
+   <li>כל מוזמן שהוא מוסיף מופיע גם אצלכם ברשימה, בקבוצה עם השם שלו.</li>
+   <li>רוצים לעצור? מבטלים את הקישור. המוזמנים שהוא הוסיף נשארים.</li>
+  </ol>
+ </div></details>
+
+ <details data-k="answers"><summary>מי אישר, ומנות לקייטרינג</summary><div class="body">
+  <ol>
+   <li>בדף הניהול רואים את הספירה: כמה מגיעים, כמה לא, וכמה עוד לא ענו.</li>
+   <li>ברשימת המוזמנים יש לכל מוזמן סטטוס וכמה אורחים יגיעו איתו.</li>
+   <li>בקטע "מנות לקייטרינג" לוחצים <span class="ui">הורדת רשימת מנות</span> ושולחים לקייטרינג.</li>
+  </ol>
+  <div class="tip">מוזמן שענה בטלפון? אפשר לעדכן לו את הסטטוס ידנית ברשימה.</div>
+ </div></details>
+
+ <details data-k="seating"><summary>סידורי הושבה</summary><div class="body">
+  <ol>
+   <li>בדף הניהול לוחצים <span class="ui">סידורי הושבה</span>.</li>
+   <li>בוחרים כמה שולחנות מכל סוג, כמו באולם האמיתי.</li>
+   <li>לוחצים <span class="ui">סידור אוטומטי</span>. כל קבוצה יושבת יחד, ואפשר לגרור אורח לשולחן אחר.</li>
+   <li>בסוף לוחצים <span class="ui">ייצוא לאולם</span>.</li>
+  </ol>
+ </div></details>
+
+ <details data-k="gallery"><summary>גלריית תמונות מהאורחים</summary><div class="body">
+  <p>זמין למי שהוסיף את הגלריה לחבילה.</p>
+  <ol>
+   <li>בדף הניהול לוחצים <span class="ui">גלריית תמונות</span>.</li>
+   <li>האורחים מעלים תמונות מהאירוע לאלבום אחד, מהקישור שלהם.</li>
+   <li>התמונות נשמרות 30 יום אחרי האירוע, אז כדאי להוריד אותן לפני כן.</li>
+  </ol>
+ </div></details>
+
+ <details data-k="password"><summary>שכחתי סיסמה, או רוצה להחליף</summary><div class="body">
+  <ol>
+   <li>זוכרים את הסיסמה? בדף הניהול, בקטע "הסיסמה שלכם", לוחצים <span class="ui">שינוי סיסמה</span>.</li>
+   <li>שכחתם? כתבו לנו (בתחתית הדף), ונשלח לכם קישור אישי לבחירת סיסמה חדשה.</li>
+   <li>חושדים שמישהו אחר נכנס? <span class="ui">התנתקות מכל המכשירים</span> מנתק את כל הכניסות.</li>
+  </ol>
+ </div></details>
+
+ <details data-k="guest-view"><summary>איך המוזמנים רואים את ההזמנה</summary><div class="body">
+  <ol>
+   <li>בדף הניהול לוחצים <span class="ui">מה האורח רואה</span>.</li>
+   <li>אפשר לבחור מוזמן מהרשימה ולראות את ההזמנה בדיוק כמו שהוא יראה אותה.</li>
+   <li>המוזמנים לא צריכים להוריד אפליקציה. הם מאשרים ישר מהקישור.</li>
+  </ol>
+ </div></details>
+
+ <section class="contact" aria-labelledby="cH">
+  <h2 id="cH">לא מצאתם תשובה?</h2>
+  <p style="margin:0;color:var(--mute)">כתבו לנו ונחזור אליכם.</p>
+  <div id="cBtns"></div>
+ </section>
+</main>
+<footer><a href="/">VANUE</a> · <a href="/accessibility">הצהרת נגישות</a> · <a href="/privacy">מדיניות פרטיות</a> · <a href="/terms">תנאי שימוש</a></footer>
+<script>
+/* Videos: put a YouTube video id next to a guide's key, and the video shows under that guide. Empty = no video. */
+const VIDEOS={'first-login':'','edit-invite':'','guests':'','send':'','remind':'','helpers':'','answers':'','seating':'','gallery':'','password':'','guest-view':''};
+document.querySelectorAll('details[data-k]').forEach(d=>{const id=VIDEOS[d.dataset.k];if(!id||!/^[\w-]{6,20}$/.test(id))return;
+ const f=document.createElement('iframe');f.className='video';f.loading='lazy';f.title='סרטון: '+d.querySelector('summary').textContent;
+ f.src='https://www.youtube-nocookie.com/embed/'+id;f.allow='encrypted-media; picture-in-picture';f.allowFullscreen=true;d.querySelector('.body').appendChild(f)});
+const q=document.getElementById('q'),all=[...document.querySelectorAll('details[data-k]')];
+q.oninput=()=>{const t=q.value.trim();let n=0;all.forEach(d=>{const hit=!t||d.textContent.includes(t);d.hidden=!hit;if(hit)n++;if(t&&hit)d.open=true});document.getElementById('none').style.display=n?'none':'block'};
+if(location.hash){const d=document.querySelector('details[data-k="'+CSS.escape(location.hash.slice(1))+'"]');if(d){d.open=true;d.scrollIntoView()}}
+fetch('/api/site-info').then(r=>r.ok?r.json():{}).then(si=>{const b=document.getElementById('cBtns'),A=(href,t)=>{const a=document.createElement('a');a.className='btn';a.href=href;a.textContent=t;if(href.startsWith('http')){a.target='_blank';a.rel='noopener'}b.appendChild(a)};
+ if(si.contactWhatsapp&&/^\d{8,15}$/.test(si.contactWhatsapp))A('https://wa.me/'+si.contactWhatsapp,'וואטסאפ');
+ if(si.contactEmail&&/^[^\s@<>]+@[^\s@<>]+$/.test(si.contactEmail))A('mailto:'+si.contactEmail,'מייל: '+si.contactEmail)}).catch(()=>{});
+</script>
+</body>
+</html>

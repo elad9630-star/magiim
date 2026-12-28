@@ -283,6 +283,8 @@ footer .wrap{display:flex;justify-content:space-between}
 
 /* ===== GUEST ===== */
 .guestpage{max-width:460px;margin:0 auto;padding:40px 20px 80px}
+.rev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}.rev-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin:0}.rev-card .stars{color:#a7801f;font-size:18px;letter-spacing:2px}.rev-card blockquote{margin:10px 0 12px;line-height:1.6}.rev-card figcaption{color:var(--mute);font-size:14px}
+.madeby{text-align:center;margin:26px 0 0;font-size:13px;letter-spacing:.04em}.madeby a{color:var(--mute);text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:1px}
 .viewas{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:20px}
 .viewas select{flex:1;background:var(--card);border:1px solid var(--line);padding:8px}
 .rsvpcard{background:var(--card);border:1px solid var(--line);padding:26px;margin-top:22px}
@@ -920,6 +922,10 @@ body.hub-ok .help-bot{display:flex}
  </div></section>
 
  <div class="wrap">
+  <section class="sec" id="reviews" hidden aria-labelledby="revH">
+   <div class="sec-head"><h2 id="revH">מה אומרים מי שכבר חגגו איתנו.</h2></div>
+   <div class="rev-grid" id="revGrid"></div>
+  </section>
   <section class="sec" id="price">
    <div class="plan rv">
     <div><div class="eyebrow">החבילה המומלצת</div><div class="price" style="margin:18px 0 6px"><span id="priceTxt"></span> <small>לאירוע</small></div>
@@ -940,7 +946,7 @@ body.hub-ok .help-bot{display:flex}
    <details><summary>איך הקייטרינג יודע כמה מנות טבעוניות?</summary><p>בדף הניהול יש ספירת מנות לפי סוג, ולחיצה אחת מורידה אותה כקובץ מוכן לקייטרינג.</p></details>
   </section>
  </div>
- <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="/privacy" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="/accessibility" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="/terms" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
+ <footer class="L-foot"><div class="wrap"><div class="L-logo">VANUE<i>.</i></div><span>אישורי הגעה, הזמנות והושבה · © <span class="yr">2026</span><span data-si="bizid" hidden> · <span data-si-label>ע.מ./ח.פ</span> <span data-si-val></span></span><span data-si="email" hidden> · ליצירת קשר: <a data-si-val style="color:inherit"></a></span> · <a href="/help" style="color:inherit">מרכז העזרה</a> · <a href="/privacy" onclick="event.preventDefault();go('privacy')" style="color:inherit">מדיניות פרטיות</a> · <a href="/accessibility" onclick="event.preventDefault();go('accessibility')" style="color:inherit">הצהרת נגישות</a> · <a href="/terms" onclick="event.preventDefault();go('terms')" style="color:inherit">תנאי שימוש וביטול</a></span></div></footer>
 </section>
 
 <!-- ============ PRIVACY ============ -->
@@ -955,6 +961,7 @@ body.hub-ok .help-bot{display:flex}
  <p><b>למה המידע משמש:</b> רק לניהול האירוע: ריכוז אישורי הגעה, הושבה, ספירת מנות ויצירת קשר בנוגע לאירוע. המידע לא נמכר, לא מועבר לצד שלישי לשיווק ולא משמש לפרסום. אין באתר כלי מעקב או פרסומות.</p>
  <p><b>איפה המידע נשמר:</b> בשרתים של ספקי אחסון בענן באיחוד האירופי (פרנקפורט), בחיבור מוצפן. גיבוי יומי מוצפן נשמר במאגר פרטי ב-GitHub (שרתים בארה״ב), כדי שהנתונים לא ילכו לאיבוד.</p>
  <p><b>מי מקבל את המידע:</b> בעלי האירוע, וספקי שירות הפועלים עבורנו: אחסון ושרתים (Supabase ו-Render, באיחוד האירופי), גיבוי מוצפן (GitHub) וטעינת גופנים (jsDelivr). צוות VANUE (מפעיל האתר) שולח בשם בעלי האירוע את ההזמנות והתזכורות בווטסאפ, ולשם כך יש לו גישה לרשימת המוזמנים של האירוע: שמות, טלפונים, קבוצות ותשובות. המידע משמש רק לשליחת ההודעות של אותו אירוע ולתמיכה בבעלי האירוע.</p>
+ <p><b>מתעניינים וביקורות:</b> מי שפונה אלינו לפני שהוא לקוח: נשמור את השם, הטלפון ותוכן הפנייה רק כדי לחזור אליו, ונמחק לפי בקשה. אחרי האירוע נשלח לבעלי האירוע בקשה לכתוב ביקורת. ביקורת מופיעה באתר רק עם השם שבעלי האירוע בחרו וסוג האירוע, רק אם סימנו שהם מסכימים ורק אחרי שעברנו עליה. אפשר לבקש להסיר אותה בכל עת.</p>
  <p><b>עוגיות ואחסון בדפדפן:</b> לבעלי אירוע נשמרת עוגיית התחברות אחת, רק כדי שיישארו מחוברים. אצל האורחים נשמר בדפדפן קוד קצר שמאפשר לעדכן את התשובה. אין עוגיות פרסום.</p>
  <p><b>מחיקת מידע:</b> רשימת המוזמנים ותשובותיהם נמחקות אוטומטית 15 יום אחרי תאריך האירוע. מומלץ להוריד קודם עותק בכפתור "ייצוא לאקסל". תמונות הגלריה נמחקות אוטומטית 30 יום אחרי תאריך האירוע, ובאותו יום נסגרת ההעלאה לגלריה. מומלץ להוריד אותן קודם בכפתור "הורדת כל התמונות". בעלי האירוע יכולים למחוק בכל רגע מוזמן מהרשימה או תמונה מהגלריה, וגם למחוק את כל האירוע בכפתור "מחיקת האירוע" בדף הניהול. מחיקת האירוע מוחקת לצמיתות את ההזמנה, את פרטי האורחים ותשובותיהם, את התמונות ואת החשבון. עותקי גיבוי נמחקים מעצמם אחרי 15 יום.</p>
  <p><b>זכויות ופניות:</b> כל אדם רשאי לבקש לעיין במידע עליו, לתקן אותו או למחוק אותו. אורחים יכולים לפנות לבעלי האירוע<span data-si-any hidden>, או אלינו</span><span data-si="email" hidden> במייל <a data-si-val style="color:inherit;text-decoration:underline"></a></span><span data-si="phone" hidden>, טלפון: <a data-si-val style="color:inherit;text-decoration:underline"></a></span>. נשיב לבקשה תוך 30 יום. אפשר לפנות גם לרשות להגנת הפרטיות.</p>
@@ -1142,6 +1149,7 @@ body.hub-ok .help-bot{display:flex}
   <div class="viewas">צפייה בתור: <select id="asGuest" aria-label="צפייה בתור"></select></div>
   <div id="guestInv"></div>
   <div id="rsvpCard"></div>
+  <p class="madeby"><a href="/" target="_blank" rel="noopener">נוצר ב-VANUE</a></p>
  </div>
 </section>
 
@@ -3951,6 +3959,10 @@ const now=()=>new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-di
 function bubble(html,me,delay){return new Promise(r=>setTimeout(()=>{$('#waBody').insertAdjacentHTML('beforeend',`<div class="bub ${me?'me':'them'}">${html}<div class="t">${now()}</div></div>`);const b=$('#waBody');b.scrollTop=b.scrollHeight;r()},delay))}
 bubble('היי! ראיתי את המודעה שלכם, אשמח לפרטים 🙂',true,300);
 bubble('אהלן! זה בדיוק מה שאנחנו עושים. השאירו שם ומספר באתר ותקבלו את כל הפרטים כאן.',false,1200);
+/* approved reviews on the home page (the site admin approves each one in /admin) */
+if(location.pathname==='/')fetch('/api/reviews').then(r=>r.ok?r.json():{reviews:[]}).then(d=>{const L=(d.reviews||[]).filter(r=>r&&r.body);if(!L.length)return;
+ $('#revGrid').innerHTML=L.map(r=>`<figure class="rev-card"><div class="stars" role="img" aria-label="${+r.rating} מתוך 5 כוכבים">${'★'.repeat(+r.rating)}${'☆'.repeat(5-+r.rating)}</div><blockquote>${esc(r.body)}</blockquote><figcaption>${esc(r.name)}${r.type?' · '+esc(r.type):''}</figcaption></figure>`).join('');
+ $('#reviews').hidden=false}).catch(()=>{});
 $('#leadForm').onsubmit=async e=>{e.preventDefault();const n=$('#lName').value.trim(),p=$('#lPhone').value.trim();
  leads.unshift({name:n,phone:p,src:'דף נחיתה',ago:0,status:'sent'});
  $('#waBody').innerHTML='';
@@ -4825,7 +4837,7 @@ async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{})
  else if(['gallery','guest','dash'].includes(h))go(h);
 })();
 </script>
-<footer class="g-foot" style="text-align:center;font-size:13px;padding:18px 12px 90px;color:var(--mute)"><a href="/accessibility" style="color:inherit">הצהרת נגישות</a> · <a href="/privacy" style="color:inherit">מדיניות פרטיות</a> · <a href="/terms" style="color:inherit">תנאי שימוש</a></footer>
+<footer class="g-foot" style="text-align:center;font-size:13px;padding:18px 12px 90px;color:var(--mute)"><a href="/help" style="color:inherit">מרכז העזרה</a> · <a href="/accessibility" style="color:inherit">הצהרת נגישות</a> · <a href="/privacy" style="color:inherit">מדיניות פרטיות</a> · <a href="/terms" style="color:inherit">תנאי שימוש</a></footer>
 <style>body[data-view=landing] .g-foot{display:none}</style>
 <button class="help-bot" id="helpBot" type="button" aria-label="העוזר של VANUE: שאלות על השימוש באתר" aria-expanded="false" aria-controls="helpPanel">
  <svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">

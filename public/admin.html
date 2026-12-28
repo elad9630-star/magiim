@@ -45,16 +45,33 @@
   a.wa.rem{background:#8a6a00}
   .done{color:#1f7a3a;font-size:12px}
   #out,#evList{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .jump{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .jump a{background:#fff;border:1px solid #e3d9c6;border-radius:20px;padding:4px 12px;color:#2b2420;text-decoration:none;font-size:14px}
+  .rem{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff;border-radius:10px;padding:10px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:14px}
+  .rem.done{opacity:.6}
+  .rem b{min-width:160px}
+  .due{color:#a32020;font-weight:600}
+  .call label{display:flex;gap:10px;align-items:flex-start;background:#fff;border-radius:8px;padding:8px 12px;margin-bottom:6px;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.05);cursor:pointer}
+  .call label small{display:block;color:#8a7f73;font-size:13px}
+  .call input{margin-top:4px;width:18px;height:18px;flex:none}
+  .rv{background:#fff;border-radius:10px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .rv .st{color:#a7801f;letter-spacing:2px}
   @media(max-width:700px){body{padding:12px}input,select,textarea{font-size:16px}#evPanel{padding:8px}#evPanel .card{padding:12px}}
 </style>
 </head>
 <body>
 <div class="top">
   <div><h1>ניהול VANUE</h1><div class="sub">תמונת מצב אמיתית של העסק</div></div>
-  <button onclick="load()">רענון</button>
+  <button onclick="load();loadRems();loadLeads();loadRevs()">רענון</button>
 </div>
 
+<nav class="jump" aria-label="קפיצה לחלקים בדף"><a href="#remSec">תזכורות</a><a href="#evSec">אירועים</a><a href="#leadSec">לידים</a><a href="#revSec">ביקורות</a><a href="#callSec">שיחת מכירה</a><a href="/help" target="_blank" rel="noopener">מרכז העזרה ללקוחות</a></nav>
 <div class="kpis" id="kpis"></div>
+<section id="remSec" aria-labelledby="remH">
+  <h2 id="remH">תזכורות</h2>
+  <p class="sub" style="margin-bottom:10px">3 ימים לפני אירוע: לדבר עם הלקוח. אחרי האירוע: לבקש ביקורת. כל תזכורת מגיעה גם בהתראה לטלפון (ntfy), פעם אחת, בין 07:00 ל-21:00 ולא בשבת ובחגים.</p>
+  <div id="remList">טוען…</div>
+</section>
 <div class="note" id="payNote"></div>
 
 <section>
@@ -107,6 +124,19 @@
     <span id="smNote" style="font-size:12px;color:#8a7f73"></span>
   </div>
   <div id="mngBox" style="font-size:14px;margin-bottom:10px"></div>
+  <div class="bar" style="background:#f4f0fa;border:1px solid #ddd3ea;border-radius:8px;padding:8px">
+    <b style="font-size:14px">תשלום:</b>
+    <label>מצב <select id="payStatus"><option value="unpaid">לא שולם</option><option value="partial">שולם חלק</option><option value="paid">שולם</option></select></label>
+    <label>סכום ₪ <input id="payAmount" type="number" min="0" max="100000" step="1" inputmode="numeric" dir="ltr" style="width:90px"></label>
+    <label>תאריך <input id="payOn" type="date"></label>
+    <label>הערה <input id="payNote" maxlength="300" style="width:180px" placeholder="למשל: בפייבוקס"></label>
+    <button onclick="savePay()">שמירה</button>
+    <span id="payMsg" style="font-size:12px;color:#8a7f73" role="status"></span>
+  </div>
+  <div class="bar">
+    <button class="ghost" onclick="askReview()">בקשת ביקורת מהלקוח בוואטסאפ</button>
+    <span id="revState" style="font-size:13px;color:#8a7f73"></span>
+  </div>
   <div class="bar" id="waBar" hidden style="background:#eef6ee;border:1px solid #cfe3cf;border-radius:8px;padding:8px">
     <b style="font-size:14px">וואטסאפ רשמי:</b>
     <button onclick="waSend('invite')">שליחת הזמנה לכולם</button>
@@ -123,7 +153,40 @@
   </details>
 </div></div>
 
-<section>
+<section id="leadSec" aria-labelledby="leadH">
+  <h2 id="leadH">לידים</h2>
+  <p class="sub" style="margin-bottom:10px">מי שהתעניין ועוד לא לקוח. "לחזור ב" מסמן מתי לדבר שוב, ולידים שהתאריך שלהם הגיע מסומנים באדום.</p>
+  <form id="leadForm" class="bar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end" onsubmit="saveLead(event)">
+    <input type="hidden" id="lId">
+    <label>שם<br><input id="lName" maxlength="80" required autocomplete="off"></label>
+    <label>טלפון<br><input id="lPhone" type="tel" inputmode="tel" dir="ltr" maxlength="30" autocomplete="off"></label>
+    <label>מאיפה הגיע<br><input id="lSource" maxlength="60" list="lSources" autocomplete="off"></label>
+    <datalist id="lSources"><option value="אינסטגרם"><option value="פייסבוק"><option value="טיקטוק"><option value="המלצה מחבר"><option value="גוגל"><option value="האתר"></datalist>
+    <label>שלב<br><select id="lStage"><option value="new">חדש</option><option value="talked">דיברנו</option><option value="quote">נשלחה הצעת מחיר</option><option value="won">נסגר, לקוח</option><option value="lost">לא רלוונטי</option></select></label>
+    <label>לחזור ב<br><input id="lFollow" type="date"></label>
+    <label>הערה<br><input id="lNote" maxlength="1000" style="width:220px" autocomplete="off"></label>
+    <button type="submit" id="lSave">הוספה</button>
+    <button type="button" class="ghost" id="lCancel" hidden onclick="resetLead()">ביטול עריכה</button>
+    <span id="lMsg" style="font-size:13px;color:#a32020" role="status"></span>
+  </form>
+  <div class="bar"><label>הצגה: <select id="lFilter" onchange="renderLeads()"><option value="open">פתוחים</option><option value="due">צריך לחזור היום או קודם</option><option value="all">כולם</option></select></label></div>
+  <div id="leadList" style="overflow-x:auto">טוען…</div>
+</section>
+
+<section id="revSec" aria-labelledby="revH">
+  <h2 id="revH">ביקורות</h2>
+  <p class="sub" style="margin-bottom:10px">ביקורת מופיעה בעמוד הבית רק אחרי שאישרת אותה (6 האחרונות). בקשת ביקורת שולחים מחלון האירוע, או מהתזכורת אחרי האירוע.</p>
+  <div id="revList">טוען…</div>
+</section>
+
+<section id="callSec" aria-labelledby="callH">
+  <h2 id="callH">שיחת מכירה</h2>
+  <p class="sub" style="margin-bottom:10px">רשימה לשיחה עם לקוח חדש. הסימונים נשמרים רק בדפדפן הזה, ו"שיחה חדשה" מנקה אותם.</p>
+  <div id="callList" class="call"></div>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="ghost" onclick="callReset()">שיחה חדשה</button><span id="callCount" style="font-size:13px;color:#8a7f73"></span></div>
+</section>
+
+<section id="evSec">
   <h2>אירועים</h2>
   <div id="out">טוען…</div>
 </section>
@@ -141,6 +204,7 @@ async function load(){
     const now=new Date(),inMonth=d=>{d=new Date(d);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth()};
     const mon=events.filter(e=>e.managed&&e.createdAt&&inMonth(e.createdAt)),monVal=mon.reduce((s,e)=>s+quote(e.tier,e.features||[]),0);
     const n=x=>esc(x==null?0:x);
+    const ymNow=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'}).slice(0,7),paidMon=events.reduce((t,e)=>t+((e.payment&&e.payment.status!=='unpaid'&&String(e.payment.paidOn||'').slice(0,7)===ymNow&&+e.payment.amount)||0),0),unpaid=events.filter(e=>e.status==='approved'&&(!e.payment||e.payment.status!=='paid')).length;
     document.getElementById('kpis').innerHTML=`
       <div class="kpi"><small>ממתינים לאישור שלך</small><b style="color:${totals.pendingApproval?'#b26b00':'inherit'}">${n(totals.pendingApproval)}</b></div>
       <div class="kpi"><small>אירועים שנפתחו סה״כ</small><b>${n(totals.totalSignups)}</b><span>${n(totals.signupsThisMonth)} החודש</span></div>
@@ -148,13 +212,15 @@ async function load(){
       <div class="kpi"><small>אורחים מוזמנים סה״כ</small><b>${n(totals.totalGuestsInvited)}</b></div>
       <div class="kpi"><small>אישורי הגעה (כן)</small><b>${n(totals.totalRsvpYes)}</b></div>
       <div class="kpi"><small>אירועים בחבילה שנפתחו החודש</small><b>${mon.length}</b></div>
+      <div class="kpi"><small>שולם החודש</small><b>₪${paidMon.toLocaleString('he-IL')}</b><span>לפי מה שסימנת בחלון האירוע</span></div>
+      <div class="kpi"><small>אירועים פעילים שלא שולמו במלואם</small><b style="color:${unpaid?'#a32020':'inherit'}">${unpaid}</b></div>
       <div class="kpi"><small>שווי הצעות המחיר החודש</small><b>₪${monVal.toLocaleString('he-IL')}</b><span>לפי חבילה ותוספות, בלי עיצוב אישי</span></div>`;
     TOT=totals;
     document.getElementById('payNote').textContent='התשלום נעשה מחוץ לאתר, בהעברה בנקאית או בפייבוקס אחרי שיחה. "שווי הצעות המחיר" מחושב לפי המחירון לאירועים שנפתחו החודש, לא לפי תשלומים שהתקבלו בפועל.'+(totals.signupOpen?' שים לב: ההרשמה הציבורית פתוחה (SIGNUP_OPEN=1).':'');
     if(!events.length){out.innerHTML='<div class="empty">עוד לא נפתחו אירועים</div>';return}
     out.innerHTML=`<table><thead><tr>
       <th>מצב</th><th>פעולות</th><th>בעל האירוע</th><th>טלפון</th><th>תקנון</th><th>אירוע</th><th>קישור</th>
-      <th>חבילה</th><th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נפתח</th>
+      <th>חבילה</th><th>תשלום</th><th>אורחים</th><th>אישרו</th><th>סירבו</th><th>ממתינים</th><th>תמונות</th><th>נפתח</th>
     </tr></thead><tbody>${events.map(e=>`
       <tr>
         <td>${statusBadge(e.status)}</td>
@@ -165,6 +231,7 @@ async function load(){
         <td>${esc(e.eventTitle||'—')}</td>
         <td><a href="/e/${esc(encodeURIComponent(e.slug))}/#guest" target="_blank" rel="noopener">${esc(e.slug)}</a></td>
         <td>${e.managed?esc(TIER_NAME[e.tier]||'—')+((e.features||[]).length?'<br><small>'+esc(e.features.map(f=>FEAT_NAME[f]||f).join(', '))+'</small>':''):'<small style="color:#8a7f73">ישן, הכל פתוח</small>'}</td>
+        <td>${payBadge(e.payment)}</td>
         <td>${esc(e.guestCount)}</td>
         <td><span class="stat yes">${esc(e.rsvpYes)}</span></td>
         <td><span class="stat no">${esc(e.rsvpNo)}</span></td>
@@ -231,6 +298,7 @@ function inviteText(g){const ev=CUR.ev;
   if(ev.venue)L.push(ev.venue+(ev.address?', '+ev.address:''));if(ev.note)L.push(ev.note);
   L.push('','לאישור הגעה:',glink(g));return L.filter((x,i)=>x||L[i-1]).join('\n')}
 function remindText(g){const ev=CUR.ev;return `היי ${g.name} 👋\nרק מזכירים: ${ev.typeLabel||TYPE_LABEL[ev.type]||'האירוע'} של ${ev.hosts||''}${ev.date?' ב'+fdate(ev.date):''}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: ${glink(g)}`}
+const openTxt=t=>{const x=new Date(t);return isNaN(x)?'בשעה הפתוחה הבאה':'ב'+x.toLocaleString('he-IL',{weekday:'long',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'})};
 let WA_ON=false;fetch('/api/admin/wa').then(r=>r.ok?r.json():{}).then(d=>{WA_ON=!!d.on}).catch(()=>{});
 const WA_TPL={vanue_wedding:'הזמנה לחתונה',vanue_mitzvah:'הזמנה לבר/בת מצווה',vanue_event:'הזמנה לאירוע',vanue_reminder:'תזכורת'};
 const WA_ERR={missing_hosts:'לאירוע אין שם (בעלי השמחה)',missing_date:'לאירוע אין תאריך',missing_venue:'לאירוע אין מקום או כתובת',event_not_approved:'האירוע עוד לא מאושר',already_sending:'כבר יש שליחה פעילה לאירוע הזה',wa_off:'וואטסאפ רשמי עוד לא מחובר',count_changed:'רשימת הנמענים השתנתה, נסה שוב'};
@@ -239,14 +307,14 @@ async function waSend(kind){const post=b=>fetch('/api/admin/events/'+encodeURICo
   if(!r.ok){alert(WA_ERR[d.error]||'הבדיקה נכשלה ('+r.status+')');return}
   const sk=d.skippedCount?`\n\nבלי מספר תקין, לא יקבלו (${d.skippedCount}): ${d.skipped.join(', ')}${d.skippedCount>d.skipped.length?'…':''}`:'';
   if(!d.count){alert((kind==='invite'?'אין למי לשלוח: כולם כבר קיבלו הזמנה בוואטסאפ, או שאין מספרים תקינים.':'אין למי לשלוח תזכורת: כולם כבר ענו.')+sk);return}
-  const waveTxt=d.waves>1?`\nהשליחה יוצאת בפעימות: ${d.waveSize} מוזמנים בכל פעם, בערך ${d.minutes>=60?Math.round(d.minutes/6)/10+' שעות':Math.round(d.minutes)+' דקות'} בסך הכל. שולחים רק בין 08:00 ל-21:00, ומה שנשאר יוצא למחרת ב-08:00. לא צריך לעשות שום דבר נוסף.`:'';
-  if(!confirm(`לשלוח ${kind==='invite'?'הזמנה':'תזכורת'} ל-${d.count} מוזמנים בוואטסאפ?\nתבנית: ${WA_TPL[d.template]||d.template} (${d.template})${waveTxt}${d.quietNow?'\nעכשיו מחוץ לשעות השליחה, אז הפעימה הראשונה תצא ב-08:00.':''}\nאפשר לעצור באמצע, אבל הודעה שכבר יצאה לא חוזרת.`+sk))return;
+  const waveTxt=d.waves>1?`\nהשליחה יוצאת בפעימות: ${d.waveSize} מוזמנים בכל פעם, בערך ${d.minutes>=60?Math.round(d.minutes/6)/10+' שעות':Math.round(d.minutes)+' דקות'} בסך הכל. שולחים רק בין 08:00 ל-21:00, לא בשבת ולא בחגים (מ-12:00 בערב שבת או בערב חג). מה שנשאר יוצא בשעה הפתוחה הבאה, ולא צריך לעשות שום דבר נוסף.`:'';
+  if(!confirm(`לשלוח ${kind==='invite'?'הזמנה':'תזכורת'} ל-${d.count} מוזמנים בוואטסאפ?\nתבנית: ${WA_TPL[d.template]||d.template} (${d.template})${waveTxt}${d.quietNow?'\n'+(d.restNow==='shabbat'?'עכשיו שבת':d.restNow==='holiday'?'עכשיו חג':'עכשיו מחוץ לשעות השליחה')+', אז הפעימה הראשונה תצא '+openTxt(d.opensAt)+'.':''}\nאפשר לעצור באמצע, אבל הודעה שכבר יצאה לא חוזרת.`+sk))return;
   r=await post({kind,count:d.count});d=await r.json().catch(()=>({}));
   if(!r.ok){alert(WA_ERR[d.error]||'השליחה נכשלה ('+r.status+')');return}
   waPoll(CUR.slug)}
 async function waPoll(slug){if(!CUR||CUR.slug!==slug)return;const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/wa-job');const j=r.ok?await r.json():null;const el=document.getElementById('waProg');
   if(!j){el.textContent='';document.getElementById('waCtl').innerHTML='';return}
-  const tm=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'});
+  const tm=t=>{const o={timeZone:'Asia/Jerusalem'},same=new Date(t).toLocaleDateString('en-CA',o)===new Date().toLocaleDateString('en-CA',o);return new Date(t).toLocaleString('he-IL',same?{hour:'2-digit',minute:'2-digit',...o}:{weekday:'long',hour:'2-digit',minute:'2-digit',...o})};
   const ST_={running:'שולח בפעימות',paused:'מושהה',done:'הסתיים',cancelled:'בוטל',stopped:'נעצר'}[j.status]||j.status;
   el.textContent=`${j.kind==='remind'?'תזכורת':'הזמנה'}: ${ST_}. ${j.sent} נשלחו${j.failed?`, ${j.failed} נכשלו`:''} מתוך ${j.total}${j.status==='running'&&j.left&&j.nextAt>Date.now()?` · הפעימה הבאה ב-${tm(j.nextAt)}`:''}${j.stopped?' · '+j.stopped:''}`;
   const live=j.status==='running'||j.status==='paused';
@@ -263,7 +331,7 @@ async function openEv(slug){const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
   document.getElementById('evTitle').textContent=(e.eventTitle||CUR.ev.hosts||slug);
   document.getElementById('evSub').textContent=`${e.ownerName||''} · ${e.ownerPhone||''} · ${fdate(CUR.ev.date)}`+(e.status!=='approved'?' · שים לב: האירוע עוד לא מאושר, האורחים לא יוכלו לפתוח את הקישור':'');
   document.querySelectorAll('[data-feat]').forEach(c=>{c.checked=(e.features||[]).includes(c.dataset.feat);c.onchange=saveFeat});
-  document.getElementById('tierSel').value=e.tier||'';renderMng();
+  document.getElementById('tierSel').value=e.tier||'';renderMng();fillPay();revStateText();
   {const sm=e.sendMode||{};document.getElementById('smSel').value=sm.mode==='admin'?'admin':'manual';document.getElementById('smNote').textContent=''}
   DEL_NAME=String(CUR.ev.hosts||e.ownerName||slug).trim();document.getElementById('delName').textContent=DEL_NAME;
   document.getElementById('delConfirm').value='';document.getElementById('delBtn').disabled=true;document.querySelector('#evPanel details').open=false;
@@ -359,6 +427,92 @@ function sim(){
 }
 sim();
 load();
+/* ---- payments ---- */
+const PAY_NAME={unpaid:['לא שולם','no'],partial:['שולם חלק','pend'],paid:['שולם','yes']};
+function payBadge(p){p=p||{};const x=PAY_NAME[p.status]||PAY_NAME.unpaid;return `<span class="stat ${x[1]}">${x[0]}</span>${p.amount!=null&&p.amount!==''?`<br><small dir="ltr">₪${esc(Number(p.amount).toLocaleString('he-IL'))}</small>`:''}`}
+function fillPay(){const p=CUR.e.payment||{};document.getElementById('payStatus').value=p.status||'unpaid';document.getElementById('payAmount').value=p.amount!=null?p.amount:'';
+  document.getElementById('payOn').value=p.paidOn||'';document.getElementById('payNote').value=p.note||'';document.getElementById('payMsg').textContent='';
+  if((p.amount==null||p.amount==='')&&CUR.e.managed)document.getElementById('payAmount').placeholder=String(quote(CUR.e.tier,CUR.e.features||[]))}
+async function savePay(){const v=id=>document.getElementById(id).value;
+  let status=v('payStatus'),paidOn=v('payOn');if(status!=='unpaid'&&!paidOn){paidOn=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'});document.getElementById('payOn').value=paidOn}
+  const body={status,amount:v('payAmount')===''?'':+v('payAmount'),paidOn,note:v('payNote').trim()};
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(CUR.slug)+'/payment',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));if(!r.ok){alert(d.error==='bad_amount'?'הסכום לא תקין':'השמירה נכשלה ('+r.status+')');return}
+  CUR.e.payment=d.payment;document.getElementById('payMsg').textContent='נשמר'}
+/* ---- review request ---- */
+function revStateText(){const s=CUR.e.review;document.getElementById('revState').textContent=s==='approved'?'הלקוח כתב ביקורת, והיא מופיעה באתר.':s==='waiting'?'הלקוח כתב ביקורת, והיא מחכה לאישור שלך למטה בדף.':''}
+async function askReview(slug){slug=slug||CUR.slug;const e=EVENTS.find(x=>x.slug===slug);if(!e)return;
+  const w=window.open('','_blank'); /* opened before the await: iPhone Safari blocks it after */
+  const r=await fetch('/api/admin/events/'+encodeURIComponent(slug)+'/review-link');if(!r.ok){if(w)w.close();alert('לא הצלחנו ליצור קישור ('+r.status+')');return}
+  const {url,name}=await r.json();const first=String(name||'').trim().split(/\s+/)[0]||'';
+  const msg=`היי${first?' '+first:''}, מקווים שהאירוע היה מושלם 💛\nנשמח מאוד לשמוע איך היה לעבוד עם VANUE. זה לוקח דקה:\n${url}\nתודה!`;
+  const p=intl(e.ownerPhone);if(!p){if(w)w.close();prompt('אין מספר תקין ללקוח. העתק את ההודעה:',msg);return}
+  const wa='https://wa.me/'+p+'?text='+encodeURIComponent(msg);if(w)w.location.href=wa;else location.href=wa;
+  const key='review:'+slug+':'+(e.eventDate||'');if(e.eventDate)remDone(key,false,true)}
+/* ---- reminders ---- */
+let REMS=[];
+async function loadRems(){const box=document.getElementById('remList');const r=await fetch('/api/admin/reminders').catch(()=>null);
+  if(!r||!r.ok){box.textContent='לא הצלחנו לטעון תזכורות';return}REMS=(await r.json()).reminders||[];renderRems()}
+function renderRems(){const box=document.getElementById('remList');if(!REMS.length){box.innerHTML='<div class="empty" style="padding:14px">אין תזכורות כרגע</div>';return}
+  box.innerHTML=REMS.map(x=>{const s=jsArg(x.slug),k=jsArg(x.key),ph=intl(x.phone);
+    const when=x.days===0?'היום':x.days===1?'מחר':x.days>1?`בעוד ${x.days} ימים`:x.days===-1?'אתמול':`לפני ${-x.days} ימים`;
+    const what=x.kind==='checkin'?`האירוע ${when} (${esc(fdate(x.date))}). זה זמן טוב לשיחה עם ${esc(x.owner||'הלקוח')}.`:`האירוע היה ${when}. אפשר לבקש ביקורת.`;
+    const act=x.kind==='checkin'?(ph?`<a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph+'?text='+encodeURIComponent(`היי ${String(x.owner||'').trim().split(/\s+/)[0]||''}, האירוע מתקרב! רציתי לבדוק שהכל מוכן ולראות אם צריך עזרה במשהו.`))}">הודעה ללקוח</a>`:''):`<button type="button" class="ghost" style="padding:4px 10px" onclick="askReview(${s})">בקשת ביקורת</button>`;
+    return `<div class="rem${x.done?' done':''}"><b>${x.kind==='checkin'?'📅':'⭐'} ${esc(x.title)}</b><span style="flex:1">${what}</span>${act}<button type="button" class="ghost" style="padding:4px 10px" onclick="remDone(${k},${x.done?'true':'false'})">${x.done?'החזרה':'בוצע'}</button></div>`}).join('')}
+async function remDone(key,undo,quiet){const r=await fetch('/api/admin/reminders/done',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({key,undo:!!undo})}).catch(()=>null);
+  if(!r||!r.ok){if(!quiet)alert('השמירה נכשלה');return}const x=REMS.find(y=>y.key===key);if(x){x.done=!undo;renderRems()}}
+/* ---- leads ---- */
+let LEADS=[];const STAGE={new:'חדש',talked:'דיברנו',quote:'נשלחה הצעת מחיר',won:'נסגר, לקוח',lost:'לא רלוונטי'};
+const todayIL=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jerusalem'});
+async function loadLeads(){const r=await fetch('/api/admin/leads').catch(()=>null);if(!r||!r.ok){document.getElementById('leadList').textContent='לא הצלחנו לטעון לידים';return}
+  LEADS=(await r.json()).leads||[];renderLeads()}
+function renderLeads(){const f=document.getElementById('lFilter').value,t=todayIL(),box=document.getElementById('leadList');
+  const L=LEADS.filter(l=>f==='all'||(f==='open'?!['won','lost'].includes(l.stage):(!['won','lost'].includes(l.stage)&&l.followUp&&l.followUp<=t)));
+  const due=LEADS.filter(l=>!['won','lost'].includes(l.stage)&&l.followUp&&l.followUp<=t).length;
+  document.getElementById('leadH').textContent='לידים'+(due?` · ${due} צריך לחזור אליהם`:'');
+  if(!L.length){box.innerHTML='<div class="empty" style="padding:14px">אין לידים להצגה</div>';return}
+  box.innerHTML=`<table><thead><tr><th>שם</th><th>טלפון</th><th>מאיפה</th><th>שלב</th><th>לחזור ב</th><th>הערה</th><th>פעולות</th></tr></thead><tbody>${L.map(l=>{const ph=intl(l.phone),isDue=l.followUp&&l.followUp<=t&&!['won','lost'].includes(l.stage);
+    return `<tr><td>${esc(l.name)}</td><td dir="ltr">${esc(l.phone)}</td><td>${esc(l.source)}</td><td>${esc(STAGE[l.stage]||l.stage)}</td><td class="${isDue?'due':''}">${l.followUp?esc(new Date(l.followUp+'T12:00').toLocaleDateString('he-IL')):'—'}</td><td style="max-width:260px">${esc(l.note)}</td>
+    <td style="white-space:nowrap">${ph?`<a class="wa" target="_blank" rel="noopener" href="${esc('https://wa.me/'+ph)}">וואטסאפ</a>`:''}<button type="button" class="ghost" style="padding:3px 8px" onclick="editLead(${Number(l.id)})">עריכה</button> <button type="button" class="ghost" style="padding:3px 8px" onclick="delLead(${Number(l.id)})" aria-label="מחיקת ${esc(l.name)}">מחיקה</button></td></tr>`}).join('')}</tbody></table>`}
+function resetLead(){['lId','lName','lPhone','lSource','lFollow','lNote'].forEach(id=>document.getElementById(id).value='');document.getElementById('lStage').value='new';
+  document.getElementById('lSave').textContent='הוספה';document.getElementById('lCancel').hidden=true;document.getElementById('lMsg').textContent=''}
+function editLead(id){const l=LEADS.find(x=>x.id===id);if(!l)return;const set=(k,v)=>document.getElementById(k).value=v||'';
+  set('lId',l.id);set('lName',l.name);set('lPhone',l.phone);set('lSource',l.source);set('lStage',l.stage);set('lFollow',l.followUp);set('lNote',l.note);
+  document.getElementById('lSave').textContent='שמירת השינויים';document.getElementById('lCancel').hidden=false;document.getElementById('lName').focus()}
+async function saveLead(ev){ev.preventDefault();const v=id=>document.getElementById(id).value.trim(),msg=document.getElementById('lMsg');
+  const body={id:+v('lId')||0,name:v('lName'),phone:v('lPhone'),source:v('lSource'),stage:v('lStage'),followUp:v('lFollow'),note:v('lNote')};
+  if(!body.name){msg.textContent='צריך שם';return}
+  const r=await fetch('/api/admin/leads',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify(body)});
+  if(!r.ok){msg.textContent='השמירה נכשלה ('+r.status+')';return}const d=await r.json();
+  const i=LEADS.findIndex(x=>x.id===d.lead.id);if(i>=0)LEADS[i]=d.lead;else LEADS.unshift(d.lead);resetLead();renderLeads()}
+async function delLead(id){const l=LEADS.find(x=>x.id===id);if(!l||!confirm('למחוק את הליד של '+l.name+'?'))return;
+  const r=await fetch('/api/admin/leads/'+id+'/delete',{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:'{}'});
+  if(!r.ok){alert('המחיקה נכשלה');return}LEADS=LEADS.filter(x=>x.id!==id);renderLeads()}
+/* ---- reviews ---- */
+let REVS=[];
+async function loadRevs(){const r=await fetch('/api/admin/reviews').catch(()=>null);if(!r||!r.ok){document.getElementById('revList').textContent='לא הצלחנו לטעון ביקורות';return}
+  REVS=(await r.json()).reviews||[];renderRevs()}
+function renderRevs(){const box=document.getElementById('revList');const w=REVS.filter(x=>!x.approved).length;
+  document.getElementById('revH').textContent='ביקורות'+(w?` · ${w} מחכות לאישור`:'');
+  if(!REVS.length){box.innerHTML='<div class="empty" style="padding:14px">עוד אין ביקורות</div>';return}
+  box.innerHTML=REVS.map(x=>`<div class="rv"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span><span class="st" aria-label="${x.rating} מתוך 5">${'★'.repeat(x.rating)}${'☆'.repeat(5-x.rating)}</span> <b>${esc(x.name)}</b>${x.type?' · '+esc(x.type):''}${x.hosts?' · <small style="color:#8a7f73">האירוע של '+esc(x.hosts)+'</small>':''}</span>
+    <span>${x.approved?'<span class="stat yes">מופיעה באתר</span>':'<span class="stat pend">מחכה לאישור</span>'}</span></div>
+    <p style="margin:8px 0">${esc(x.body)}</p>
+    <button type="button" onclick="revAct(${Number(x.id)},'${x.approved?'hide':'approve'}')" style="padding:4px 12px">${x.approved?'הסתרה מהאתר':'אישור והצגה באתר'}</button> <button type="button" class="ghost" style="padding:4px 12px" onclick="revAct(${Number(x.id)},'delete')">מחיקה</button></div>`).join('')}
+async function revAct(id,action){if(action==='delete'&&!confirm('למחוק את הביקורת?'))return;
+  const r=await fetch('/api/admin/reviews/'+id,{method:'POST',headers:{'Content-Type':'application/json','x-admin-action':'1'},body:JSON.stringify({action})});
+  if(!r.ok){alert('הפעולה נכשלה');return}loadRevs()}
+/* ---- sales call checklist (kept in this browser only) ---- */
+const CALL=[['סוג האירוע, תאריך ומקום','חתונה, בר מצווה, ברית וכו׳. האם האולם כבר סגור?'],['כמה מוזמנים בערך','קובע את החבילה: עד 200, 400, 600 או מעל 600'],['איך הרשימה מגיעה','קובץ אקסל, הדבקה מהטלפון, או מוסיפים אחד אחד'],
+ ['מי שולח את ההזמנות','ידנית (הם והעוזרים) או על ידי, לכולם בבת אחת'],['עוזרים','האם אמא, אבא או חברים יוסיפו מוזמנים משלהם בקישור נפרד'],['תוספות','גלריית תמונות מהאורחים (₪79), הודעת תודה אחרי האירוע (₪50)'],
+ ['בחירת מנה והושבה','האם צריך בחירת מנה, ומספרי שולחן בהודעה'],['מחיר','להגיד את המחיר המלא, חד-פעמי, בלי מנוי'],['תקנון','לשלוח את התקנון בוואטסאפ (למעלה בדף) ולחכות ל"מאשרים"'],
+ ['תשלום','העברה בנקאית או פייבוקס. לסמן בחלון האירוע כשמשולם'],['פתיחת האירוע','לפתוח למעלה בדף ולשלוח ללקוח את הסיסמה הזמנית'],['מרכז העזרה','לשלוח ללקוח את הקישור למדריכים: '+location.origin+'/help'],['לרשום ליד','אם לא נסגר עכשיו: להוסיף לידים עם תאריך לחזור']];
+function callLoad(){try{return JSON.parse(localStorage.getItem('vanue_call')||'[]')}catch(e){return[]}}
+function renderCall(){const on=new Set(callLoad());document.getElementById('callList').innerHTML=CALL.map(([t,h],i)=>`<label><input type="checkbox" data-ci="${i}" ${on.has(i)?'checked':''}><span>${esc(t)}<small>${esc(h)}</small></span></label>`).join('');
+  document.querySelectorAll('[data-ci]').forEach(c=>c.onchange=()=>{const s=new Set(callLoad()),i=+c.dataset.ci;c.checked?s.add(i):s.delete(i);try{localStorage.setItem('vanue_call',JSON.stringify([...s]))}catch(e){}callCount()});callCount()}
+function callCount(){document.getElementById('callCount').textContent=`${callLoad().length} מתוך ${CALL.length}`}
+function callReset(){try{localStorage.removeItem('vanue_call')}catch(e){}renderCall()}
+renderCall();loadRems();loadLeads();loadRevs();
 </script>
 </body>
 </html>
