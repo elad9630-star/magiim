@@ -1168,7 +1168,7 @@ body.hub-ok .help-bot{display:flex}
   <div class="aside">
    <div class="box"><p>עד האירוע</p><div class="countdown" id="cd"></div><p id="cdDate"></p></div>
    <div class="box"><h2 style="font-size:1.17em">מנות לקייטרינג</h2><div id="mealBox"></div><p id="mealNotes" style="margin:8px 0 12px"></p><button class="btn ghost sm" onclick="exportMeals()">הורדת רשימת מנות</button></div>
-   <div class="box"><h3>שליחת ההזמנות בווטסאפ</h3><p id="inviteTxt" style="margin-bottom:8px"></p><p id="pendTxt" class="side"></p></div>
+   <div class="box"><h3>שליחת ההזמנות בווטסאפ</h3><p id="inviteTxt" style="margin-bottom:8px"></p><p id="pendTxt" class="side" style="margin-bottom:12px"></p><button class="btn green" type="button" style="width:100%;justify-content:center" onclick="openInvite()">שליחת הזמנות</button><button class="btn ghost sm" type="button" style="width:100%;justify-content:center;margin-top:8px" onclick="openRemind()">תזכורת למי שלא ענה</button><button class="btn ghost sm" type="button" style="width:100%;justify-content:center;margin-top:8px" onclick="copyGeneralLink()">העתקת קישור כללי לאישור הגעה</button></div>
    <div hidden><p id="callsTxt"></p><p id="stdTxt"></p><button id="stdBtn"></button><p id="thanksTxt"></p><button id="thanksBtn"></button></div>
    <div class="box"><h3>גלריית תמונות</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע לאלבום אחד.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button></div>
    <div class="box"><h3>שדרוגים נוספים</h3><p style="margin-bottom:12px">גלריית תמונות והודעת תודה אחרי האירוע.</p><button class="btn ghost sm" onclick="go('seat')">סידורי הושבה</button> <button class="btn ghost sm" onclick="go('pricing')">כל התוספות</button></div>
@@ -1308,7 +1308,7 @@ body.hub-ok .help-bot{display:flex}
  <div class="rlist" id="remList"></div>
  <div style="display:flex;gap:10px;justify-content:space-between">
   <button class="btn ghost" onclick="closeRemind()">ביטול</button>
-  <button class="btn green" onclick="sendRemind()">שליחה אוטומטית לכולם</button>
+  <button class="btn green" id="remAll" onclick="sendRemind()">שליחה אוטומטית לכולם</button>
  </div>
 </div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -4156,8 +4156,8 @@ function renderDash(){
  const days=ev.date?Math.round((new Date(ev.date+'T00:00')-new Date().setHours(0,0,0,0))/864e5):NaN;
  $('#cd').textContent=isNaN(days)?'—':days>0?days:days===0?'היום':'עבר';$('#cdDate').textContent=days>0?'ימים · '+fmtDate(ev.date,{day:'numeric',month:'long'}):'';
  const noInv=guests.filter(g=>!g.invSent).length;
- $('#inviteTxt').textContent=`את ההזמנות והתזכורות שולח צוות VANUE בשבילכם, אחרי שהאירוע מאושר. נשלחו ${guests.length-noInv} מתוך ${guests.length} הזמנות.`;
- $('#pendTxt').textContent=s.pend?`${s.pend} מוזמנים עוד לא ענו. אנחנו נשלח להם תזכורת לקראת האירוע.`:'כולם כבר ענו.';
+ $('#inviteTxt').textContent=`נשלחו ${guests.length-noInv} מתוך ${guests.length} הזמנות. כל מוזמן מקבל בווטסאפ קישור אישי לאישור הגעה.`;
+ $('#pendTxt').textContent=s.pend?`${s.pend} מוזמנים עוד לא ענו.`:'כולם כבר ענו.';
  const pendCalls=guests.filter(g=>g.status==='pending'&&!g.calledAt).length;
  $('#callsTxt').textContent=pendCalls?`${pendCalls} ממתינים עוד לא ענו. סבב שיחות קוליות יתקשר אליהם ויבקש אישור הגעה בעל-פה.`:'כל המוזמנים כבר ענו, בהודעה או בשיחה.';
  $('#stdTxt').textContent=ev.stdSentAt?`נשלח לכל המוזמנים ב-${new Date(ev.stdSentAt).toLocaleDateString('he-IL')}.`:'הודעה קצרה וחגיגית שיוצאת לפני ההזמנה הרשמית, כדי שישריינו תאריך.';
@@ -4251,6 +4251,7 @@ function openRemind(){if(SLUG!=='demo'&&ME_STATUS&&ME_STATUS!=='approved'){toast
  $('#remText').value=`היי {שם} 👋\nרק מזכירים: ${ev.typeLabel||typeOf().label} של ${ev.hosts} ב${fmtDate(ev.date,{day:'numeric',month:'long'})}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: {קישור}`;
  $('#remCount').textContent=`${pend.length} נמענים`;
  $('#remText').oninput=renderRemList;renderRemList();
+ $('#remAll').style.display=SLUG==='demo'?'':'none';
  $('#remModal').classList.add('on')}
 function renderRemList(){const pend=guests.filter(g=>g.status==='pending'),t=$('#remText').value;
  $('#remList').innerHTML=pend.map(g=>`<div><span>${esc(g.name)}</span>${intlPhone(g.phone)?`<a class="wa" target="_blank" href="https://wa.me/${intlPhone(g.phone)}?text=${encodeURIComponent(t.split('{שם}').join(g.name).split('{קישור}').join(guestLink(g)))}" onclick="markReminded(${g.id})">שליחה ידנית</a>`:'<small style="color:var(--mute)">אין מספר תקין</small>'}</div>`).join('')}
@@ -4456,6 +4457,8 @@ $('#galUp').onchange=e=>{[...e.target.files].forEach(f=>{const r=new FileReader(
   catch(err){toast(err==='rate'?'הועלו הרבה תמונות ברצף. נסו שוב בעוד כמה דקות':err==='full'?'הגלריה של האירוע מלאה':err==='big'?'התמונה גדולה מדי':err==='closed'?'ההעלאה לגלריה נסגרה 30 יום אחרי האירוע':err==='inactive'?'אפשר להעלות תמונות רק אחרי שהאירוע יאושר':'ההעלאה נכשלה, נסו שוב');return}
   if(url)photos.push(url);renderGallery();toast('התמונה עלתה, תודה!');return}
  photos.push(img);renderGallery()};r.readAsDataURL(f)});e.target.value=''};
+function copyGeneralLink(){if(SLUG!=='demo'&&ME_STATUS&&ME_STATUS!=='approved'){toast('אפשר לשתף את הקישור אחרי שהאירוע יאושר');return}const url=waLink();
+ (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('הקישור הועתק. מי שנכנס אליו ממלא שם וטלפון ומאשר הגעה'),()=>toast('לא הצלחנו להעתיק. הקישור: '+url))}
 function copyGalleryLink(){const url=galleryURL();
  (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('הקישור הועתק - אותו קישור מקודד גם ב-QR שמעליו'),()=>toast('לא הצלחנו להעתיק. אפשר לסמן את הקישור ולהעתיק ידנית'))}
 
