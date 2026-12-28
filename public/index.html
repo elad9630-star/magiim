@@ -1176,7 +1176,7 @@ body.hub-ok .help-bot{display:flex}
    <div class="box"><h3>גלריית תמונות</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע לאלבום אחד.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button></div>
    <div class="box"><h3>שדרוגים נוספים</h3><p style="margin-bottom:12px">גלריית תמונות והודעת תודה אחרי האירוע.</p><button class="btn ghost sm" onclick="go('seat')">סידורי הושבה</button> <button class="btn ghost sm" onclick="go('pricing')">כל התוספות</button></div>
    <div class="box"><h3>אחרונים שענו</h3><div id="recent" style="font-size:15px"></div></div>
-   <div class="box"><h3>הסיסמה שלכם</h3><p style="margin-bottom:12px">אפשר לבחור סיסמה חדשה בכל רגע.</p><button class="btn ghost sm" type="button" onclick="pwGate(true)">שינוי סיסמה</button></div>
+   <div class="box"><h3>הסיסמה שלכם</h3><p style="margin-bottom:12px">אפשר לבחור סיסמה חדשה בכל רגע.</p><button class="btn ghost sm" type="button" onclick="pwGate(true)">שינוי סיסמה</button> <button class="btn ghost sm" type="button" onclick="logoutAll()">התנתקות מכל המכשירים</button></div>
    <div class="box delbox" id="delBox"><h3>מחיקת האירוע</h3><p style="margin-bottom:12px">מוחקת לתמיד את האירוע, את כל פרטי המוזמנים והתמונות, ואת החשבון. אי אפשר לשחזר אחרי המחיקה.</p><button class="btn ghost sm delbtn" type="button" onclick="openDelEvent()">מחיקת האירוע</button></div>
   </div>
  </div>
@@ -4155,7 +4155,7 @@ async function helperCall(url,body){
  if(ME_STATUS&&ME_STATUS!=='approved')toast('הקישור יעבוד אחרי שהאירוע יאושר');
  try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-owner-action':'1'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));
   if(r.ok&&Array.isArray(d.helpers)){HELPERS=d.helpers;renderHelpers();return d}
-  if(r.status===403&&d.error==='terms_required'){termsRefused();return null}
+  if(r.status===403&&(d.error==='terms_required'||d.error==='must_change_password')){termsRefused(d.error);return null}
   toast(d.error==='too_many'?'הגעתם למספר הקישורים המרבי':d.error==='label_required'?'צריך לכתוב למי הקישור':r.status===401?'פג תוקף ההתחברות. התחברו מחדש':'משהו לא עבד. נסו שוב')}catch(e){toast('אין חיבור. נסו שוב')}
  return null}
 async function createHelper(){const label=$('#helpLabel').value.trim();if(!label){toast('צריך לכתוב למי הקישור');return}
@@ -4611,7 +4611,7 @@ function pwGate(vol){
   if(nw===cur){err.textContent=vol?'הסיסמה החדשה צריכה להיות שונה מהנוכחית':'הסיסמה החדשה צריכה להיות שונה מהזמנית';return}
   btn.disabled=true;err.textContent='';
   try{const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:cur,password:nw})});
-   if(r.ok){ME_MUSTPW=false;w.remove();toast('הסיסמה נשמרה');if(!vol&&!ME_TERMS)termsGate();return}
+   if(r.ok){ME_MUSTPW=false;w.remove();toast('הסיסמה נשמרה');if(!vol&&!ME_TERMS){termsGate();return}if(TERMS_RELOAD){location.reload();return}return}
    const d=await r.json().catch(()=>({}));
    err.textContent=d.error==='wrong_password'?(vol?'הסיסמה הנוכחית לא נכונה':'הסיסמה הזמנית לא נכונה'):r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.':r.status===401?'פג תוקף הכניסה. כנסו שוב.':'הסיסמה לא נשמרה. נסו שוב.'}catch(e){err.textContent='אין חיבור. נסו שוב.'}
   btn.disabled=false};
@@ -4639,7 +4639,7 @@ function termsGate(){
   btn.disabled=false};
 }
 let TERMS_RELOAD=false; /* the server refused the event until the terms are accepted: reload after accepting */
-function termsRefused(){ME_TERMS=false;if(!ME_MUSTPW||!document.getElementById('pwGate'))termsGate()}
+function termsRefused(e){if(e==='must_change_password'){ME_MUSTPW=true;pwGate();return}ME_TERMS=false;if(!ME_MUSTPW||!document.getElementById('pwGate'))termsGate()}
 let LOAD_404=false,LOAD_INACTIVE=null,ME_STATUS=null,FEATURES=null,ME_TERMS=true,ME_ADMINVIEW=false,ME_CAP=0,ME_MUSTPW=false;
 const FEATURE_OF={seat:'seat',gallery:'gallery',checkin:'checkin'};const canUse=f=>SLUG==='demo'||!FEATURES||FEATURES.includes(f);let _saving=false,_dirty=false,LOADED=false,LOAD_FAILED=false,GUEST_MODE=false,_base=null,_lastSent='';
 const GTOK=new URLSearchParams(location.search).get('g')||(()=>{try{return localStorage.getItem('magiim_tok_'+SLUG)}catch(e){return null}})();
@@ -4659,7 +4659,7 @@ function saveState(){
  const _body=JSON.stringify({data:sendData,baseUpdatedAt:_base});
  /* keepalive lets a small save finish when the tab is closed or refreshed right after an edit */
  fetch('/api/state/'+encodeURIComponent(SLUG),{method:'PUT',headers:{'Content-Type':'application/json'},body:_body,keepalive:new Blob([_body]).size<60000})
-  .then(r=>{if(!r.ok){if(r.status===403){r.json().then(e=>{if(e&&e.error==='terms_required')termsRefused();else saveFailed(403)}).catch(()=>saveFailed(403));return null}if(r.status===409)r.json().then(e=>saveFailed(409,e)).catch(()=>saveFailed(409));else saveFailed(r.status);return null}return r.json()}).then(d=>{if(!d||!d.data)return;
+  .then(r=>{if(!r.ok){if(r.status===403){r.json().then(e=>{if(e&&(e.error==='terms_required'||e.error==='must_change_password'))termsRefused(e.error);else saveFailed(403)}).catch(()=>saveFailed(403));return null}if(r.status===409)r.json().then(e=>saveFailed(409,e)).catch(()=>saveFailed(409));else saveFailed(r.status);return null}return r.json()}).then(d=>{if(!d||!d.data)return;
    if(JSON.stringify(snapshot())!==json){_dirty=true;return} /* edited while saving: keep the edits, save again */
    applySnapshot(d.data);_base=d.updatedAt;_lastSent=JSON.stringify(snapshot());renderDash();if(d.capped)capMsg()}).catch(()=>saveFailed(0))
   .finally(()=>{_saving=false;if(_dirty){_dirty=false;saveState()}});
@@ -4669,7 +4669,7 @@ async function pullState(){
  if(!LOADED||!IS_OWNER||SLUG==='demo'||_saving)return;
  if(JSON.stringify(snapshot())!==_lastSent)return; /* local edits pending - the save will merge */
  const b0=_base;
- try{const v=await fetch('/api/state/'+encodeURIComponent(SLUG)+'/version');if(v.status===403){termsRefused();return}if(!v.ok)return;const vd=await v.json();if(!vd.updatedAt||vd.updatedAt===_base)return;
+ try{const v=await fetch('/api/state/'+encodeURIComponent(SLUG)+'/version');if(v.status===403){const e=await v.json().catch(()=>({}));termsRefused(e.error);return}if(!v.ok)return;const vd=await v.json();if(!vd.updatedAt||vd.updatedAt===_base)return;
   const r=await fetch('/api/state/'+encodeURIComponent(SLUG));if(!r.ok)return;const d=await r.json();
   if(d&&d.data&&d.updatedAt&&!_saving&&_base===b0&&d.updatedAt!==_base&&JSON.stringify(snapshot())===_lastSent){applySnapshot(d.data);_base=d.updatedAt;_lastSent=JSON.stringify(snapshot());renderDash()}}catch(e){}
 }
@@ -4685,7 +4685,7 @@ async function loadState(){
    const q=new URLSearchParams();if(GTOK&&!IS_OWNER)q.set('g',GTOK);if(!IS_OWNER&&location.hash==='#gallery')q.set('photos','1');
    const r=await fetch('/api/state/'+encodeURIComponent(SLUG)+(q.toString()?'?'+q:''));
    if(r.status===404){clearDemoEvent();LOAD_FAILED=true;LOAD_404=true;return}
-   if(r.status===403){let d={};try{d=await r.json()}catch(e){}if(d.error==='terms_required'){clearDemoEvent();LOAD_FAILED=true;TERMS_RELOAD=true;ME_TERMS=false;return}clearDemoEvent();LOAD_FAILED=true;LOAD_INACTIVE=d.status||'closed';return}
+   if(r.status===403){let d={};try{d=await r.json()}catch(e){}if(d.error==='terms_required'||d.error==='must_change_password'){clearDemoEvent();LOAD_FAILED=true;TERMS_RELOAD=true;if(d.error==='terms_required')ME_TERMS=false;else ME_MUSTPW=true;return}clearDemoEvent();LOAD_FAILED=true;LOAD_INACTIVE=d.status||'closed';return}
    if(r.ok){const d=await r.json();if(d&&!d.owner&&Array.isArray(d.features))FEATURES=d.features;if(d&&d.data){clearDemoEvent();applySnapshot(d.data);_base=d.updatedAt||null;GUEST_MODE=!d.owner;LOADED=true;_lastSent=JSON.stringify(snapshot());return}}
   }catch(e){}
   await new Promise(res=>setTimeout(res,3000));
@@ -4747,6 +4747,10 @@ $('#delGo').onclick=async()=>{const pw=$('#delPass').value,err=$('#delErr'),show
   if(r.ok){LOADED=false;try{localStorage.removeItem(LS_KEY)}catch(e){}closeDelEvent();toast('האירוע נמחק');setTimeout(()=>{location.href='/'},900);return}
   show(r.status===403?'הסיסמה לא נכונה':r.status===429?'יותר מדי ניסיונות. נסו שוב בעוד כרבע שעה':r.status===401?'פג תוקף ההתחברות. התחברו מחדש ונסו שוב':'המחיקה לא הצליחה. נסו שוב בעוד רגע')}
  catch(e){show('המחיקה לא הצליחה. נסו שוב בעוד רגע')}finally{b.disabled=false}};
+async function logoutAll(){if(SLUG==='demo'){toast('בגרסה האמיתית כאן מתנתקים מכל המכשירים');return}if(ME_ADMINVIEW){toast('רק בעלי האירוע יכולים לעשות את זה');return}
+ if(!confirm('להתנתק מכל המכשירים? גם טאבלט הכניסה וטלפון של בן או בת הזוג יצטרכו להתחבר שוב.'))return;
+ try{const r=await fetch('/api/logout-all',{method:'POST',headers:{'Content-Type':'application/json','x-owner-action':'1'},body:'{}'});if(!r.ok){toast('זה לא עבד. נסו שוב');return}}catch(e){toast('אין חיבור. נסו שוב');return}
+ try{Object.keys(localStorage).filter(k=>/^magiim_/.test(k)&&!/^magiim_(demo|tok_)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}location.href='/'}
 async function logout(){await fetch('/api/logout',{method:'POST'}).catch(()=>{});try{Object.keys(localStorage).filter(k=>/^magiim_/.test(k)&&!/^magiim_(demo|tok_)/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}location.href='/'}
 
 /* ===== accessibility helpers: keyboard, screen readers, focus ===== */

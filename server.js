@@ -134,6 +134,7 @@ async function initDb() {
     console.error('photo migration error', e);
   }
 }
+const EVENT_IMG_MAX = 2.5 * 1024 * 1024; // one invitation picture inside the event, as base64 text
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;     // one photo after the browser shrinks it
 const EVENT_PHOTOS_MAX_BYTES = 40 * 1024 * 1024; // whole gallery of one event (photos in the database)
 const R2_EVENT_MAX_PHOTOS = 1500;                  // one event's gallery in R2 (about 600 MB of shrunk photos)
@@ -251,7 +252,7 @@ app.use((req, res, next) => {
   if (statePut) {
     let slug = ''; try { slug = decodeURIComponent(req.path.split('/')[3] || ''); } catch (e) {}
     if (!isOwner(req, slug)) return res.status(401).json({ error: 'not_authenticated' });
-    if (termsBlocked(req, slug)) return res.status(403).json(TERMS_REFUSAL);
+    { const ob = ownerBlocked(req, slug); if (ob) return res.status(403).json(ob); }
     return (guestBlocked(slug) ? photoJson : bigJson)(req, res, next);
   }
   if (req.method === 'POST' && req.path === '/api/wa/webhook') return express.raw({ type: '*/*', limit: '1mb' })(req, res, next);
@@ -707,6 +708,22 @@ app.post('/api/logout', (req, res) => {
   res.json({ ok: true });
 });
 
+// logs out every device of this event (a lost phone, a shared computer): their sessions stop working at once
+app.post('/api/logout-all', smallJson, async (req, res) => {
+  const slug = currentSlug(req);
+  if (!slug || slug === 'demo') return res.status(401).json({ error: 'not_authenticated' });
+  if (isSiteAdminCookie(req)) return res.status(403).json({ error: 'admin_session' });
+  if (req.get('x-owner-action') !== '1') return res.status(403).json({ error: 'forbidden' });
+  try {
+    const { rows } = await pool.query('UPDATE event_owners SET session_ver = session_ver + 1 WHERE slug = $1 RETURNING session_ver', [slug]);
+    if (rows.length) sessionVer.set(slug, rows[0].session_ver);
+    clearSessionCookie(res);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('POST /api/logout-all error', err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
 app.get('/api/me', async (req, res) => {
   const slug = currentSlug(req);
   if (!slug) return res.status(401).json({ error: 'not_authenticated' });
@@ -745,7 +762,7 @@ const { answerHelp } = require('./help-kb');
 app.post('/api/help', smallJson, async (req, res) => {
   const slug = currentSlug(req);
   if (!slug || slug === 'demo') return res.status(401).json({ error: 'not_authenticated' });
-  if (termsBlocked(req, slug)) return res.status(403).json(TERMS_REFUSAL);
+  { const ob = ownerBlocked(req, slug); if (ob) return res.status(403).json(ob); }
   if (rateLimited('help:' + slug, 60, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   try {
     const own = await pool.query('SELECT 1 FROM event_owners WHERE slug = $1', [slug]);
@@ -831,6 +848,12 @@ function termsBlocked(req, slug) {
   return isOwner(req, slug) && !termsOkSet.has(slug) && !isSiteAdminCookie(req);
 }
 const TERMS_REFUSAL = { error: 'terms_required' };
+// what stops the owner's dashboard now: the temporary password from the site admin, then the terms
+function ownerBlocked(req, slug) {
+  if (!isOwner(req, slug) || isSiteAdminCookie(req)) return null;
+  if (mustChangePw.has(slug)) return { error: 'must_change_password' };
+  return termsOkSet.has(slug) ? null : TERMS_REFUSAL;
+}
 const ownerTier = (slug) => tierCache.get(slug) || '';
 function guestCap(slug) {
   if (!enforced(slug)) return 2000;
@@ -838,6 +861,18 @@ function guestCap(slug) {
   return TIER_CAPS[t] || (+process.env.UNPAID_GUEST_CAP > 0 ? +process.env.UNPAID_GUEST_CAP : 600);
 }
 const siteUrl = (req) => (process.env.SITE_URL || '').replace(/\/+$/, '') || 'https://' + req.get('host');
+// srvUpd: when the server's copy of a guest last changed (used by mergeGuests to spot an older tab)
+const guestSig = (g) => { const { srvUpd, ...rest } = g || {}; return JSON.stringify(Object.keys(rest).sort().map((k) => [k, rest[k] === undefined ? null : rest[k]])); };
+function markGuestEdits(before, after, at) {
+  const was = new Map((before || []).map((g) => [g.id, g]));
+  for (const g of after || []) { const c = was.get(g.id); if (!c || guestSig(c) !== guestSig(g)) g.srvUpd = at; else if (c.srvUpd) g.srvUpd = c.srvUpd; }
+}
+function noteDeleted(current, afterGuests, at) {
+  const keep = new Set((afterGuests || []).map((g) => g.id));
+  const list = (current.deletedGuests || []).filter((d) => at - (+d.at || 0) < 30 * 86400000);
+  for (const g of current.guests || []) if (!keep.has(g.id)) list.push({ id: g.id, token: g.token || null, at });
+  return list.slice(-2000);
+}
 function ensureTokens(guests) {
   const seen = new Set();
   for (const g of guests || []) {
@@ -905,7 +940,7 @@ function cleanGuest(g) {
 
 app.get('/api/state/:slug/version', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
-  if (termsBlocked(req, req.params.slug)) return res.status(403).json(TERMS_REFUSAL);
+  { const ob = ownerBlocked(req, req.params.slug); if (ob) return res.status(403).json(ob); }
   try {
     const { rows } = await pool.query('SELECT updated_at FROM event_state WHERE slug = $1', [req.params.slug]);
     res.json({ updatedAt: rows.length ? rows[0].updated_at : null });
@@ -926,8 +961,8 @@ app.get('/api/state/:slug', async (req, res) => {
     if (!rows.length) return res.status(404).json({ data: null });
     const photos = await photoUrls(slug);
     if (isOwner(req, slug)) {
-      if (termsBlocked(req, slug)) return res.status(403).json(TERMS_REFUSAL);
-      return res.json({ data: { ...rows[0].data, photos }, updatedAt: rows[0].updated_at, owner: true });
+      { const ob = ownerBlocked(req, slug); if (ob) return res.status(403).json(ob); }
+      return res.json({ data: { ...ownerView(rows[0].data), photos }, updatedAt: rows[0].updated_at, owner: true });
     }
     const blocked = guestBlocked(slug);
     if (blocked) return res.status(403).json({ error: 'event_inactive', status: blocked });
@@ -944,8 +979,11 @@ app.get('/api/state/:slug', async (req, res) => {
 // was created on the server (self-RSVP through the shared link) after the copy the
 // owner's tab last loaded (baseUpdatedAt), in which case the owner hasn't seen it yet.
 const RSVP_FIELDS = ['status', 'count', 'msg', 'meals', 'mealNote', 'consent', 'at', 'name', 'phone'];
-function mergeGuests(serverGuests, incomingGuests, baseMs) {
+function mergeGuests(serverGuests, incomingGuests, baseMs, deleted) {
   const byIdServer = new Map((serverGuests || []).map((g) => [g.id, g]));
+  // guests deleted after this tab loaded: an older tab must not bring them back
+  const gone = (deleted || []).filter((d) => (+d.at || 0) > baseMs);
+  const goneTok = new Set(gone.map((d) => d.token).filter(Boolean)), goneId = new Set(gone.map((d) => +d.id));
   const out = [];
   const clashes = [];
   const incomingIds = new Set();
@@ -959,14 +997,22 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
       cur = null;
     }
     if (!cur) {
+      if (inc.token ? goneTok.has(inc.token) : goneId.has(+inc.id)) continue;
       if (!inc.createdAt) inc.createdAt = Date.now();
       // the owner marks invitations sent from their own "send" buttons (and a sender link marks its own)
       inc.invSent = !!inc.invSent; inc.invSentAt = inc.invSent ? +inc.invSentAt || Date.now() : null; delete inc.wa;
       out.push(inc); continue;
     }
-    const merged = { ...inc };
-    if ((cur.at || 0) > (inc.at || 0)) {
+    // the server's copy changed after this tab loaded it (another device, a helper or the admin):
+    // the tab's copy is older, so the server's details win, and the tab's answer only if it is newer
+    // (+5 ms: the saved time comes back from the database rounded to the millisecond)
+    const stale = baseMs > 0 && (+cur.srvUpd || 0) > baseMs + 5;
+    const merged = stale ? { ...inc, ...cur } : { ...inc };
+    if (!stale && (cur.at || 0) > (inc.at || 0)) {
       for (const k of RSVP_FIELDS) merged[k] = cur[k];
+    }
+    if (stale && (inc.at || 0) > (cur.at || 0)) {
+      for (const k of RSVP_FIELDS) merged[k] = inc[k];
     }
     if (cur.token && !merged.token) merged.token = cur.token;
     // a "sent" mark or a reminder count never goes back, so an older tab can't undo it
@@ -1007,8 +1053,9 @@ app.put('/api/state/:slug', async (req, res) => {
     const merged = {
       ...current,
       ...incoming,
-      guests: Array.isArray(incoming.guests) ? mergeGuests(current.guests, incoming.guests, baseMs) : (current.guests || []),
+      guests: Array.isArray(incoming.guests) ? mergeGuests(current.guests, incoming.guests, baseMs, current.deletedGuests) : (current.guests || []),
     };
+    delete merged.deletedGuests; // server-only, set below
     delete merged.photos;
     if (current.waJob) merged.waJob = current.waJob; else delete merged.waJob; // only /admin and the sender change it
     if (current.helpers) merged.helpers = current.helpers; else delete merged.helpers; // only the sender-link routes change them
@@ -1056,6 +1103,11 @@ app.put('/api/state/:slug', async (req, res) => {
       for (const k of ['customImg', 'waImg', 'hallImg', 'ogImg']) {
         if (merged.ev[k] && !isPhoto(merged.ev[k])) merged.ev[k] = '';
       }
+      // every answer rewrites the whole event, so one new picture over ~1.8 MB is refused (the page shrinks pictures first)
+      const curEv0 = current.ev || {};
+      if (['customImg', 'waImg', 'hallImg'].some((k) => merged.ev[k] && merged.ev[k] !== curEv0[k] && merged.ev[k].length > EVENT_IMG_MAX)) {
+        await client.query('ROLLBACK'); return res.status(413).json({ error: 'image_too_big' });
+      }
       for (const k of Object.keys(merged.ev)) {
         if (typeof merged.ev[k] === 'string' && !/Img$/.test(k)) merged.ev[k] = merged.ev[k].slice(0, 2000);
       }
@@ -1068,12 +1120,15 @@ app.put('/api/state/:slug', async (req, res) => {
       } else merged.ev.dateSetAt = Date.now();
       cleanLayout(merged.ev);
     }
+    const saveAt = Date.now();
+    markGuestEdits(current.guests, merged.guests, saveAt);
+    merged.deletedGuests = noteDeleted(current, merged.guests, saveAt);
     const up = await client.query(
       'UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1 RETURNING updated_at',
-      [slug, merged, Date.now()]
+      [slug, merged, saveAt]
     );
     await client.query('COMMIT');
-    res.json({ ok: true, data: merged, updatedAt: up.rows[0].updated_at, ...(capped ? { capped: cap } : {}) });
+    res.json({ ok: true, data: ownerView(merged), updatedAt: up.rows[0].updated_at, ...(capped ? { capped: cap } : {}) });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('PUT /api/state error', err);
@@ -1155,7 +1210,8 @@ app.post('/api/rsvp/:slug', async (req, res) => {
       at: Date.now(),
     });
     if (g.selfAdded && status === 'yes') g.invited = Math.max(g.invited || 1, count);
-    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, Date.now()]);
+    const rsvpAt = Date.now(); g.srvUpd = rsvpAt;
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, rsvpAt]);
     await client.query('COMMIT');
     // A shared-link answer that matched a listed guest by phone gets no token or details
     // back, so knowing someone's phone number doesn't reveal their name or personal link.
@@ -1181,6 +1237,11 @@ const HELPER_TOTAL_MAX = 300; // all links ever made for one event, cancelled on
 const HELPER_GUESTS_MAX = 500; // guests one link may add
 const TYPE_LABEL = { wedding: 'חתונה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין', birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
 const helperToken = () => crypto.randomBytes(18).toString('base64url');
+// what the owner's page gets: everything but the server's own list of deleted guests
+function ownerView(data) {
+  const { deletedGuests, ...rest } = data || {};
+  return rest;
+}
 function helperByToken(data, token) {
   if (typeof token !== 'string' || !/^[\w-]{20,40}$/.test(token)) return null;
   const tb = Buffer.from(token);
@@ -1208,7 +1269,7 @@ function remindText(ev, g, link) {
 }
 function ownerOnly(req, res, slug) {
   if (!isOwner(req, slug)) { res.status(401).json({ error: 'not_authenticated' }); return false; }
-  if (termsBlocked(req, slug)) { res.status(403).json(TERMS_REFUSAL); return false; }
+  { const ob = ownerBlocked(req, slug); if (ob) { res.status(403).json(ob); return false; } }
   if (req.get('x-owner-action') !== '1') { res.status(403).json({ error: 'forbidden' }); return false; }
   return true;
 }
@@ -1308,7 +1369,7 @@ app.post('/api/helper/:slug/guest', async (req, res) => {
     const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
     const now = Date.now();
     const g = { id: maxId + 1, name, phone, side: '', group: h.label, invited: 1, status: 'pending', count: 0, reminded: 0,
-      token: newToken(), createdAt: now, helperId: h.id, invSent: true, invSentAt: now };
+      token: newToken(), createdAt: now, srvUpd: now, helperId: h.id, invSent: true, invSentAt: now };
     ensureTokens([...data.guests, g]);
     data.guests.push(g);
     await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, now]);
@@ -1480,7 +1541,7 @@ async function sendPhotosZip(req, res, slug) {
 }
 app.get('/api/event/:slug/photos.zip', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
-  if (termsBlocked(req, req.params.slug)) return res.status(403).json(TERMS_REFUSAL);
+  { const ob = ownerBlocked(req, req.params.slug); if (ob) return res.status(403).json(ob); }
   try { await sendPhotosZip(req, res, req.params.slug); }
   catch (err) { console.error('photos zip error', err.message); if (!res.headersSent) res.status(500).json({ error: 'server_error' }); else res.destroy(); }
 });
@@ -1490,7 +1551,7 @@ app.get('/api/admin/events/:slug/photos.zip', requireSiteAdmin, async (req, res)
 });
 app.delete('/api/photos/:slug/:id', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
-  if (termsBlocked(req, req.params.slug)) return res.status(403).json(TERMS_REFUSAL);
+  { const ob = ownerBlocked(req, req.params.slug); if (ob) return res.status(403).json(ob); }
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
   try {
     const del = await pool.query('DELETE FROM event_photos WHERE slug = $1 AND id = $2 RETURNING mime', [req.params.slug, req.params.id]);
@@ -1728,7 +1789,8 @@ app.post('/api/admin/events/:slug/guests/:id/phone', requireSiteAdmin, smallJson
     const g = rows.length && (rows[0].data.guests || []).find((x) => x.id === id);
     if (!g) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_found' }); }
     g.phone = pk;
-    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [req.params.slug, rows[0].data, Date.now()]);
+    const phAt = Date.now(); g.srvUpd = phAt;
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [req.params.slug, rows[0].data, phAt]);
     await client.query('COMMIT');
     res.json({ ok: true, phone: g.phone });
   } catch (err) {
