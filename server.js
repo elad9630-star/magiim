@@ -1201,6 +1201,10 @@ function inviteText(ev, g, link) {
   lines.push('', 'לאישור הגעה:', link);
   return lines.filter(Boolean).join('\n');
 }
+function remindText(ev, g, link) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date || '') ? new Date(ev.date + 'T12:00:00Z').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+  return `היי ${g.name} 👋\nרק מזכירים: ${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}${date ? ' ב' + date : ''}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: ${link}`;
+}
 function ownerOnly(req, res, slug) {
   if (!isOwner(req, slug)) { res.status(401).json({ error: 'not_authenticated' }); return false; }
   if (termsBlocked(req, slug)) { res.status(403).json(TERMS_REFUSAL); return false; }
@@ -1262,7 +1266,14 @@ app.get('/api/helper/:slug', async (req, res) => {
     const blocked = guestBlocked(slug);
     if (blocked) return res.status(403).json({ error: 'event_inactive', status: blocked });
     const ev = rows[0].data.ev || {};
-    res.json({ label: h.label, title: `${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}`.trim() });
+    const base = siteUrl(req);
+    // only the guests this link added, with their answer and ready WhatsApp links; nobody else's
+    const guests = (rows[0].data.guests || []).filter((g) => +g.helperId === +h.id).map((g) => {
+      const link = `${base}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}#guest`, to = waNumber(g.phone);
+      return { id: g.id, name: g.name, phone: g.phone, status: STATUSES.has(g.status) ? g.status : 'pending', count: g.status === 'yes' ? +g.count || 0 : 0, reminded: +g.reminded || 0,
+        inv: to ? `https://wa.me/${to}?text=${encodeURIComponent(inviteText(ev, g, link))}` : '', rem: to ? `https://wa.me/${to}?text=${encodeURIComponent(remindText(ev, g, link))}` : '' };
+    }).reverse();
+    res.json({ label: h.label, title: `${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}`.trim(), guests });
   } catch (err) { console.error('GET /api/helper error', err); res.status(500).json({ error: 'server_error' }); }
 });
 // the helper adds one guest; the answer is only the WhatsApp link for that guest
@@ -1288,7 +1299,8 @@ app.post('/api/helper/:slug/guest', async (req, res) => {
     data.guests = Array.isArray(data.guests) ? data.guests : [];
     const key = phoneKey(phone);
     // a number already on the list is not added twice, and its personal link is not handed out
-    if (data.guests.some((g) => g.phone && phoneKey(g.phone) === key)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'already_on_list' }); }
+    const dup = data.guests.find((g) => g.phone && phoneKey(g.phone) === key);
+    if (dup) { await client.query('ROLLBACK'); return res.status(409).json({ error: +dup.helperId === +h.id ? 'already_yours' : 'already_on_list' }); }
     if (data.guests.length >= Math.min(2000, guestCap(slug)) || data.guests.filter((g) => +g.helperId === +h.id).length >= HELPER_GUESTS_MAX) {
       await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' });
     }
@@ -1308,17 +1320,10 @@ app.post('/api/helper/:slug/guest', async (req, res) => {
     res.status(500).json({ error: 'server_error' });
   } finally { if (client) client.release(); }
 });
-// the helper sends a reminder to a guest that this same link added (by phone). The answer is the
-// same whether or not the guest has answered, so the link never shows who answered.
-function remindText(ev, g, link) {
-  const date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date || '') ? new Date(ev.date + 'T12:00:00Z').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
-  return `היי ${g.name} 👋\nרק מזכירים: ${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}${date ? ' ב' + date : ''}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: ${link}`;
-}
+// the helper pressed "reminder" for one of their own guests: only counts it (the WhatsApp link is on their list)
 app.post('/api/helper/:slug/remind', async (req, res) => {
-  const slug = req.params.slug, b = req.body || {};
+  const slug = req.params.slug, b = req.body || {}, id = toInt(b.id, 0, 1e9, 0);
   if (rateLimited('helperrem:' + req.ip, 300, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
-  const phone = str(b.phone, 30).trim();
-  if (!waNumber(phone)) return res.status(400).json({ error: 'bad_phone' });
   let client;
   try {
     client = await pool.connect();
@@ -1327,15 +1332,12 @@ app.post('/api/helper/:slug/remind', async (req, res) => {
     const data = rows.length ? rows[0].data || {} : null;
     const h = data && helperByToken(data, b.h);
     if (!h) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'bad_link' }); }
-    if (guestBlocked(slug)) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'event_inactive' }); }
-    const key = phoneKey(phone);
-    const g = (data.guests || []).find((x) => +x.helperId === +h.id && x.phone && phoneKey(x.phone) === key);
+    const g = (data.guests || []).find((x) => +x.helperId === +h.id && +x.id === id);
     if (!g) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_yours' }); }
     g.reminded = (+g.reminded || 0) + 1;
     await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, Date.now()]);
     await client.query('COMMIT');
-    const link = `${siteUrl(req)}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}#guest`;
-    res.json({ ok: true, name: g.name, wa: `https://wa.me/${waNumber(g.phone)}?text=${encodeURIComponent(remindText(data.ev || {}, g, link))}` });
+    res.json({ ok: true, reminded: g.reminded });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('POST /api/helper/remind error', err);

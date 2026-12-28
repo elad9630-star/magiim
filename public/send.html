@@ -27,6 +27,16 @@ input:focus{outline:2px solid var(--ink);outline-offset:1px}
 .ok{background:#e7efe9;border:1px solid #c4d8ca;border-radius:12px;padding:14px;margin-top:6px}
 .ok b{color:var(--green)}
 .hidden{display:none}
+.list h2{font-family:'Frank Ruhl Libre',serif;font-size:21px;margin:26px 0 4px}
+.sum{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;font-size:14px}
+.sum span{border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mute)}
+.row{border-top:1px solid var(--line);padding:12px 0}
+.row .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.st{font-size:14px;font-weight:600;border-radius:999px;padding:1px 10px;white-space:nowrap}
+.st.yes{background:#e3eee7;color:#2f6b4a}.st.no{background:#f4e2dc;color:#a0402a}.st.pending{background:#f3ead2;color:#7a5d12}
+.row .acts{display:flex;gap:6px;margin-top:8px}
+.row .acts a{flex:1;text-align:center;font-size:14px;padding:8px;border:1px solid var(--line);border-radius:999px;color:var(--ink);text-decoration:none;background:#fff}
+.muted{color:var(--mute);font-size:14px}
 .foot{margin-top:18px;font-size:13px;color:var(--mute);text-align:center}
 </style>
 </head>
@@ -37,7 +47,7 @@ input:focus{outline:2px solid var(--ink);outline-offset:1px}
  <div id="form" class="hidden">
   <p class="kicker">שליחת הזמנות</p>
   <h1 id="title"></h1>
-  <p>כותבים שם וטלפון של מוזמן, ואז שולחים לו את ההזמנה מהווטסאפ שלכם. ההזמנה כוללת קישור אישי לאישור הגעה.</p>
+  <p>כותבים שם וטלפון של מוזמן, ואז שולחים לו את ההזמנה מהווטסאפ שלכם. ההזמנה כוללת קישור אישי לאישור הגעה, והתשובה שלו תופיע ברשימה שלך למטה.</p>
   <form id="f" novalidate>
    <label for="nm">שם המוזמן</label>
    <input id="nm" autocomplete="off" maxlength="80" required>
@@ -55,6 +65,8 @@ input:focus{outline:2px solid var(--ink);outline-offset:1px}
   <button class="btn ghost" type="button" id="next">הוספת מוזמן נוסף</button>
  </div>
 
+ <section class="list hidden" id="list" aria-labelledby="lh"><h2 id="lh">המוזמנים שלך</h2><div class="sum" id="sum"></div><div id="rows"></div></section>
+
  <div id="stop" class="hidden"><p class="kicker">שליחת הזמנות</p><h1>הקישור לא פעיל</h1><p id="stopTxt"></p></div>
 
  <p class="foot">VANUE</p>
@@ -64,16 +76,27 @@ input:focus{outline:2px solid var(--ink);outline-offset:1px}
  const slug=(location.pathname.match(/^\/e\/([^\/]+)\/send/)||[])[1]||'';
  const h=new URLSearchParams(location.search).get('h')||'';
  const $=id=>document.getElementById(id);
- const show=id=>['loading','form','ready','stop'].forEach(x=>$(x).classList.toggle('hidden',x!==id));
+ const show=id=>{['loading','form','ready','stop'].forEach(x=>$(x).classList.toggle('hidden',x!==id));$('list').classList.toggle('hidden',!(id==='form'||id==='ready'))};
+ const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const ST={yes:'אישר/ה',no:'לא מגיע/ה',pending:'עוד לא ענה/תה'};
+ const okWa=u=>typeof u==='string'&&/^https:\/\/wa\.me\/\d+\?text=/.test(u);
+ function renderList(list){
+  const c={yes:0,no:0,pending:0},ppl=list.reduce((t,g)=>t+(g.status==='yes'?g.count||0:0),0);list.forEach(g=>c[g.status]=(c[g.status]||0)+1);
+  $('sum').innerHTML=list.length?`<span>${list.length} מוזמנים</span><span>${c.yes} אישרו (${ppl} אנשים)</span><span>${c.no} לא מגיעים</span><span>${c.pending} עוד לא ענו</span>`:'';
+  $('rows').innerHTML=list.length?list.map(g=>`<div class="row"><div class="top"><b>${esc(g.name)}</b><span class="st ${esc(g.status)}">${ST[g.status]||''}${g.status==='yes'&&g.count?' · '+(+g.count):''}</span></div>
+   <div class="muted" dir="ltr" style="text-align:right">${esc(g.phone)}</div>
+   <div class="acts">${okWa(g.inv)?`<a href="${esc(g.inv)}" target="_blank" rel="noopener">שליחת ההזמנה שוב</a>`:''}${okWa(g.rem)&&g.status==='pending'?`<a href="${esc(g.rem)}" target="_blank" rel="noopener" data-rem="${+g.id}">תזכורת${g.reminded?' ('+(+g.reminded)+')':''}</a>`:''}</div></div>`).join(''):'<p class="muted">עוד לא הוספת מוזמנים. מי שתוסיף/י יופיע כאן, עם התשובה שלו.</p>';
+  $('rows').querySelectorAll('a[data-rem]').forEach(a=>a.addEventListener('click',()=>{fetch('/api/helper/'+encodeURIComponent(slug)+'/remind',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({h,id:+a.dataset.rem})}).catch(()=>{});setTimeout(load,1500)}));
+ }
  function stop(e){$('stopTxt').textContent=e==='event_inactive'?'האירוע עוד לא נפתח לשליחה. אפשר לנסות שוב אחר כך.':'הקישור הזה בוטל או שהוא לא נכון. אפשר לבקש קישור חדש מבעלי האירוע.';show('stop')}
  async function load(){
   try{const r=await fetch('/api/helper/'+encodeURIComponent(slug)+'?h='+encodeURIComponent(h),{cache:'no-store'});
    const d=await r.json().catch(()=>({}));
    if(!r.ok){if(r.status===403)return stop(d.error);throw 0}
-   $('title').textContent=d.title||'';show('form');$('nm').focus()}
+   $('title').textContent=d.title||'';renderList(Array.isArray(d.guests)?d.guests:[]);if($('loading').classList.contains('hidden')===false)show('form')}
   catch(e){$('loading').innerHTML='<p>לא הצלחנו לטעון כרגע. <a href="" style="color:inherit">לנסות שוב</a></p>'}
  }
- const MSG={name_required:'צריך לכתוב שם',bad_phone:'מספר הטלפון לא נראה תקין',already_on_list:'המספר הזה כבר ברשימת המוזמנים',event_full:'אי אפשר להוסיף עוד מוזמנים. כדאי לדבר עם בעלי האירוע',event_over:'האירוע כבר עבר',too_many_attempts:'הרבה ניסיונות. אפשר לנסות שוב בעוד כמה דקות'};
+ const MSG={name_required:'צריך לכתוב שם',bad_phone:'מספר הטלפון לא נראה תקין',already_on_list:'המספר הזה כבר ברשימת המוזמנים של האירוע',already_yours:'המספר הזה כבר ברשימה שלך למטה',event_full:'אי אפשר להוסיף עוד מוזמנים. כדאי לדבר עם בעלי האירוע',event_over:'האירוע כבר עבר',too_many_attempts:'הרבה ניסיונות. אפשר לנסות שוב בעוד כמה דקות'};
  $('f').addEventListener('submit',async e=>{
   e.preventDefault();const name=$('nm').value.trim(),phone=$('ph').value.trim();
   if(!name){$('err').textContent=MSG.name_required;$('nm').focus();return}
@@ -81,13 +104,13 @@ input:focus{outline:2px solid var(--ink);outline-offset:1px}
   $('err').textContent='';$('go').disabled=true;
   try{const r=await fetch('/api/helper/'+encodeURIComponent(slug)+'/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({h,name,phone})});
    const d=await r.json().catch(()=>({}));
-   if(r.ok&&d.wa&&/^https:\/\/wa\.me\//.test(d.wa)){$('who').textContent=d.name;$('waBtn').href=d.wa;$('f').reset();show('ready');$('waBtn').focus()}
+   if(r.ok&&d.wa&&/^https:\/\/wa\.me\//.test(d.wa)){$('who').textContent=d.name;$('waBtn').href=d.wa;$('f').reset();show('ready');$('waBtn').focus();load()}
    else if(r.status===403)stop(d.error);
    else $('err').textContent=MSG[d.error]||'משהו לא עבד. נסו שוב.'}
   catch(x){$('err').textContent='אין חיבור. נסו שוב.'}
   $('go').disabled=false});
  $('next').onclick=()=>{show('form');$('nm').focus()};
- if(!slug||!h)stop('bad_link');else load();
+ if(!slug||!h)stop('bad_link');else{load();setInterval(()=>{if(!document.hidden&&$('stop').classList.contains('hidden'))load()},30000)}
 })();
 </script>
 </body>
