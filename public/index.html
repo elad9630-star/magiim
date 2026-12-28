@@ -1169,6 +1169,9 @@ body.hub-ok .help-bot{display:flex}
    <div class="box"><p>עד האירוע</p><div class="countdown" id="cd"></div><p id="cdDate"></p></div>
    <div class="box"><h2 style="font-size:1.17em">מנות לקייטרינג</h2><div id="mealBox"></div><p id="mealNotes" style="margin:8px 0 12px"></p><button class="btn ghost sm" onclick="exportMeals()">הורדת רשימת מנות</button></div>
    <div class="box"><h3>שליחת ההזמנות בווטסאפ</h3><p id="inviteTxt" style="margin-bottom:8px"></p><p id="pendTxt" class="side" style="margin-bottom:12px"></p><button class="btn green" type="button" style="width:100%;justify-content:center" onclick="openInvite()">שליחת הזמנות</button><button class="btn ghost sm" type="button" style="width:100%;justify-content:center;margin-top:8px" onclick="openRemind()">תזכורת למי שלא ענה</button></div>
+   <div class="box" id="helpBox"><h3>עוזרים לשליחה</h3><p style="margin-bottom:10px">פותחים קישור למי שעוזר לשלוח, למשל אמא של החתן. בקישור יש רק טופס של שם וטלפון וכפתור שליחה בווטסאפ. הוא לא רואה את הרשימה ולא מי אישר. כל מוזמן שהוא מוסיף מופיע אצלכם ברשימה, בקבוצה עם השם שלו.</p>
+    <div style="display:flex;gap:8px"><input class="search" id="helpLabel" maxlength="40" placeholder="למשל: אמא של החתן" aria-label="שם העוזר"><button class="btn sm" type="button" onclick="createHelper()">יצירת קישור</button></div>
+    <div id="helpList" style="margin-top:10px;font-size:15px"></div></div>
    <div hidden><p id="callsTxt"></p><p id="stdTxt"></p><button id="stdBtn"></button><p id="thanksTxt"></p><button id="thanksBtn"></button></div>
    <div class="box"><h3>גלריית תמונות</h3><p style="margin-bottom:12px">כל מוזמן מעלה תמונות מהאירוע לאלבום אחד.</p><button class="btn ghost sm" onclick="go('gallery')">גלריית תמונות</button></div>
    <div class="box"><h3>שדרוגים נוספים</h3><p style="margin-bottom:12px">גלריית תמונות והודעת תודה אחרי האירוע.</p><button class="btn ghost sm" onclick="go('seat')">סידורי הושבה</button> <button class="btn ghost sm" onclick="go('pricing')">כל התוספות</button></div>
@@ -4140,7 +4143,28 @@ function downloadICS(){const [s,e]=calTimes();const ics=['BEGIN:VCALENDAR','VERS
 let filter='all';
 const ST={yes:'אישרו',no:'לא מגיעים',pending:'ממתינים'};
 function stats(){const s={yesP:0,yesG:0,noG:0,pend:0};guests.forEach(g=>{if(g.status==='yes'){s.yesP+=+g.count||0;s.yesG++}else if(g.status==='no'){s.noG++}else{s.pend++}});return s}
-function renderDash(){
+/* sender links: someone who helps send invitations only adds a guest and sends from their own WhatsApp */
+let HELPERS=[];
+const helperURL=h=>location.origin+'/e/'+encodeURIComponent(SLUG)+'/send?h='+encodeURIComponent(h.token);
+function renderHelpers(){const el=$('#helpList');if(!el)return;
+ el.innerHTML=HELPERS.length?HELPERS.map(h=>{const n=guests.filter(g=>+g.helperId===+h.id).length;
+  return `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${esc(h.label)}</b> <span style="color:var(--mute)">· הוסיף/ה ${n} מוזמנים</span>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn ghost sm" type="button" onclick="copyHelper(${+h.id})">העתקת הקישור</button><a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('הקישור לשליחת הזמנות ל'+(ev.typeLabel||(typeOf()||{}).label||'אירוע')+' של '+(ev.hosts||'')+':\n'+helperURL(h))}">שליחה בווטסאפ</a><button class="btn ghost sm" type="button" onclick="revokeHelper(${+h.id})">ביטול הקישור</button></div></div>`}).join(''):''}
+async function helperCall(url,body){
+ if(SLUG==='demo'){toast('בגרסה האמיתית כאן פותחים קישור לעוזר');return null}
+ if(ME_STATUS&&ME_STATUS!=='approved')toast('הקישור יעבוד אחרי שהאירוע יאושר');
+ try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-owner-action':'1'},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));
+  if(r.ok&&Array.isArray(d.helpers)){HELPERS=d.helpers;renderHelpers();return d}
+  if(r.status===403&&d.error==='terms_required'){termsRefused();return null}
+  toast(d.error==='too_many'?'הגעתם למספר הקישורים המרבי':d.error==='label_required'?'צריך לכתוב למי הקישור':r.status===401?'פג תוקף ההתחברות. התחברו מחדש':'משהו לא עבד. נסו שוב')}catch(e){toast('אין חיבור. נסו שוב')}
+ return null}
+async function createHelper(){const label=$('#helpLabel').value.trim();if(!label){toast('צריך לכתוב למי הקישור');return}
+ const d=await helperCall('/api/helpers/'+encodeURIComponent(SLUG),{label});if(d){$('#helpLabel').value='';toast('הקישור נוצר. אפשר להעתיק אותו או לשלוח בווטסאפ')}}
+async function revokeHelper(id){const h=HELPERS.find(x=>+x.id===id);if(!h||!confirm(`לבטל את הקישור של ${h.label}? המוזמנים שהוא הוסיף יישארו ברשימה.`))return;
+ const d=await helperCall('/api/helpers/'+encodeURIComponent(SLUG)+'/'+id+'/revoke');if(d)toast('הקישור בוטל')}
+function copyHelper(id){const h=HELPERS.find(x=>+x.id===id);if(!h)return;const url=helperURL(h);
+ (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('הקישור הועתק'),()=>prompt('העתיקו את הקישור:',url))}
+function renderDash(){renderHelpers();
  const s=stats();
  $('#dType').textContent=typeOf().label;$('#dTitle').textContent=ev.hosts;const _dl=ev.date?daysLeft():NaN;$('#dSub').textContent=[ev.date?fmtDate(ev.date):'',ev.venue,isNaN(_dl)?'':_dl>0?`בעוד ${_dl} ${_dl===1?'יום':'ימים'}`:_dl===0?'היום!':'האירוע כבר עבר'].filter(Boolean).join(' · ')||'עוד לא נקבעו תאריך ומקום';
  $('#kpis').innerHTML=`<div class="kpi"${ME_CAP&&guests.length>=ME_CAP?' style="border-color:#b42318;color:#b42318"':''}><small>הזמנות</small><b>${guests.length}${ME_CAP?`<small style="font-size:.5em"> מתוך ${ME_CAP}</small>`:''}</b><span>${ME_CAP&&guests.length>=ME_CAP?'החבילה מלאה':'אנשים ומשפחות ברשימה'}</span></div>
@@ -4551,6 +4575,7 @@ const LS_KEY='magiim_'+SLUG;
 function snapshot(){return{ev,guests,budget,tables,seatOf,designReqs,photos,tid,bid,cart:[...cart],tier}}
 function applySnapshot(d){
  if(!d)return;
+ if(Array.isArray(d.helpers))HELPERS=d.helpers.filter(h=>!h.revokedAt);
  if(d.ev)Object.assign(ev,d.ev);
  if(d.guests){guests.length=0;guests.push(...d.guests);gid=guests.reduce((m,g)=>Math.max(m,+g.id||0),0)}
  if(d.budget){budget.length=0;budget.push(...d.budget)}

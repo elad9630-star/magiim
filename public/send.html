@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>שליחת הזמנות · VANUE</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/frank-ruhl-libre@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/assistant@5/600.css">
+<style>
+:root{--paper:#f3ede2;--card:#fbf8f2;--ink:#1c1a17;--mute:#6f675b;--line:#d3c8b4;--green:#1f4b3b;--no:#a0402a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Assistant',sans-serif;font-size:17px;line-height:1.55;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;max-width:440px;width:100%;padding:26px 22px;box-shadow:0 10px 30px rgba(60,45,20,.08)}
+.kicker{font-size:13px;letter-spacing:.2em;color:var(--mute);margin:0 0 6px}
+h1{font-family:'Frank Ruhl Libre',serif;font-size:28px;line-height:1.15;margin:0 0 6px}
+p{margin:0 0 14px;color:var(--mute)}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input{width:100%;font:inherit;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:14px;border:1px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--paper);font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.wa{background:var(--green);border-color:var(--green)}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn[disabled]{opacity:.6;cursor:default}
+.err{color:var(--no);min-height:22px;margin-top:8px;font-size:15px}
+.ok{background:#e7efe9;border:1px solid #c4d8ca;border-radius:12px;padding:14px;margin-top:6px}
+.ok b{color:var(--green)}
+.hidden{display:none}
+.foot{margin-top:18px;font-size:13px;color:var(--mute);text-align:center}
+</style>
+</head>
+<body>
+<main class="card" id="card">
+ <div id="loading"><p>טוענים…</p></div>
+
+ <div id="form" class="hidden">
+  <p class="kicker">שליחת הזמנות</p>
+  <h1 id="title"></h1>
+  <p>כותבים שם וטלפון של מוזמן, ואז שולחים לו את ההזמנה מהווטסאפ שלכם. ההזמנה כוללת קישור אישי לאישור הגעה.</p>
+  <form id="f" novalidate>
+   <label for="nm">שם המוזמן</label>
+   <input id="nm" autocomplete="off" maxlength="80" required>
+   <label for="ph">טלפון</label>
+   <input id="ph" type="tel" inputmode="tel" autocomplete="off" maxlength="30" placeholder="05X-XXXXXXX" dir="ltr" style="text-align:right" required>
+   <div class="err" id="err" role="alert"></div>
+   <button class="btn" type="submit" id="go">המשך לשליחה</button>
+  </form>
+ </div>
+
+ <div id="ready" class="hidden" aria-live="polite">
+  <p class="kicker">שליחת הזמנות</p>
+  <div class="ok"><b id="who"></b> נוסף/ה לרשימה. עכשיו שולחים לו/ה את ההזמנה:</div>
+  <a class="btn wa" id="waBtn" href="#" target="_blank" rel="noopener">שליחה בווטסאפ</a>
+  <button class="btn ghost" type="button" id="next">הוספת מוזמן נוסף</button>
+ </div>
+
+ <div id="stop" class="hidden"><p class="kicker">שליחת הזמנות</p><h1>הקישור לא פעיל</h1><p id="stopTxt"></p></div>
+
+ <p class="foot">VANUE</p>
+</main>
+<script>
+(function(){
+ const slug=(location.pathname.match(/^\/e\/([^\/]+)\/send/)||[])[1]||'';
+ const h=new URLSearchParams(location.search).get('h')||'';
+ const $=id=>document.getElementById(id);
+ const show=id=>['loading','form','ready','stop'].forEach(x=>$(x).classList.toggle('hidden',x!==id));
+ function stop(e){$('stopTxt').textContent=e==='event_inactive'?'האירוע עוד לא נפתח לשליחה. אפשר לנסות שוב אחר כך.':'הקישור הזה בוטל או שהוא לא נכון. אפשר לבקש קישור חדש מבעלי האירוע.';show('stop')}
+ async function load(){
+  try{const r=await fetch('/api/helper/'+encodeURIComponent(slug)+'?h='+encodeURIComponent(h),{cache:'no-store'});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok){if(r.status===403)return stop(d.error);throw 0}
+   $('title').textContent=d.title||'';show('form');$('nm').focus()}
+  catch(e){$('loading').innerHTML='<p>לא הצלחנו לטעון כרגע. <a href="" style="color:inherit">לנסות שוב</a></p>'}
+ }
+ const MSG={name_required:'צריך לכתוב שם',bad_phone:'מספר הטלפון לא נראה תקין',already_on_list:'המספר הזה כבר ברשימת המוזמנים',event_full:'אי אפשר להוסיף עוד מוזמנים. כדאי לדבר עם בעלי האירוע',event_over:'האירוע כבר עבר',too_many_attempts:'הרבה ניסיונות. אפשר לנסות שוב בעוד כמה דקות'};
+ $('f').addEventListener('submit',async e=>{
+  e.preventDefault();const name=$('nm').value.trim(),phone=$('ph').value.trim();
+  if(!name){$('err').textContent=MSG.name_required;$('nm').focus();return}
+  if(!phone){$('err').textContent=MSG.bad_phone;$('ph').focus();return}
+  $('err').textContent='';$('go').disabled=true;
+  try{const r=await fetch('/api/helper/'+encodeURIComponent(slug)+'/guest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({h,name,phone})});
+   const d=await r.json().catch(()=>({}));
+   if(r.ok&&d.wa&&/^https:\/\/wa\.me\//.test(d.wa)){$('who').textContent=d.name;$('waBtn').href=d.wa;$('f').reset();show('ready');$('waBtn').focus()}
+   else if(r.status===403)stop(d.error);
+   else $('err').textContent=MSG[d.error]||'משהו לא עבד. נסו שוב.'}
+  catch(x){$('err').textContent='אין חיבור. נסו שוב.'}
+  $('go').disabled=false});
+ $('next').onclick=()=>{show('form');$('nm').focus()};
+ if(!slug||!h)stop('bad_link');else load();
+})();
+</script>
+</body>
+</html>

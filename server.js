@@ -960,8 +960,8 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
     }
     if (!cur) {
       if (!inc.createdAt) inc.createdAt = Date.now();
-      // only the site admin marks invitations sent, so a new guest always starts unsent
-      inc.invSent = false; inc.invSentAt = null; inc.reminded = 0; delete inc.wa;
+      // the owner marks invitations sent from their own "send" buttons (and a sender link marks its own)
+      inc.invSent = !!inc.invSent; inc.invSentAt = inc.invSent ? +inc.invSentAt || Date.now() : null; delete inc.wa;
       out.push(inc); continue;
     }
     const merged = { ...inc };
@@ -969,8 +969,9 @@ function mergeGuests(serverGuests, incomingGuests, baseMs) {
       for (const k of RSVP_FIELDS) merged[k] = cur[k];
     }
     if (cur.token && !merged.token) merged.token = cur.token;
-    // only the site admin sends invitations and reminders, so the server's marks win
-    merged.invSent = !!cur.invSent; merged.invSentAt = cur.invSentAt || null; merged.reminded = +cur.reminded || 0;
+    // a "sent" mark or a reminder count never goes back, so an older tab can't undo it
+    merged.invSent = !!cur.invSent || !!inc.invSent; merged.invSentAt = cur.invSentAt || (inc.invSent ? +inc.invSentAt || Date.now() : null);
+    merged.reminded = Math.max(+cur.reminded || 0, +inc.reminded || 0);
     if (cur.wa) merged.wa = cur.wa; else delete merged.wa;
     if ((+cur.arrivedAt || 0) > (+inc.arrivedAt || 0) || (cur.arrived && !inc.arrived && !inc.arrivedAt)) {
       merged.arrived = !!cur.arrived; merged.arrivedAt = cur.arrivedAt || null;
@@ -1010,6 +1011,7 @@ app.put('/api/state/:slug', async (req, res) => {
     };
     delete merged.photos;
     if (current.waJob) merged.waJob = current.waJob; else delete merged.waJob; // only /admin and the sender change it
+    if (current.helpers) merged.helpers = current.helpers; else delete merged.helpers; // only the sender-link routes change them
     // After the automatic deletion of the guest list, a tab that loaded the event before it
     // must not bring the deleted guests back.
     if (current.guestsPurgedAt) {
@@ -1170,6 +1172,181 @@ app.post('/api/rsvp/:slug', async (req, res) => {
 const dbSize = { b: 0, at: 0 }; // keeps the free 500 MB database from filling up with photos
 const r2Used = { b: 0, at: 0 }; // photos in R2, counted from the database rows
 // Gallery upload (guests and owner). Images only, one at a time.
+// --- Sender links ("helpers"): the owner opens a personal link for someone who helps send
+// invitations (e.g. the groom's mother). The link only adds a guest (name + phone) and gives
+// back a WhatsApp link with that guest's personal invitation. It never shows the guest list
+// or any answer. Helpers are stored in data.helpers and changed only through these routes.
+const HELPER_MAX = 30; // links per event (active and cancelled)
+const HELPER_GUESTS_MAX = 500; // guests one link may add
+const TYPE_LABEL = { wedding: 'חתונה', bar: 'בר מצווה', bat: 'בת מצווה', brit: 'ברית', zeved: 'בריתה', henna: 'חינה', engage: 'אירוסין', birthday: 'יום הולדת', corporate: 'אירוע חברה', house: 'חנוכת בית' };
+const helperToken = () => crypto.randomBytes(18).toString('base64url');
+function helperByToken(data, token) {
+  if (typeof token !== 'string' || !/^[\w-]{20,40}$/.test(token)) return null;
+  const tb = Buffer.from(token);
+  return ((data && data.helpers) || []).find((h) => !h.revokedAt && h.token && h.token.length === token.length && crypto.timingSafeEqual(Buffer.from(h.token), tb)) || null;
+}
+const ownerHelpers = (data) => ((data && data.helpers) || []).filter((h) => !h.revokedAt).map(({ id, label, token, createdAt }) => ({ id, label, token, createdAt }));
+// the same invitation text the owner's own "send" button writes
+function inviteText(ev, g, link) {
+  if (ev.waText && String(ev.waText).trim()) {
+    const t = String(ev.waText).replace(/\{שם\}/g, g.name);
+    return t.includes('{קישור}') ? t.split('{קישור}').join(link) : t + '\n' + link;
+  }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date || '') ? new Date(ev.date + 'T12:00:00Z').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const lines = [`היי ${g.name} 👋`, '', String(ev.pre || '').trim(), `${ev.typeLabel || TYPE_LABEL[ev.type] || ''} של ${ev.hosts || ''}`, date];
+  if (ev.time) { const tl = ev.timeLabel == null ? 'קבלת פנים' : ev.timeLabel; lines.push((tl ? tl + ' ' : '') + ev.time); }
+  if (ev.type === 'wedding' && /^\d{1,2}:\d{2}$/.test(ev.chuppah || '')) lines.push('חופה וקידושים ' + ev.chuppah);
+  if (ev.venue) lines.push(ev.venue + (ev.address ? ', ' + ev.address : ''));
+  if (ev.note) lines.push(ev.note);
+  lines.push('', 'לאישור הגעה:', link);
+  return lines.filter(Boolean).join('\n');
+}
+function ownerOnly(req, res, slug) {
+  if (!isOwner(req, slug)) { res.status(401).json({ error: 'not_authenticated' }); return false; }
+  if (termsBlocked(req, slug)) { res.status(403).json(TERMS_REFUSAL); return false; }
+  if (req.get('x-owner-action') !== '1') { res.status(403).json({ error: 'forbidden' }); return false; }
+  return true;
+}
+async function editHelpers(slug, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [slug]);
+    if (!rows.length) { await client.query('ROLLBACK'); return { error: 'not_found' }; }
+    const data = rows[0].data || {};
+    data.helpers = Array.isArray(data.helpers) ? data.helpers : [];
+    const r = fn(data);
+    if (r && r.error) { await client.query('ROLLBACK'); return r; }
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, Date.now()]);
+    await client.query('COMMIT');
+    return { helpers: ownerHelpers(data) };
+  } catch (err) { await client.query('ROLLBACK').catch(() => {}); throw err; } finally { client.release(); }
+}
+app.post('/api/helpers/:slug', async (req, res) => {
+  const slug = req.params.slug;
+  if (!ownerOnly(req, res, slug)) return;
+  const label = str((req.body || {}).label, 40).replace(/[<>"'`]/g, '').trim();
+  if (!label) return res.status(400).json({ error: 'label_required' });
+  try {
+    const r = await editHelpers(slug, (data) => {
+      if (data.helpers.length >= HELPER_MAX) return { error: 'too_many' };
+      const id = data.helpers.reduce((m, h) => Math.max(m, +h.id || 0), 0) + 1;
+      data.helpers.push({ id, label, token: helperToken(), createdAt: Date.now() });
+    });
+    if (r.error) return res.status(r.error === 'not_found' ? 404 : 409).json(r);
+    res.json(r);
+  } catch (err) { console.error('POST /api/helpers error', err); res.status(500).json({ error: 'server_error' }); }
+});
+app.post('/api/helpers/:slug/:id/revoke', async (req, res) => {
+  const slug = req.params.slug, id = toInt(req.params.id, 0, 1e6, 0);
+  if (!ownerOnly(req, res, slug)) return;
+  try {
+    const r = await editHelpers(slug, (data) => {
+      const h = data.helpers.find((x) => +x.id === id && !x.revokedAt);
+      if (!h) return { error: 'not_found' };
+      h.revokedAt = Date.now(); delete h.token; // the link stops working at once and can't come back
+    });
+    if (r.error) return res.status(404).json(r);
+    res.json(r);
+  } catch (err) { console.error('POST /api/helpers/revoke error', err); res.status(500).json({ error: 'server_error' }); }
+});
+// the helper's page: only the event's title, never the list
+app.get('/api/helper/:slug', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const slug = req.params.slug;
+  if (rateLimited('helperget:' + req.ip, 120, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  try {
+    const { rows } = await pool.query('SELECT data FROM event_state WHERE slug = $1', [slug]);
+    const h = rows.length && helperByToken(rows[0].data, req.query.h);
+    if (!h) return res.status(403).json({ error: 'bad_link' });
+    const blocked = guestBlocked(slug);
+    if (blocked) return res.status(403).json({ error: 'event_inactive', status: blocked });
+    const ev = rows[0].data.ev || {};
+    res.json({ label: h.label, title: `${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}`.trim() });
+  } catch (err) { console.error('GET /api/helper error', err); res.status(500).json({ error: 'server_error' }); }
+});
+// the helper adds one guest; the answer is only the WhatsApp link for that guest
+app.post('/api/helper/:slug/guest', async (req, res) => {
+  const slug = req.params.slug, b = req.body || {};
+  if (rateLimited('helperadd:' + req.ip, 300, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  const name = str(b.name, 80).replace(/[<>]/g, '').trim();
+  const phone = str(b.phone, 30).trim();
+  const to = waNumber(phone);
+  if (!name) return res.status(400).json({ error: 'name_required' });
+  if (!to) return res.status(400).json({ error: 'bad_phone' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [slug]);
+    const data = rows.length ? rows[0].data || {} : null;
+    const h = data && helperByToken(data, b.h);
+    if (!h) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'bad_link' }); }
+    if (guestBlocked(slug)) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'event_inactive' }); }
+    if (rateLimited('helperlink:' + slug + ':' + h.id, 200, 60 * 60 * 1000)) { await client.query('ROLLBACK'); return res.status(429).json({ error: 'too_many_attempts' }); }
+    if (data.guestsPurgedAt) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_over' }); }
+    data.guests = Array.isArray(data.guests) ? data.guests : [];
+    const key = phoneKey(phone);
+    // a number already on the list is not added twice, and its personal link is not handed out
+    if (data.guests.some((g) => g.phone && phoneKey(g.phone) === key)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'already_on_list' }); }
+    if (data.guests.length >= Math.min(2000, guestCap(slug)) || data.guests.filter((g) => +g.helperId === +h.id).length >= HELPER_GUESTS_MAX) {
+      await client.query('ROLLBACK'); return res.status(409).json({ error: 'event_full' });
+    }
+    const maxId = data.guests.reduce((m, x) => Math.max(m, +x.id || 0), 0);
+    const now = Date.now();
+    const g = { id: maxId + 1, name, phone, side: '', group: h.label, invited: 1, status: 'pending', count: 0, reminded: 0,
+      token: newToken(), createdAt: now, helperId: h.id, invSent: true, invSentAt: now };
+    ensureTokens([...data.guests, g]);
+    data.guests.push(g);
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, now]);
+    await client.query('COMMIT');
+    const link = `${siteUrl(req)}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}#guest`;
+    res.json({ ok: true, name, wa: `https://wa.me/${to}?text=${encodeURIComponent(inviteText(data.ev || {}, g, link))}` });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/helper/guest error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally { if (client) client.release(); }
+});
+// the helper sends a reminder to a guest that this same link added (by phone). The answer is the
+// same whether or not the guest has answered, so the link never shows who answered.
+function remindText(ev, g, link) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(ev.date || '') ? new Date(ev.date + 'T12:00:00Z').toLocaleDateString('he-IL', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '';
+  return `היי ${g.name} 👋\nרק מזכירים: ${ev.typeLabel || TYPE_LABEL[ev.type] || 'האירוע'} של ${ev.hosts || ''}${date ? ' ב' + date : ''}.\nנשמח לדעת אם תגיעו, בלחיצה כאן: ${link}`;
+}
+app.post('/api/helper/:slug/remind', async (req, res) => {
+  const slug = req.params.slug, b = req.body || {};
+  if (rateLimited('helperrem:' + req.ip, 300, 60 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
+  const phone = str(b.phone, 30).trim();
+  if (!waNumber(phone)) return res.status(400).json({ error: 'bad_phone' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT data FROM event_state WHERE slug = $1 FOR UPDATE', [slug]);
+    const data = rows.length ? rows[0].data || {} : null;
+    const h = data && helperByToken(data, b.h);
+    if (!h) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'bad_link' }); }
+    if (guestBlocked(slug)) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'event_inactive' }); }
+    const key = phoneKey(phone);
+    const g = (data.guests || []).find((x) => +x.helperId === +h.id && x.phone && phoneKey(x.phone) === key);
+    if (!g) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'not_yours' }); }
+    g.reminded = (+g.reminded || 0) + 1;
+    await client.query('UPDATE event_state SET data = $2, updated_at = to_timestamp($3 / 1000.0) WHERE slug = $1', [slug, data, Date.now()]);
+    await client.query('COMMIT');
+    const link = `${siteUrl(req)}/e/${encodeURIComponent(slug)}/?g=${encodeURIComponent(g.token)}#guest`;
+    res.json({ ok: true, name: g.name, wa: `https://wa.me/${waNumber(g.phone)}?text=${encodeURIComponent(remindText(data.ev || {}, g, link))}` });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('POST /api/helper/remind error', err);
+    res.status(500).json({ error: 'server_error' });
+  } finally { if (client) client.release(); }
+});
+app.get('/e/:slug/send', (req, res) => {
+  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' });
+  res.sendFile(path.join(__dirname, 'public', 'send.html'));
+});
+
 app.post('/api/photos/:slug', async (req, res) => {
   const slug = req.params.slug;
   if (slug === 'demo') return res.status(400).json({ error: 'demo' });
