@@ -87,6 +87,7 @@ async function initDb() {
   // an account the site admin opened with a temporary password must set its own password on first login
   await pool.query('ALTER TABLE event_owners ADD COLUMN IF NOT EXISTS must_change_pw BOOLEAN NOT NULL DEFAULT false');
   (await pool.query('SELECT slug FROM event_owners WHERE must_change_pw')).rows.forEach((r) => mustChangePw.add(r.slug));
+  (await pool.query('SELECT slug FROM event_owners WHERE terms_ver = $1', [TERMS_VERSION])).rows.forEach((r) => termsOkSet.add(r.slug));
   const sv = await pool.query('SELECT slug, session_ver, status, features, tier, managed FROM event_owners');
   sv.rows.forEach((r) => { sessionVer.set(r.slug, r.session_ver); eventStatus.set(r.slug, r.status); eventFeatures.set(r.slug, parseFeatures(r.features)); tierCache.set(r.slug, r.tier || ''); if (r.managed) managedSet.add(r.slug); });
   await pool.query(`
@@ -250,6 +251,7 @@ app.use((req, res, next) => {
   if (statePut) {
     let slug = ''; try { slug = decodeURIComponent(req.path.split('/')[3] || ''); } catch (e) {}
     if (!isOwner(req, slug)) return res.status(401).json({ error: 'not_authenticated' });
+    if (termsBlocked(req, slug)) return res.status(403).json(TERMS_REFUSAL);
     return (guestBlocked(slug) ? photoJson : bigJson)(req, res, next);
   }
   if (req.method === 'POST' && req.path === '/api/wa/webhook') return express.raw({ type: '*/*', limit: '1mb' })(req, res, next);
@@ -655,7 +657,7 @@ app.post('/api/event/:slug/delete', smallJson, async (req, res) => {
     await client.query('INSERT INTO deleted_slugs (slug) VALUES ($1) ON CONFLICT (slug) DO UPDATE SET deleted_at = now()', [slug]);
     await client.query('COMMIT');
     sessionVer.delete(slug); // any old session cookie for this event stops working, also after a restart
-    eventStatus.delete(slug);
+    eventStatus.delete(slug); termsOkSet.delete(slug);
     r2DeleteMany(slug, r2ids); r2Used.at = 0;
     clearSessionCookie(res);
     console.log('event deleted by owner', slug);
@@ -730,6 +732,7 @@ app.post('/api/accept-terms', smallJson, async (req, res) => {
   try {
     const { rowCount } = await pool.query('UPDATE event_owners SET terms_at = now(), terms_ver = $2 WHERE slug = $1', [slug, TERMS_VERSION]);
     if (!rowCount) return res.status(401).json({ error: 'not_authenticated' });
+    termsOkSet.add(slug);
     res.json({ ok: true });
   } catch (err) {
     console.error('POST /api/accept-terms error', err);
@@ -742,6 +745,7 @@ const { answerHelp } = require('./help-kb');
 app.post('/api/help', smallJson, async (req, res) => {
   const slug = currentSlug(req);
   if (!slug || slug === 'demo') return res.status(401).json({ error: 'not_authenticated' });
+  if (termsBlocked(req, slug)) return res.status(403).json(TERMS_REFUSAL);
   if (rateLimited('help:' + slug, 60, 10 * 60 * 1000)) return res.status(429).json({ error: 'too_many_attempts' });
   try {
     const own = await pool.query('SELECT 1 FROM event_owners WHERE slug = $1', [slug]);
@@ -820,6 +824,13 @@ function featureList(slug) { return PAID_FEATURES.filter((f) => hasFeature(slug,
 const TIER_CAPS = { s: 200, m: 400, l: 600, x: 1200 };
 const tierCache = new Map();
 const mustChangePw = new Set(); // slugs still on the temporary password the site admin gave
+const termsOkSet = new Set(); // owners who accepted the current TERMS_VERSION
+// The owner must accept the current terms before the dashboard works. Checked on the server, not only
+// in the page's window. Site admin entering from /admin is not the owner and isn't blocked.
+function termsBlocked(req, slug) {
+  return isOwner(req, slug) && !termsOkSet.has(slug) && !isSiteAdminCookie(req);
+}
+const TERMS_REFUSAL = { error: 'terms_required' };
 const ownerTier = (slug) => tierCache.get(slug) || '';
 function guestCap(slug) {
   if (!enforced(slug)) return 2000;
@@ -894,6 +905,7 @@ function cleanGuest(g) {
 
 app.get('/api/state/:slug/version', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
+  if (termsBlocked(req, req.params.slug)) return res.status(403).json(TERMS_REFUSAL);
   try {
     const { rows } = await pool.query('SELECT updated_at FROM event_state WHERE slug = $1', [req.params.slug]);
     res.json({ updatedAt: rows.length ? rows[0].updated_at : null });
@@ -914,6 +926,7 @@ app.get('/api/state/:slug', async (req, res) => {
     if (!rows.length) return res.status(404).json({ data: null });
     const photos = await photoUrls(slug);
     if (isOwner(req, slug)) {
+      if (termsBlocked(req, slug)) return res.status(403).json(TERMS_REFUSAL);
       return res.json({ data: { ...rows[0].data, photos }, updatedAt: rows[0].updated_at, owner: true });
     }
     const blocked = guestBlocked(slug);
@@ -1287,6 +1300,7 @@ async function sendPhotosZip(req, res, slug) {
 }
 app.get('/api/event/:slug/photos.zip', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
+  if (termsBlocked(req, req.params.slug)) return res.status(403).json(TERMS_REFUSAL);
   try { await sendPhotosZip(req, res, req.params.slug); }
   catch (err) { console.error('photos zip error', err.message); if (!res.headersSent) res.status(500).json({ error: 'server_error' }); else res.destroy(); }
 });
@@ -1296,6 +1310,7 @@ app.get('/api/admin/events/:slug/photos.zip', requireSiteAdmin, async (req, res)
 });
 app.delete('/api/photos/:slug/:id', async (req, res) => {
   if (!isOwner(req, req.params.slug)) return res.status(401).json({ error: 'not_authenticated' });
+  if (termsBlocked(req, req.params.slug)) return res.status(403).json(TERMS_REFUSAL);
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'not_found' });
   try {
     const del = await pool.query('DELETE FROM event_photos WHERE slug = $1 AND id = $2 RETURNING mime', [req.params.slug, req.params.id]);
@@ -1566,7 +1581,7 @@ app.post('/api/admin/events/:slug/delete', requireSiteAdmin, smallJson, async (r
     await client.query('INSERT INTO deleted_slugs (slug) VALUES ($1) ON CONFLICT (slug) DO UPDATE SET deleted_at = now()', [slug]);
     await client.query('COMMIT');
     sessionVer.delete(slug); // the owner's sessions stop working, also after a restart
-    eventStatus.delete(slug); eventFeatures.delete(slug); tierCache.delete(slug); managedSet.delete(slug); mustChangePw.delete(slug);
+    eventStatus.delete(slug); eventFeatures.delete(slug); tierCache.delete(slug); managedSet.delete(slug); mustChangePw.delete(slug); termsOkSet.delete(slug);
     r2DeleteMany(slug, r2ids); r2Used.at = 0;
     console.log('event deleted by site admin', slug);
     res.json({ ok: true });
